@@ -27,6 +27,12 @@
 #define BIN_RAW_BUF_MIN_DATA_COUNT 128
 #define BIN_RAW_MAX_MARKUP_COUNT   20
 
+// The capture buffers are 10k together and a receiver allocates every decoder, so they are
+// taken on first use - a session with BinRAW filtered out never pays for them. Both have to
+// come out of one verified block: 10240 + 2560 plus what the allocator puts in front of
+// each, so taking the first leaves the second fitting in what is left of that block
+#define BIN_RAW_BUF_MIN_FREE_BLOCK 13056
+
 //#define BIN_RAW_DEBUG
 
 #ifdef BIN_RAW_DEBUG
@@ -1106,6 +1112,10 @@ SubGhzProtocolStatus
 
     SubGhzProtocolStatus res = SubGhzProtocolStatusError;
     uint32_t temp_data = 0;
+
+    if(!subghz_protocol_decoder_bin_raw_buffers(instance)) {
+        return SubGhzProtocolStatusErrorParserOthers;
+    }
 
     do {
         if(!flipper_format_rewind(flipper_format)) {
