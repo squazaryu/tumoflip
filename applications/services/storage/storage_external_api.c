@@ -14,27 +14,32 @@
 
 #define TAG "StorageApi"
 
-#define S_API_PROLOGUE FuriApiLock lock = api_lock_alloc_locked();
+/* One marshalling/wait path for every synchronous request. The caller keeps
+ * its SAData alive until this function returns, exactly as before. */
+static SAReturn storage_api_call(Storage* storage, StorageCommand command, SAData* data) {
+    SAReturn result = {0};
+    StorageMessage message = {
+        .lock = api_lock_alloc_locked(),
+        .command = command,
+        .data = data,
+        .return_data = &result,
+    };
+    furi_check(
+        furi_message_queue_put(storage->message_queue, &message, FuriWaitForever) == FuriStatusOk);
+    api_lock_wait_unlock_and_free(message.lock);
+    return result;
+}
 
 #define S_FILE_API_PROLOGUE           \
     furi_check(file);                 \
     Storage* storage = file->storage; \
     furi_check(storage);
 
-#define S_API_EPILOGUE                                                               \
-    furi_check(                                                                      \
-        furi_message_queue_put(storage->message_queue, &message, FuriWaitForever) == \
-        FuriStatusOk);                                                               \
-    api_lock_wait_unlock_and_free(lock)
+#define S_API_EPILOGUE                                                    \
+    SAReturn return_data = storage_api_call(storage, api_command, &data); \
+    UNUSED(return_data)
 
-#define S_API_MESSAGE(_command)      \
-    SAReturn return_data;            \
-    StorageMessage message = {       \
-        .lock = lock,                \
-        .command = _command,         \
-        .data = &data,               \
-        .return_data = &return_data, \
-    };
+#define S_API_MESSAGE(_command) const StorageCommand api_command = (_command)
 
 #define S_API_DATA_FILE   \
     SAData data = {       \
@@ -58,7 +63,6 @@ typedef enum {
 
 static bool storage_file_command_bool(File* file, StorageCommand command) {
     S_FILE_API_PROLOGUE;
-    S_API_PROLOGUE;
     S_API_DATA_FILE;
     S_API_MESSAGE(command);
     S_API_EPILOGUE;
@@ -67,7 +71,6 @@ static bool storage_file_command_bool(File* file, StorageCommand command) {
 
 static uint64_t storage_file_command_uint64(File* file, StorageCommand command) {
     S_FILE_API_PROLOGUE;
-    S_API_PROLOGUE;
     S_API_DATA_FILE;
     S_API_MESSAGE(command);
     S_API_EPILOGUE;
@@ -77,7 +80,6 @@ static uint64_t storage_file_command_uint64(File* file, StorageCommand command) 
 static FS_Error storage_path_command(Storage* storage, const char* path, StorageCommand command) {
     furi_check(storage);
 
-    S_API_PROLOGUE;
     SAData data = {
         .path = {
             .path = path,
@@ -91,7 +93,6 @@ static FS_Error storage_path_command(Storage* storage, const char* path, Storage
 static FS_Error storage_sd_command(Storage* storage, StorageCommand command) {
     furi_check(storage);
 
-    S_API_PROLOGUE;
     SAData data = {};
     S_API_MESSAGE(command);
     S_API_EPILOGUE;
@@ -106,7 +107,6 @@ static bool storage_file_open_internal(
     FS_AccessMode access_mode,
     FS_OpenMode open_mode) {
     S_FILE_API_PROLOGUE;
-    S_API_PROLOGUE;
 
     SAData data = {
         .fopen = {
@@ -174,7 +174,6 @@ bool storage_file_open(
 
 bool storage_file_close(File* file) {
     S_FILE_API_PROLOGUE;
-    S_API_PROLOGUE;
 
     S_API_DATA_FILE;
     S_API_MESSAGE(StorageCommandFileClose);
@@ -196,7 +195,6 @@ static uint16_t storage_file_read_underlying(File* file, void* buff, uint16_t by
     }
 
     S_FILE_API_PROLOGUE;
-    S_API_PROLOGUE;
 
     SAData data = {
         .fread = {
@@ -217,7 +215,6 @@ static uint16_t
     }
 
     S_FILE_API_PROLOGUE;
-    S_API_PROLOGUE;
 
     SAData data = {
         .fwrite = {
@@ -269,7 +266,6 @@ size_t storage_file_write(File* file, const void* buff, size_t to_write) {
 
 bool storage_file_seek(File* file, uint32_t offset, bool from_start) {
     S_FILE_API_PROLOGUE;
-    S_API_PROLOGUE;
 
     SAData data = {
         .fseek = {
@@ -344,7 +340,6 @@ bool storage_file_copy_to_file(File* source, File* destination, size_t size) {
 
 static bool storage_dir_open_internal(File* file, const char* path) {
     S_FILE_API_PROLOGUE;
-    S_API_PROLOGUE;
 
     SAData data = {
         .dopen = {
@@ -394,7 +389,6 @@ bool storage_dir_open(File* file, const char* path) {
 
 bool storage_dir_close(File* file) {
     S_FILE_API_PROLOGUE;
-    S_API_PROLOGUE;
     S_API_DATA_FILE;
     S_API_MESSAGE(StorageCommandDirClose);
     S_API_EPILOGUE;
@@ -412,7 +406,6 @@ bool storage_dir_close(File* file) {
 
 bool storage_dir_read(File* file, FileInfo* fileinfo, char* name, uint16_t name_length) {
     S_FILE_API_PROLOGUE;
-    S_API_PROLOGUE;
 
     SAData data = {
         .dread = {
@@ -448,7 +441,6 @@ bool storage_dir_exists(Storage* storage, const char* path) {
 
 FS_Error storage_common_timestamp(Storage* storage, const char* path, uint32_t* timestamp) {
     furi_check(storage);
-    S_API_PROLOGUE;
 
     SAData data = {
         .ctimestamp = {
@@ -465,7 +457,6 @@ FS_Error storage_common_timestamp(Storage* storage, const char* path, uint32_t* 
 FS_Error storage_common_stat(Storage* storage, const char* path, FileInfo* fileinfo) {
     furi_check(storage);
 
-    S_API_PROLOGUE;
     SAData data = {
         .cstat = {
             .path = path,
@@ -827,7 +818,6 @@ FS_Error storage_common_fs_info(
     uint64_t* free_space) {
     furi_check(storage);
 
-    S_API_PROLOGUE;
 
     SAData data = {
         .cfsinfo = {
@@ -845,7 +835,6 @@ FS_Error storage_common_fs_info(
 void storage_common_resolve_path_and_ensure_app_directory(Storage* storage, FuriString* path) {
     furi_check(storage);
 
-    S_API_PROLOGUE;
 
     SAData data = {
         .cresolvepath = {
@@ -887,7 +876,6 @@ static bool storage_internal_equivalent_path(
     bool check_subdir) {
     furi_check(storage);
 
-    S_API_PROLOGUE;
 
     SAData data = {
         .cequivpath = {
@@ -949,7 +937,6 @@ FS_Error storage_sd_mount(Storage* storage) {
 FS_Error storage_sd_info(Storage* storage, SDInfo* info) {
     furi_check(storage);
 
-    S_API_PROLOGUE;
     SAData data = {
         .sdinfo = {
             .info = info,

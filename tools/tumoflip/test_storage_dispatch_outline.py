@@ -10,7 +10,8 @@ SOURCE = Path(__file__).resolve().parents[2] / 'applications/services/storage/st
 
 def fixture():
     source = SOURCE.read_text()
-    prefix = source[source.index('#define S_API_PROLOGUE'):source.index('typedef enum {')]
+    start = '#define S_API_PROLOGUE' if '#define S_API_PROLOGUE' in source else '#define S_FILE_API_PROLOGUE'
+    prefix = source[source.index(start):source.index('typedef enum {')]
     helper = function(source, 'static SAReturn storage_api_call(') if 'static SAReturn storage_api_call(' in source else ''
     return r'''
 #include <assert.h>
@@ -19,6 +20,7 @@ def fixture():
 #include <stddef.h>
 #include <string.h>
 #include <setjmp.h>
+#define UNUSED(x) ((void)(x))
 enum {FSE_OK=0,StorageCommandFileRead,StorageCommandCommonFSInfo,StorageCommandSDStatus,
       FuriStatusOk=0,FuriWaitForever=0xffffffffu};
 typedef int FS_Error,StorageCommand;
