@@ -77,6 +77,9 @@ int main(int argc,char**argv){
  m.page=2;render_locked(&c,&m,argv[1],"19-locked-fault",false,DesktopViewLockedStateLocked);
  m.page=0;render_locked(&c,&m,argv[1],"20-locked-status-pin",true,DesktopViewLockedStateLocked);
  render_locked(&c,&m,argv[1],"21-locked-hint",false,DesktopViewLockedStateLockedHintShown);
+ m=(DesktopPanelModel){.page=3,.active=true};
+ render(&c,&m,argv[1],"22-energy-unknown");
+ m.page=4;render(&c,&m,argv[1],"23-storage-unknown");
  /* Dispatcher state must be restored, including when the model is paused. */
  bounds_check=false;layout_frame=NULL;c.offset_x=3;c.offset_y=2;c.width=120;c.height=60;
  m.active=false;m.offset=112;desktop_panel_draw(&c,&m);
