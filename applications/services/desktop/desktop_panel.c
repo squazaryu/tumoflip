@@ -28,8 +28,7 @@ bool desktop_panel_wanted(Desktop* desktop) {
            !gui_active_view_port_count(desktop->gui, GuiLayerWindow);
 }
 
-/* Keep the metric-sampling stack frame separate from mode transitions. */
-__attribute__((noinline)) static void desktop_panel_refresh(Desktop* desktop) {
+static void desktop_panel_refresh(Desktop* desktop) {
     DesktopPanelSnapshot snapshot = {0};
     snapshot.heap_kb = memmgr_get_free_heap() / 1024U;
     snapshot.sleep_holds = furi_hal_power_insomnia_level();
