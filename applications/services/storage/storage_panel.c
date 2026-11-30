@@ -15,10 +15,13 @@ void storage_panel_invalidate(Storage* storage) {
 }
 
 void storage_panel_tick(Storage* storage) {
-    FURI_CRITICAL_ENTER();
-    const bool requested = storage->panel_space_requested;
-    storage->panel_space_requested = false;
-    FURI_CRITICAL_EXIT();
+    bool requested;
+    {
+        FURI_CRITICAL_ENTER();
+        requested = storage->panel_space_requested;
+        storage->panel_space_requested = false;
+        FURI_CRITICAL_EXIT();
+    }
     if(!requested) return;
 
     /* Only Storage's existing idle tick executes this metadata query. */
@@ -32,7 +35,9 @@ void storage_panel_tick(Storage* storage) {
         space.free_mib = available >> 20;
         space.valid = true;
     }
-    FURI_CRITICAL_ENTER();
-    storage->panel_space = space;
-    FURI_CRITICAL_EXIT();
+    {
+        FURI_CRITICAL_ENTER();
+        storage->panel_space = space;
+        FURI_CRITICAL_EXIT();
+    }
 }
