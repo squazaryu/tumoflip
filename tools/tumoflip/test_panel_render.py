@@ -1,6 +1,7 @@
 """Native draw callbacks, real font bounds, unknown/max fields and page motion."""
 import hashlib
 import csv
+import json
 import subprocess
 import tempfile
 import unittest
@@ -25,6 +26,12 @@ class PanelRenderTests(unittest.TestCase):
             for kind, frame, x, y, width, extra, detail in csv.reader(stream, delimiter="\t"):
                 cls.trace.append(dict(kind=kind, frame=frame, x=int(x), y=int(y), width=int(width),
                                       extra=int(extra), detail=bytes.fromhex(detail).decode() if kind == "T" else int(detail)))
+
+    def test_restructuring_does_not_change_any_of_the_71_native_frames(self):
+        golden = Path(__file__).parent / 'fixtures/panel_dashboard_golden.json'
+        expected = json.loads(golden.read_text())
+        actual = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.paths}
+        self.assertEqual(actual, expected)
 
     def test_all_pages_and_transition_edges(self):
         self.assertEqual(len(self.paths), 71)

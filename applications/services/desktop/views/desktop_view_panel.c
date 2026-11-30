@@ -39,57 +39,76 @@ static void desktop_panel_capacity(char* value, size_t size, uint32_t mib, bool 
     }
 }
 
+static void desktop_panel_draw_page(Canvas* canvas, const DesktopPanelModel* model)
+    __attribute__((noinline));
+
 static void desktop_panel_draw_page(Canvas* canvas, const DesktopPanelModel* model) {
     const DesktopPanelSnapshot* status = &model->snapshot;
     const uint8_t page = model->page < DesktopPanelPageCount ? model->page : 0;
     static const char* const titles[] = {"Status", "Energy", "SD card"};
+    static const char* const labels[DesktopPanelPageCount][3] = {
+        {"SD", "BT", "RAM"}, {"Charge", "mA", "Health"}, {"Free", "Total", "State"}};
     char value[24];
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str(canvas, 2, 24, titles[page]);
     canvas_set_font(canvas, FontSecondary);
-    snprintf(value, sizeof(value), "%u/%u", page + 1U, (unsigned)DesktopPanelPageCount);
+    _Static_assert(DesktopPanelPageCount <= 9, "Panel counter is one digit");
+    value[0] = '1' + page;
+    value[1] = '/';
+    value[2] = '0' + DesktopPanelPageCount;
+    value[3] = '\0';
     canvas_draw_str_aligned(canvas, 126, 24, AlignRight, AlignBottom, value);
 
-    if(page == 0) {
-        desktop_panel_badge(
-            canvas,
-            21,
-            &I_SDcardMounted_11x8,
-            "SD",
-            status->sd_state == 2 ? "Ready" :
-            status->sd_state == 1 ? "Offline" :
-                                    "?");
-        /* Active means radio enabled, not a verified phone/RPC connection. */
-        desktop_panel_badge(canvas, 64, &I_Bluetooth_Idle_5x8, "BT", status->bt_on ? "On" : "Off");
-        snprintf(value, sizeof(value), "%uK", status->heap_kb);
-        desktop_panel_badge(canvas, 107, &I_Rpc_active_7x8, "RAM", value);
-    } else if(page == DesktopPanelPageEnergy) {
-        const DesktopPanelEnergy* energy = &status->energy;
-        strlcpy(value, "?", sizeof(value));
-        if(energy->sampled && energy->charge <= 100)
-            snprintf(value, sizeof(value), "%u%%", energy->charge);
-        desktop_panel_badge(canvas, 21, NULL, energy->charging ? "Chrg" : "Charge", value);
-        strlcpy(value, "?", sizeof(value));
-        if(energy->sampled && energy->current_ma != INT16_MIN)
-            snprintf(value, sizeof(value), "%+d", energy->current_ma);
-        desktop_panel_badge(canvas, 64, NULL, "mA", value);
-        strlcpy(value, "?", sizeof(value));
-        if(energy->sampled && energy->health <= 100)
-            snprintf(value, sizeof(value), "%u%%", energy->health);
-        desktop_panel_badge(canvas, 107, NULL, "Health", value);
-    } else if(page == DesktopPanelPageStorage) {
-        const StoragePanelSpace* space = &status->space;
-        const bool low = space->valid &&
-                         (space->free_mib < 16 || space->free_mib < space->total_mib / 20);
-        desktop_panel_capacity(value, sizeof(value), space->free_mib, space->valid);
-        desktop_panel_badge(canvas, 21, &I_SDcardMounted_11x8, "Free", value);
-        desktop_panel_capacity(value, sizeof(value), space->total_mib, space->valid);
-        desktop_panel_badge(canvas, 64, &I_SDcardMounted_11x8, "Total", value);
-        const char* state = status->sd_state == 2 ? (space->valid ? (low ? "Low" : "OK") : "?") :
-                            status->sd_state == 1 ? "Off" :
-                                                    "?";
-        desktop_panel_badge(
-            canvas, 107, low ? &I_SDcardFail_11x8 : &I_SDcardMounted_11x8, "State", state);
+    /* Share the tile layout and numeric buffer, not three independent draw paths. */
+    for(uint8_t tile = 0; tile < 3; ++tile) {
+        const Icon* icon = NULL;
+        const char* label = labels[page][tile];
+        const char* text = value;
+        value[0] = '?';
+        value[1] = '\0';
+        if(page == DesktopPanelPageStatus) {
+            static const Icon* const icons[] = {
+                &I_SDcardMounted_11x8, &I_Bluetooth_Idle_5x8, &I_Rpc_active_7x8};
+            icon = icons[tile];
+            if(tile == 0) {
+                text = status->sd_state == 2 ? "Ready" : status->sd_state == 1 ? "Offline" : "?";
+            } else if(tile == 1) {
+                /* Enabled is not a verified phone/RPC connection. */
+                text = status->bt_on ? "On" : "Off";
+            } else {
+                snprintf(value, sizeof(value), "%uK", status->heap_kb);
+            }
+        } else if(page == DesktopPanelPageEnergy) {
+            const DesktopPanelEnergy* energy = &status->energy;
+            if(tile == 0 && energy->charging) label = "Chrg";
+            if(energy->sampled) {
+                if(tile == 1) {
+                    if(energy->current_ma != INT16_MIN)
+                        snprintf(value, sizeof(value), "%+d", energy->current_ma);
+                } else {
+                    const uint8_t percent = tile == 0 ? energy->charge : energy->health;
+                    if(percent <= 100) snprintf(value, sizeof(value), "%u%%", percent);
+                }
+            }
+        } else {
+            const StoragePanelSpace* space = &status->space;
+            icon = &I_SDcardMounted_11x8;
+            if(tile < 2) {
+                desktop_panel_capacity(
+                    value,
+                    sizeof(value),
+                    tile == 0 ? space->free_mib : space->total_mib,
+                    space->valid);
+            } else {
+                const bool low = space->valid &&
+                                 (space->free_mib < 16 || space->free_mib < space->total_mib / 20);
+                text = status->sd_state == 2 ? (space->valid ? (low ? "Low" : "OK") : "?") :
+                       status->sd_state == 1 ? "Off" :
+                                               "?";
+                if(low) icon = &I_SDcardFail_11x8;
+            }
+        }
+        desktop_panel_badge(canvas, 21 + 43 * tile, icon, label, text);
     }
 }
 

@@ -42,11 +42,14 @@ static void desktop_scene_quick_settings_info(Desktop* desktop, bool fault) {
     Popup* popup = desktop->popup;
     popup_reset(popup);
     popup_disable_timeout(popup);
+    const Icon* icon;
+    uint8_t icon_x, icon_y;
     if(fault) {
         TumoflipCrashReport report;
         const bool valid = tumoflip_crash_journal_read(&report);
-        popup_set_header(popup, "Last fault", 64, 24, AlignCenter, AlignBottom);
-        popup_set_icon(popup, 3, 31, valid ? &I_Warning_30x23 : &I_FaceNormal_29x14);
+        icon = valid ? &I_Warning_30x23 : &I_FaceNormal_29x14;
+        icon_x = 3;
+        icon_y = 31;
         if(valid) {
             snprintf(
                 desktop->panel_info_text,
@@ -55,29 +58,32 @@ static void desktop_scene_quick_settings_info(Desktop* desktop, bool fault) {
                 tumoflip_crash_journal_kind_name(report.kind),
                 (unsigned long)report.commit);
         } else {
-            snprintf(
+            strlcpy(
                 desktop->panel_info_text,
-                sizeof(desktop->panel_info_text),
-                "No saved record\nRead-only status");
+                "No saved record\nRead-only status",
+                sizeof(desktop->panel_info_text));
         }
-        popup_set_text(popup, desktop->panel_info_text, 40, 35, AlignLeft, AlignTop);
     } else {
         const uint32_t seconds = desktop->settings.auto_lock_delay_ms / 1000U;
         char lock[24];
         if(seconds)
             snprintf(lock, sizeof(lock), "%lus", (unsigned long)seconds);
         else
-            snprintf(lock, sizeof(lock), "Off");
+            strlcpy(lock, "Off", sizeof(lock));
         snprintf(
             desktop->panel_info_text,
             sizeof(desktop->panel_info_text),
             "Auto-lock: %s\nSleep holds: %u",
             lock,
             furi_hal_power_insomnia_level());
-        popup_set_header(popup, "Sleep & lock", 64, 24, AlignCenter, AlignBottom);
-        popup_set_icon(popup, 5, 14, &A_Clock_14);
-        popup_set_text(popup, desktop->panel_info_text, 5, 35, AlignLeft, AlignTop);
+        icon = &A_Clock_14;
+        icon_x = 5;
+        icon_y = 14;
     }
+    popup_set_header(
+        popup, fault ? "Last fault" : "Sleep & lock", 64, 24, AlignCenter, AlignBottom);
+    popup_set_icon(popup, icon_x, icon_y, icon);
+    popup_set_text(popup, desktop->panel_info_text, fault ? 40 : 5, 35, AlignLeft, AlignTop);
     scene_manager_set_scene_state(
         desktop->scene_manager, DesktopSceneQuickSettings, DESKTOP_QUICK_SETTINGS_INFO);
     view_dispatcher_switch_to_view(desktop->view_dispatcher, DesktopViewIdPopup);

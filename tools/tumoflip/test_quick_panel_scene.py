@@ -18,6 +18,8 @@ def fixture():
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+static size_t fixture_strlcpy(char*d,const char*s,size_t n){size_t size=strlen(s);if(n){size_t copy=size<n?size:n-1;memcpy(d,s,copy);d[copy]=0;}return size;}
+#define strlcpy fixture_strlcpy
 ''' + '#include "' + str(ROOT / "applications/services/desktop/views/desktop_events.h") + '"\n' + r'''
 #define furi_assert assert
 enum{DesktopSceneQuickSettings,DesktopSceneMain,DesktopViewIdQuickSettings,DesktopViewIdPopup,
