@@ -86,7 +86,7 @@ static bool sd_mount_card_internal(StorageData* storage, bool notify) {
         if(!result) {
             furi_delay_ms(1000);
             FURI_LOG_E(
-                TAG, "init cycle %d, error: %s", counter, storage_data_status_text(storage));
+                TAG, "SD init %d: %s", counter, storage_data_status_text(storage));
             counter--;
         }
     }
@@ -176,11 +176,11 @@ FS_Error sd_mount_card(StorageData* storage, bool notify) {
         error = FSE_INTERNAL;
 
     } else {
-        FURI_LOG_I(TAG, "card mounted");
+        FURI_LOG_I(TAG, "SD mounted");
 
 #ifndef FURI_RAM_EXEC
         if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagStorageFormatInternal)) {
-            FURI_LOG_I(TAG, "deleting internal storage dir");
+            FURI_LOG_I(TAG, "Remove internal dir");
             error = sd_remove_recursive(STORAGE_INTERNAL_DIR_NAME) ? FSE_OK : FSE_INTERNAL;
         } else {
             error = FSE_OK;
@@ -319,19 +319,19 @@ static void storage_ext_tick_internal(StorageData* storage, bool notify) {
 
     if(sd_data->sd_was_present) {
         if(furi_hal_sd_is_present()) {
-            FURI_LOG_I(TAG, "card detected");
+            FURI_LOG_I(TAG, "SD detected");
             sd_data->sd_was_present = false;
             sd_mount_card(storage, notify);
 
             if(!furi_hal_sd_is_present()) {
-                FURI_LOG_I(TAG, "card removed while mounting");
+                FURI_LOG_I(TAG, "SD removed on mount");
                 sd_unmount_card(storage);
                 sd_data->sd_was_present = true;
             }
         }
     } else {
         if(!furi_hal_sd_is_present()) {
-            FURI_LOG_I(TAG, "card removed");
+            FURI_LOG_I(TAG, "SD removed");
             sd_data->sd_was_present = true;
 
             sd_unmount_card(storage);

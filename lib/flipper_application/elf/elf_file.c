@@ -350,7 +350,7 @@ static bool elf_relocate_symbol(ELFFile* elf, Elf32_Addr relAddr, int type, Elf3
             (unsigned int)*((uint32_t*)relAddr));
         break;
     default:
-        FURI_LOG_E(TAG, "  Undefined relocation %d", type);
+        FURI_LOG_E(TAG, "Unknown reloc %d", type);
         return false;
     }
     return true;
@@ -417,7 +417,7 @@ static bool elf_relocate(ELFFile* elf, ELFSection* s) {
                     relocate_result = false;
                 }
             } else {
-                FURI_LOG_E(TAG, "  No symbol addr of %s", furi_string_get_cstr(symbol_name));
+                FURI_LOG_E(TAG, "No symbol addr: %s", furi_string_get_cstr(symbol_name));
                 relocate_result = false;
             }
         }
@@ -502,7 +502,7 @@ static ELFLoadSectionResult
     if((!storage_file_seek(elf->fd, section_header->sh_offset, true)) ||
        (storage_file_read(elf->fd, section->data, section_header->sh_size) !=
         section_header->sh_size)) {
-        FURI_LOG_E(TAG, "    seek/read fail");
+        FURI_LOG_E(TAG, "Seek/read failed");
         return ELFLoadSectionResultError;
     }
 
@@ -539,7 +539,7 @@ static SectionTypeInfo elf_preload_section(
 
     FURI_LOG_I(
         TAG,
-        "Section %s: type: %ld, flags: %s",
+        "Section %s: type %ld flags %s",
         name,
         section_header->sh_type,
         furi_string_get_cstr(flags_string));
@@ -579,7 +579,7 @@ static SectionTypeInfo elf_preload_section(
         info.result = elf_load_section_data(elf, section_p, section_header);
 
         if(info.result != ELFLoadSectionResultSuccess) {
-            FURI_LOG_E(TAG, "Error loading section '%s'", name);
+            FURI_LOG_E(TAG, "Section '%s' load failed", name);
         }
 
         return info;
@@ -596,7 +596,7 @@ static SectionTypeInfo elf_preload_section(
             section_p->rel_offset = section_header->sh_offset;
             info.result = ELFLoadSectionResultSuccess;
         } else {
-            FURI_LOG_E(TAG, "Unknown link section '%s'", name);
+            FURI_LOG_E(TAG, "Unknown link '%s'", name);
             info.result = ELFLoadSectionResultError;
         }
 
@@ -613,7 +613,7 @@ static SectionTypeInfo elf_preload_section(
         info.result = elf_load_section_data(elf, section_p->fast_rel, section_header);
 
         if(info.result != ELFLoadSectionResultSuccess) {
-            FURI_LOG_E(TAG, "Error loading section '%s'", name);
+            FURI_LOG_E(TAG, "Section '%s' load failed", name);
         } else {
             FURI_LOG_D(TAG, "Loaded fast rel section for '%s'", name);
         }
@@ -836,7 +836,7 @@ bool elf_file_get_memory_failure(
 void elf_file_free(ELFFile* elf) {
     // furi_check(!elf->init_array_called);
     if(elf->init_array_called) {
-        FURI_LOG_W(TAG, "Init called without fini");
+        FURI_LOG_W(TAG, "Init without fini");
         elf_file_call_section_list(elf->fini_array, true);
     }
 
@@ -925,7 +925,7 @@ ElfLoadSectionTableResult elf_file_load_section_table(ELFFile* elf) {
                 FURI_LOG_E(TAG, "OOM");
                 result = ElfLoadSectionTableResultNoMemory;
             } else if(section_type_info.result == ELFLoadSectionResultError) {
-                FURI_LOG_E(TAG, "Error loading section");
+                FURI_LOG_E(TAG, "Section load failed");
                 result = ElfLoadSectionTableResultError;
             }
 
@@ -945,7 +945,7 @@ ElfLoadSectionTableResult elf_file_load_section_table(ELFFile* elf) {
         if(sections_valid) {
             return ElfLoadSectionTableResultSuccess;
         } else {
-            FURI_LOG_E(TAG, "No valid sections found");
+            FURI_LOG_E(TAG, "No valid sections");
             return ElfLoadSectionTableResultError;
         }
     }
@@ -1007,7 +1007,7 @@ ELFFileLoadStatus elf_file_load_sections(ELFFile* elf) {
         ELFSection* text_section = elf_file_get_section(elf, ".text");
 
         if(text_section == NULL) {
-            FURI_LOG_E(TAG, "No .text section found");
+            FURI_LOG_E(TAG, "No .text section");
             status = ELFFileLoadStatusUnspecifiedError;
         } else {
             elf->entry += (uint32_t)text_section->data;
@@ -1025,7 +1025,7 @@ ELFFileLoadStatus elf_file_load_sections(ELFFile* elf) {
             ELFSectionDict_itref_t* itref = ELFSectionDict_ref(it);
             total_size += itref->value.size;
         }
-        FURI_LOG_I(TAG, "Loaded sections: %zu B", total_size);
+        FURI_LOG_I(TAG, "Sections: %zu B", total_size);
     }
 
     elf_file_maybe_release_fd(elf);

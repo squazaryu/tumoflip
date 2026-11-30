@@ -24,7 +24,7 @@ bool saved_struct_save(
     furi_check(size);
     SavedStructHeader header;
 
-    FURI_LOG_I(TAG, "Saving \"%s\"", path);
+    FURI_LOG_I(TAG, "Save %s", path);
 
     // Store
     Storage* storage = furi_record_open(RECORD_STORAGE);
@@ -33,7 +33,7 @@ bool saved_struct_save(
     bool saved = storage_file_open(file, path, FSAM_WRITE, FSOM_CREATE_ALWAYS);
     if(!saved) {
         FURI_LOG_E(
-            TAG, "Open failed \"%s\". Error: \'%s\'", path, storage_file_get_error_desc(file));
+            TAG, "Open %s failed: %s", path, storage_file_get_error_desc(file));
         result = false;
     }
 
@@ -56,7 +56,7 @@ bool saved_struct_save(
 
         if(bytes_count != (size + sizeof(header))) {
             FURI_LOG_E(
-                TAG, "Write failed \"%s\". Error: \'%s\'", path, storage_file_get_error_desc(file));
+                TAG, "Write %s failed: %s", path, storage_file_get_error_desc(file));
             result = false;
         }
     }
@@ -72,7 +72,7 @@ bool saved_struct_load(const char* path, void* data, size_t size, uint8_t magic,
     furi_check(data);
     furi_check(size);
 
-    FURI_LOG_I(TAG, "Loading \"%s\"", path);
+    FURI_LOG_I(TAG, "Load %s", path);
 
     SavedStructHeader header;
 
@@ -83,7 +83,7 @@ bool saved_struct_load(const char* path, void* data, size_t size, uint8_t magic,
     bool loaded = storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING);
     if(!loaded) {
         FURI_LOG_E(
-            TAG, "Failed to read \"%s\". Error: %s", path, storage_file_get_error_desc(file));
+            TAG, "Read %s failed: %s", path, storage_file_get_error_desc(file));
         result = false;
     }
 
@@ -92,7 +92,7 @@ bool saved_struct_load(const char* path, void* data, size_t size, uint8_t magic,
         bytes_count += storage_file_read(file, data_read, size);
 
         if(bytes_count != (sizeof(SavedStructHeader) + size)) {
-            FURI_LOG_E(TAG, "Size mismatch of file \"%s\"", path);
+            FURI_LOG_E(TAG, "Bad size: %s", path);
             result = false;
         }
     }
@@ -100,7 +100,7 @@ bool saved_struct_load(const char* path, void* data, size_t size, uint8_t magic,
     if(result && (header.magic != magic || header.version != version)) {
         FURI_LOG_E(
             TAG,
-            "Bad magic %d/%d or version %d/%d in %s",
+            "Magic %d/%d ver %d/%d: %s",
             header.magic,
             magic,
             header.version,
@@ -118,7 +118,7 @@ bool saved_struct_load(const char* path, void* data, size_t size, uint8_t magic,
 
         if(header.checksum != checksum) {
             FURI_LOG_E(
-                TAG, "Checksum(%d != %d) mismatch of file \"%s\"", header.checksum, checksum, path);
+                TAG, "Checksum %d/%d: %s", header.checksum, checksum, path);
             result = false;
         }
     }
@@ -150,7 +150,7 @@ bool saved_struct_get_metadata(
     do {
         if(!storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING)) {
             FURI_LOG_E(
-                TAG, "Failed to read \"%s\". Error: %s", path, storage_file_get_error_desc(file));
+                TAG, "Read %s failed: %s", path, storage_file_get_error_desc(file));
             break;
         }
 

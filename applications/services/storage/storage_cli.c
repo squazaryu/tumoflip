@@ -222,7 +222,7 @@ static void storage_cli_write(PipeSide* pipe, FuriString* path, FuriString* args
     uint8_t* buffer = malloc(buffer_size);
 
     if(storage_file_open(file, furi_string_get_cstr(path), FSAM_WRITE, FSOM_OPEN_APPEND)) {
-        printf("Just write your text data. New line by Ctrl+Enter, exit by Ctrl+C.\r\n");
+        printf("Text: Ctrl+Enter newline; Ctrl+C exit.\r\n");
 
         uint32_t read_index = 0;
 
@@ -519,7 +519,7 @@ static void storage_cli_extract(PipeSide* pipe, FuriString* old_path, FuriString
     TarOpenMode tar_mode = tar_archive_get_mode_for_path(furi_string_get_cstr(old_path));
     do {
         if(!tar_archive_open(archive, furi_string_get_cstr(old_path), tar_mode)) {
-            printf("Failed to open archive\r\n");
+            printf("TAR open failed\r\n");
             break;
         }
         uint32_t start_tick = furi_get_tick();
@@ -632,7 +632,7 @@ static const StorageCliCommand storage_cli_commands[] = {
 static void storage_cli_print_usage(void) {
     printf("Usage:\r\n");
     printf("storage <cmd> <path> <args>\r\n");
-    printf("The path must start with /int or /ext\r\n");
+    printf("Path starts with /int or /ext\r\n");
     printf("Cmd list:\r\n");
 
     for(size_t i = 0; i < COUNT_OF(storage_cli_commands); ++i) {
