@@ -57,7 +57,7 @@ void popup_set_text(Popup*p,const char*t,unsigned x,unsigned y,int h,int v){(voi
 void popup_set_icon(Popup*p,unsigned x,unsigned y,const Icon*i){(void)x;(void)y;p->icon=i;}
 unsigned furi_hal_power_insomnia_level(void){return holds;}
 bool tumoflip_crash_journal_read(TumoflipCrashReport*r){r->kind=8;r->commit=0x12345678;return have_fault;}
-const char*tumoflip_crash_journal_kind_name(unsigned k){assert(k==8);return "Out of memory";}
+const char*tumoflip_crash_journal_kind_name(unsigned k){assert(k==8);return "oom";}
 ''' + defines + "\n"
     for signature in (
         "static void desktop_scene_quick_settings_callback(",
@@ -91,7 +91,7 @@ int main(void){
  assert(current_view==DesktopViewIdQuickSettings&&q.idx==3&&q.resets==1&&!back_main);
  q.idx=4;have_fault=true;
  assert(send(&d,SceneManagerEventTypeCustom,DesktopQuickSettingsEventFaultInfo));
- assert(strstr(p.text,"Out of memory")&&strstr(p.text,"12345678"));
+ assert(strstr(p.text,"oom")&&strstr(p.text,"12345678"));
  assert(!saved&&!notifications&&q.idx==4);
  assert(send(&d,SceneManagerEventTypeBack,0));
  assert(current_view==DesktopViewIdQuickSettings&&q.idx==4&&!back_main);
