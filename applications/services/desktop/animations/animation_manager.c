@@ -329,7 +329,7 @@ static void animation_manager_replace_current_animation(
     const BubbleAnimation* animation = animation_storage_get_bubble_animation(storage_animation);
     bubble_animation_view_set_animation(animation_manager->animation_view, animation);
     const char* new_name = animation_storage_get_meta(storage_animation)->name;
-    FURI_LOG_I(TAG, "Select \'%s\'", new_name);
+    FURI_LOG_I(TAG, "Select %s", new_name);
     animation_manager->current_animation = storage_animation;
 
     if(previous_animation) {
@@ -629,7 +629,7 @@ static StorageAnimation*
 
     bool using_profile = profile_active;
     if((whole_weight == 0U) && profile_active) {
-        FURI_LOG_W(TAG, "No anim; using manifest");
+        FURI_LOG_W(TAG, "No anim; use manifest");
         animation_manager_release_list(&animation_list);
         animation_storage_fill_animation_list(&animation_list);
         whole_weight = animation_manager_filter_animation_list(
@@ -662,7 +662,7 @@ static StorageAnimation*
     /* cache animation, if failed - choose reliable animation */
     if(!animation_storage_get_bubble_animation(selected)) {
         const char* name = animation_storage_get_meta(selected)->name;
-        FURI_LOG_E(TAG, "Manifest anim load failed: \'%s\'", name);
+        FURI_LOG_E(TAG, "Manifest load failed: \'%s\'", name);
         animation_storage_free_storage_animation(&selected);
         selected = animation_storage_find_animation(HARDCODED_ANIMATION_NAME);
     }
@@ -712,7 +712,7 @@ void animation_manager_unload_and_stall_animation(AnimationManager* animation_ma
 
     FURI_LOG_I(
         TAG,
-        "Unload \'%s\'",
+        "Unload %s",
         animation_storage_get_meta(animation_manager->current_animation)->name);
 
     bubble_animation_freeze(animation_manager->animation_view);
@@ -726,7 +726,7 @@ void animation_manager_retain_and_stall_animation(AnimationManager* animation_ma
 
     FURI_LOG_I(
         TAG,
-        "Retain \'%s\'",
+        "Retain %s",
         animation_storage_get_meta(animation_manager->current_animation)->name);
 
     bubble_animation_suspend(animation_manager->animation_view);
@@ -748,7 +748,7 @@ void animation_manager_release_retained_animation(AnimationManager* animation_ma
 
     FURI_LOG_I(
         TAG,
-        "Release kept \'%s\'",
+        "Release kept %s",
         animation_storage_get_meta(animation_manager->freezed_animation)->name);
 
     bubble_animation_freeze(animation_manager->animation_view);
@@ -831,7 +831,7 @@ void animation_manager_load_and_continue_animation(AnimationManager* animation_m
                 } else {
                     FURI_LOG_E(
                         TAG,
-                        "Frame reload failed: \'%s\'",
+                        "Frame reload fail: \'%s\'",
                         furi_string_get_cstr(animation_manager->freezed_animation_name));
                 }
             } else if(retained) {
@@ -864,7 +864,7 @@ void animation_manager_load_and_continue_animation(AnimationManager* animation_m
     }
     FURI_LOG_I(
         TAG,
-        "Load \'%s\'",
+        "Load %s",
         animation_storage_get_meta(animation_manager->current_animation)->name);
 
     if(resumed_retained) {

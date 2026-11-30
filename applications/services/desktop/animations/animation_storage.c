@@ -467,7 +467,7 @@ static bool animation_storage_load_frame_bundle(
         animation_storage_free_frames(animation);
     }
     if(bundle_present && !success) {
-        FURI_LOG_W(TAG, "Frames unavailable: '%s'", furi_string_get_cstr(filename));
+        FURI_LOG_W(TAG, "No frames: '%s'", furi_string_get_cstr(filename));
     }
 
     storage_file_free(file);
@@ -549,7 +549,7 @@ static bool animation_storage_load_frames(
     if(!frames_ok) {
         FURI_LOG_E(
             TAG,
-            "Load \'%s\' failed: %ux%u %lluB",
+            "Load \'%s\' fail: %ux%u %lluB",
             furi_string_get_cstr(filename),
             width,
             height,

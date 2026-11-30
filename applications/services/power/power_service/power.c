@@ -557,7 +557,7 @@ static void power_message_callback(FuriEventLoopObject* object, void* context) {
             } else {
                 FURI_LOG_W(
                     TAG,
-                    "OTG deferred: VBUS %0.1f >=4.5V",
+                    "OTG wait: VBUS %0.1f >=4.5V",
                     (double)power->info.voltage_vbus);
             }
         } else {
