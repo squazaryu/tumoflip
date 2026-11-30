@@ -66,9 +66,10 @@ static void desktop_panel_refresh(Desktop* desktop) {
     bool changed;
     {
         FURI_CRITICAL_ENTER();
-        DesktopPanelSnapshot before = desktop->panel_model.snapshot;
-        before.sleep_holds = snapshot.sleep_holds;
-        changed = memcmp(&before, &snapshot, sizeof(snapshot)) != 0;
+        const uint16_t holds = snapshot.sleep_holds;
+        snapshot.sleep_holds = desktop->panel_model.snapshot.sleep_holds;
+        changed = memcmp(&desktop->panel_model.snapshot, &snapshot, sizeof(snapshot)) != 0;
+        snapshot.sleep_holds = holds;
         desktop->panel_model.snapshot = snapshot;
         FURI_CRITICAL_EXIT();
     }
