@@ -3,6 +3,7 @@ from pathlib import Path
 import unittest
 from tools.tumoflip.native_optional_memory import native
 from tools.tumoflip.render_weather_native import function
+from tools.tumoflip.test_panel_metric_sources import power_info
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "applications/services/desktop/desktop_panel.c"
@@ -14,6 +15,10 @@ HARNESS = r'''
 #include <stdio.h>
 #include <string.h>
 #include "PANEL_HEADER"
+POWER_INFO
+#define RECORD_POWER "power"
+typedef struct Power {unsigned unused;} Power;
+typedef struct Storage {unsigned unused;} Storage;
 typedef struct {unsigned key,type;} InputEvent;
 enum {InputKeyLeft,InputKeyRight,InputKeyOk,InputTypeShort=3,InputTypeLong,
  DesktopPanelEventPrevious=100,DesktopPanelEventNext,ViewModelTypeLockFree=1,
@@ -28,11 +33,15 @@ typedef struct {
  View panel_view;FuriTimer*panel_motion_timer;Notification*notification;
  bool panel_attached,panel_stalled,panel_timer_armed,panel_ready,panel_safe_boot,locked;
  uint8_t panel_sd_state;void*view_dispatcher;
+ Storage*storage;Power*panel_power;uint32_t panel_space_at;bool panel_space_queried;
 } Desktop;
 static unsigned depth,updates,events,last_event,starts,stops,loads;
 static uint32_t tick,heap=131071;static uint16_t holds;
 static bool radio,back_high=true,have_fault,have_profile;
 static DesktopPanelSettings stored;static FuriTimer timer;static const void*capability;
+static Power power_service;static bool power_present;
+static PowerInfo power_cache;static StoragePanelSpace space_cache;
+static unsigned power_reads,power_opens,space_reads,space_requests;
 #define FURI_CRITICAL_ENTER() ++depth
 #define FURI_CRITICAL_EXIT() do{assert(depth);--depth;}while(0)
 size_t strlcpy(char*d,const char*s,size_t n){size_t l=strlen(s);if(n){size_t c=l<n?l:n-1;memcpy(d,s,c);d[c]=0;}return l;}
@@ -56,12 +65,20 @@ void view_set_input_callback(View*v,bool(*c)(InputEvent*,void*)){v->input=(void*
 void desktop_panel_draw(void*c,void*m){(void)c;(void)m;}
 FuriTimer* furi_timer_alloc(void(*c)(void*),unsigned type,void*d){assert(type==FuriTimerTypePeriodic&&!depth);timer.callback=c;timer.context=d;return &timer;}
 void furi_record_create(const char*name,void*p){assert(!depth&&!strcmp(name,RECORD_DESKTOP_PANEL));capability=p;}
+bool furi_record_exists(const char*name){assert(!depth&&!strcmp(name,RECORD_POWER));return power_present;}
+void*furi_record_open(const char*name){assert(!depth&&power_present&&!strcmp(name,RECORD_POWER));power_opens++;return &power_service;}
+void power_get_info_cached(Power*p,PowerInfo*info){assert(!depth&&p==&power_service);power_reads++;*info=power_cache;}
+void storage_panel_read(Storage*s,StoragePanelSpace*out,bool request){(void)s;assert(!depth);space_reads++;*out=space_cache;if(request)space_requests++;}
 '''
 
 
 def production():
     source = SOURCE.read_text()
-    result = HARNESS.replace("PANEL_HEADER", str(ROOT / "applications/services/desktop/desktop_panel_i.h"))
+    result = HARNESS.replace("PANEL_HEADER", str(ROOT / "applications/services/desktop/desktop_panel_i.h")).replace("POWER_INFO", power_info())
+    metrics = ROOT / 'applications/services/desktop/desktop_panel_metrics_i.h'
+    for signature in ('static inline int16_t desktop_panel_current_ma(',
+                      'static inline DesktopPanelEnergy desktop_panel_energy('):
+        result += '\n' + function(metrics.read_text(), signature)
     for signature in ("static bool desktop_panel_display_on(", "static void desktop_panel_refresh(",
                       "static void desktop_panel_motion_tick(", "void desktop_panel_move(",
                       "static bool desktop_panel_input(", "void desktop_panel_reload(", "void desktop_panel_init("):
@@ -70,6 +87,30 @@ def production():
 
 
 class PanelRuntimeTests(unittest.TestCase):
+    def test_metrics_sample_only_their_page_and_throttle_sd_across_tick_wrap(self):
+        native(production() + r'''
+int main(void){
+ (void)desktop_panel_energy;
+ Desktop d={0};desktop_panel_init(&d);d.panel_sd_state=2;
+ desktop_panel_refresh(&d);assert(!power_reads&&!space_reads&&!space_requests);
+ d.panel_model.page=DesktopPanelPageEnergy;desktop_panel_refresh(&d);
+ assert(d.panel_model.snapshot.energy.charge==255&&!power_reads&&!power_opens);
+ power_present=true;power_cache=(PowerInfo){.gauge_is_ok=true,.charge=72,.health=93,.current_gauge=-0.034f};
+ desktop_panel_refresh(&d);assert(power_reads==1&&power_opens==1);
+ assert(d.panel_model.snapshot.energy.charge==72&&d.panel_model.snapshot.energy.current_ma==-34);
+ desktop_panel_refresh(&d);assert(power_reads==2&&power_opens==1);
+ d.panel_model.page=DesktopPanelPageStorage;tick=UINT32_MAX-999;
+ desktop_panel_refresh(&d);assert(space_reads==1&&space_requests==1&&!d.panel_model.snapshot.space.valid);
+ space_cache=(StoragePanelSpace){.valid=true,.total_mib=32768,.free_mib=24576};
+ tick+=14999;desktop_panel_refresh(&d);assert(space_requests==1&&d.panel_model.snapshot.space.valid);
+ tick++;desktop_panel_refresh(&d);assert(space_requests==2);
+ d.panel_sd_state=1;desktop_panel_refresh(&d);assert(!d.panel_model.snapshot.space.valid&&space_requests==2);
+ d.panel_sd_state=2;d.panel_space_queried=false;desktop_panel_refresh(&d);assert(space_requests==3);
+ d.panel_model.page=DesktopPanelPageFault;unsigned before=space_reads;
+ desktop_panel_refresh(&d);assert(space_reads==before&&power_reads==2);return 0;
+}
+''')
+
     def test_init_is_inert_and_profile_reload_has_no_write_path(self):
         native(production() + r'''
 int main(void){
