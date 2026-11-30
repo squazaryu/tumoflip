@@ -3,9 +3,10 @@
 #include <stdint.h>
 
 #define RECORD_DESKTOP_PANEL_CYCLE "tumoflip_desktop_cycle_v1"
-#define DESKTOP_PANEL_CYCLE_COUNT 6
+#define DESKTOP_PANEL_CYCLE_COUNT  6
 
-static const uint8_t desktop_panel_cycle_seconds[DESKTOP_PANEL_CYCLE_COUNT] = {0, 5, 10, 15, 30, 60};
+static const uint8_t desktop_panel_cycle_seconds[DESKTOP_PANEL_CYCLE_COUNT] =
+    {0, 5, 10, 15, 30, 60};
 
 typedef struct {
     uint32_t last;
@@ -26,11 +27,8 @@ static inline void desktop_panel_cycle_touch(DesktopPanelCycle* cycle, uint32_t 
     cycle->last = now;
 }
 
-static inline bool desktop_panel_cycle_due(
-    DesktopPanelCycle* cycle,
-    uint32_t now,
-    uint32_t period,
-    bool allowed) {
+static inline bool
+    desktop_panel_cycle_due(DesktopPanelCycle* cycle, uint32_t now, uint32_t period, bool allowed) {
     if(!allowed || !period) {
         cycle->armed = false;
         return false;

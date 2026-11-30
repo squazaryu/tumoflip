@@ -1,5 +1,7 @@
 #include <furi.h>
 #include <gui/scene_manager.h>
+#include <assets_icons.h>
+#include <stdio.h>
 
 #include "../desktop_i.h"
 #include "../views/desktop_view_quick_settings.h"
@@ -17,7 +19,7 @@ static const NotificationSequence sequence_volume_probe = {
 // Scene state holds whether a value was touched but not written to storage yet.
 #define DESKTOP_QUICK_SETTINGS_CLEAN 0
 #define DESKTOP_QUICK_SETTINGS_DIRTY 1
-#define DESKTOP_QUICK_SETTINGS_INFO 2
+#define DESKTOP_QUICK_SETTINGS_INFO  2
 
 static void desktop_scene_quick_settings_callback(DesktopEvent event, void* context) {
     Desktop* desktop = (Desktop*)context;
@@ -62,8 +64,10 @@ static void desktop_scene_quick_settings_info(Desktop* desktop, bool fault) {
     } else {
         const uint32_t seconds = desktop->settings.auto_lock_delay_ms / 1000U;
         char lock[24];
-        if(seconds) snprintf(lock, sizeof(lock), "%lus", (unsigned long)seconds);
-        else snprintf(lock, sizeof(lock), "Off");
+        if(seconds)
+            snprintf(lock, sizeof(lock), "%lus", (unsigned long)seconds);
+        else
+            snprintf(lock, sizeof(lock), "Off");
         snprintf(
             desktop->panel_info_text,
             sizeof(desktop->panel_info_text),

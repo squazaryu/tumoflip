@@ -144,7 +144,8 @@ static void desktop_quick_settings_draw_callback(Canvas* canvas, void* model) {
             desktop_quick_settings_labels[i]);
 
         if(i >= DesktopQuickSettingsIndexSleep) {
-            canvas_draw_icon(canvas, QUICK_SETTINGS_CONTROL_RIGHT, top + 5, &I_ButtonRightSmall_3x5);
+            canvas_draw_icon(
+                canvas, QUICK_SETTINGS_CONTROL_RIGHT, top + 5, &I_ButtonRightSmall_3x5);
         } else if(i == DesktopQuickSettingsIndexVibro) {
             const int32_t box_x = control_x + (control_width - QUICK_SETTINGS_CHECKBOX_SIZE) / 2;
             canvas_draw_rframe(

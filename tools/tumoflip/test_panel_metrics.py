@@ -24,22 +24,21 @@ int main(void) {
         native('#include <assert.h>\n#include "' + str(ROOT / 'applications/services/desktop/desktop_panel_i.h') + '"\n' + r'''
 int main(void) {
     DesktopPanelSnapshot s={0};
-    assert(sizeof(s)==sizeof(s.heap_kb)+sizeof(s.sleep_holds)+sizeof(s.auto_lock_s)+
-           sizeof(s.sd_state)+sizeof(s.bt_on)+sizeof(s.fault_valid)+sizeof(s.reserved)+
-           sizeof(s.fault_commit)+sizeof(s.fault_name)+sizeof(s.energy)+sizeof(s.space));
+    assert(sizeof(s)==sizeof(s.heap_kb)+sizeof(s.sd_state)+sizeof(s.bt_on)+
+           sizeof(s.reserved)+sizeof(s.energy)+sizeof(s.space));
     return 0;
 }
 ''')
 
-    def test_all_five_pages_are_reachable_without_changing_held_shortcuts(self):
+    def test_all_three_pages_are_reachable_without_changing_held_shortcuts(self):
         native('#include <assert.h>\n#include "' + str(ROOT / 'applications/services/desktop/desktop_panel_i.h') + '"\n' + r'''
 int main(void) {
     uint8_t page=0;
     for(unsigned n=0;n<100;n++) {
-        assert(page==n%5);page=desktop_panel_page(page,1);
+        assert(page==n%3);page=desktop_panel_page(page,1);
     }
-    page=desktop_panel_page(0,-1);assert(page==4);
-    assert(desktop_panel_page(255,1)==0 && desktop_panel_page(4,0)==4);
+    page=desktop_panel_page(0,-1);assert(page==2);
+    assert(desktop_panel_page(255,1)==0 && desktop_panel_page(2,0)==2);
     DesktopPanelSettings settings={0};
     assert(desktop_panel_held(&settings,FavoriteAppLeftLong)==&settings.held[0]);
     assert(desktop_panel_held(&settings,FavoriteAppRightLong)==&settings.held[1]);
@@ -54,8 +53,8 @@ int main(void) {
             with (root / 'layout.tsv').open() as stream:
                 rows = [row for row in csv.reader(stream, delimiter='\t') if row[0] == 'T']
             for frame, heading, counter in (
-                ('22-energy-unknown', 'Energy', '4/5'),
-                ('23-storage-unknown', 'SD card', '5/5'),
+                ('22-energy-unknown', 'Energy', '2/3'),
+                ('23-storage-unknown', 'SD card', '3/3'),
             ):
                 text = [bytes.fromhex(row[6]).decode() for row in rows if row[1] == frame]
                 with self.subTest(frame=frame):

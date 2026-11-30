@@ -85,8 +85,7 @@ static void desktop_panel_draw_page(Canvas* canvas, const DesktopPanelModel* mod
         desktop_panel_badge(canvas, 21, &I_SDcardMounted_11x8, "Free", value);
         desktop_panel_capacity(value, sizeof(value), space->total_mib, space->valid);
         desktop_panel_badge(canvas, 64, &I_SDcardMounted_11x8, "Total", value);
-        const char* state = status->sd_state == 2 ?
-                                (space->valid ? (low ? "Low" : "OK") : "?") :
+        const char* state = status->sd_state == 2 ? (space->valid ? (low ? "Low" : "OK") : "?") :
                             status->sd_state == 1 ? "Off" :
                                                     "?";
         desktop_panel_badge(

@@ -40,6 +40,7 @@ static unsigned depth,updates,events,last_event,starts,stops,loads;
 static uint32_t tick,heap=131071;static uint16_t holds;
 static bool clock_must_be_atomic;
 static bool radio,back_high=true,have_fault,have_profile;
+static unsigned diagnostic_reads;
 static DesktopPanelSettings stored;static FuriTimer timer;static const void*capability;
 static const void*cycle_capability;static uint8_t cycle_stored;static unsigned cycle_reads,auto_lock_starts;
 static Power power_service;static bool power_present;
@@ -52,7 +53,7 @@ size_t strlcpy(char*d,const char*s,size_t n){size_t l=strlen(s);if(n){size_t c=l
 size_t memmgr_get_free_heap(void){assert(!depth);return heap;}
 uint16_t furi_hal_power_insomnia_level(void){assert(!depth);return holds;}
 bool furi_hal_bt_is_active(void){assert(!depth);return radio;}
-bool tumoflip_crash_journal_read(TumoflipCrashReport*r){assert(!depth);r->kind=1;r->commit=0x12345678;return have_fault;}
+bool tumoflip_crash_journal_read(TumoflipCrashReport*r){assert(!depth);diagnostic_reads++;r->kind=1;r->commit=0x12345678;return have_fault;}
 const char* tumoflip_crash_journal_kind_name(unsigned k){assert(k==1);return "Extremely long synthetic fault name";}
 void view_request_update(View*v){assert(!depth&&v);updates++;}
 void desktop_panel_stop_motion(Desktop*d){assert(!depth);if(d->panel_timer_armed){stops++;d->panel_timer_armed=false;timer.armed=false;}}
@@ -92,7 +93,7 @@ def production():
         if signature in source:
             result += "\n" + function(source, signature).replace("static bool", "bool", 1).replace("static void", "void", 1)
     result += "\n" + function((ROOT / "applications/services/desktop/desktop.c").read_text(),
-                              "static void desktop_input_event_callback(")
+                              "static void desktop_input_event_callback(").replace("static void", "void", 1)
     return result
 
 
@@ -140,7 +141,7 @@ int main(void){
  tick++;desktop_panel_refresh(&d);assert(space_requests==2);
  d.panel_sd_state=1;desktop_panel_refresh(&d);assert(!d.panel_model.snapshot.space.valid&&space_requests==2);
  d.panel_sd_state=2;d.panel_space_queried=false;desktop_panel_refresh(&d);assert(space_requests==3);
- d.panel_model.page=DesktopPanelPageFault;unsigned before=space_reads;
+ d.panel_model.page=DesktopPanelPageStatus;unsigned before=space_reads;
  desktop_panel_refresh(&d);assert(space_reads==before&&power_reads==2);return 0;
 }
 ''')
@@ -154,6 +155,7 @@ int main(void){
  assert(d.panel_safe_boot&&d.panel_settings.mode==DesktopModeWallpaper);
  assert(d.panel_motion_timer==&timer&&timer.context==&d&&timer.callback);
  assert(capability&&*(const uint32_t*)capability==2);
+ assert(cycle_capability&&*(const uint32_t*)cycle_capability==1&&!d.panel_cycle_seconds);
  assert(d.panel_view.model==&d.panel_model&&d.panel_view.context==&d);
  memset(&d.settings,0,sizeof(d.settings));strcpy(d.settings.favorite_apps[FavoriteAppLeftLong].name_or_path,"Classic");
  desktop_panel_reload(&d);assert(loads==1&&!strcmp(d.panel_settings.held[0].name_or_path,"Classic"));
@@ -209,13 +211,12 @@ int main(void){
  assert(!desktop_panel_display_on(&d));notification.display.index=1;assert(desktop_panel_display_on(&d));
  notification.display.index=LayerMAX;assert(!desktop_panel_display_on(&d));
  d.panel_sd_state=0;desktop_panel_refresh(&d);
- assert(d.panel_model.snapshot.sd_state==0&&d.panel_model.snapshot.heap_kb==127&&!d.panel_model.snapshot.fault_valid);
- unsigned before=updates;holds=2;desktop_panel_refresh(&d);assert(updates==before&&d.panel_model.snapshot.sleep_holds==2);
+ assert(d.panel_model.snapshot.sd_state==0&&d.panel_model.snapshot.heap_kb==127&&!diagnostic_reads);
+ unsigned before=updates;holds=2;desktop_panel_refresh(&d);assert(updates==before&&!diagnostic_reads);
  radio=true;d.panel_sd_state=2;have_fault=true;d.settings.auto_lock_delay_ms=60000;
  desktop_panel_refresh(&d);assert(updates==before+1);
  DesktopPanelSnapshot*s=&d.panel_model.snapshot;
- assert(s->bt_on&&s->sd_state==2&&s->auto_lock_s==60&&s->fault_valid&&s->fault_commit==0x12345678);
- assert(s->fault_name[sizeof(s->fault_name)-1]==0);
+ assert(s->bt_on&&s->sd_state==2&&!diagnostic_reads);
  before=updates;desktop_panel_refresh(&d);assert(updates==before);
  d.panel_sd_state=1;desktop_panel_refresh(&d);assert(updates==before+1&&!depth);
  return 0;

@@ -175,8 +175,7 @@ extern int32_t desktop_settings_app(void* p) {
     desktop_api_get_settings(desktop, &app->settings);
     desktop_panel_defaults(&app->panel, &app->settings);
     app->supports_panel = furi_record_exists(RECORD_DESKTOP_PANEL);
-    app->supports_cycle =
-        app->supports_panel && furi_record_exists(RECORD_DESKTOP_PANEL_CYCLE);
+    app->supports_cycle = app->supports_panel && furi_record_exists(RECORD_DESKTOP_PANEL_CYCLE);
     app->cycle_seconds = app->supports_cycle ? desktop_panel_cycle_load() : 0;
     app->cycle_dirty = false;
     if(app->supports_panel) desktop_panel_load(&app->panel);

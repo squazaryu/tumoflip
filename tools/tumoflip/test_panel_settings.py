@@ -81,9 +81,11 @@ int main(void){
  for(unsigned i=0;i<FavoriteAppNumber;i++)app.settings.favorite_apps[i].name_or_path[0]='C';
  desktop_panel_defaults(&app.panel,&app.settings);app.shortcut_profile=DesktopModeDashboard;
  assert(desktop_settings_favorite(&app,FavoriteAppLeftLong)==&app.settings.favorite_apps[FavoriteAppLeftLong]);
- for(unsigned i=0;i<14;i++)assert(desktop_settings_entry_for_index(&app,i)==(i?i+3:i));
+ for(unsigned i=0;i<14;i++)assert(desktop_settings_entry_for_index(&app,i)==(i?i+4:i));
  app.supports_panel=true;
- for(unsigned i=0;i<17;i++)assert(desktop_settings_entry_for_index(&app,i)==i);
+ for(unsigned i=0;i<17;i++)assert(desktop_settings_entry_for_index(&app,i)==i+(i>=4));
+ app.supports_cycle=true;
+ for(unsigned i=0;i<18;i++)assert(desktop_settings_entry_for_index(&app,i)==i);
  assert(desktop_settings_favorite(&app,FavoriteAppLeftLong)==&app.panel.held[0]);
  assert(!desktop_settings_favorite(&app,FavoriteAppLeftShort));
  assert(!desktop_settings_favorite(&app,FavoriteAppNumber));
