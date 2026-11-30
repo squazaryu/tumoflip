@@ -57,6 +57,15 @@ class IsolatedPanelUiTests(unittest.TestCase):
         self.assertEqual(self.graphics.measure(4, alphabet)["missing"], [])
         self.assertEqual(self.graphics.measure(5, alphabet)["missing"], [])
 
+    def test_ru_heading_letters_keep_a_visible_pixel_gap(self):
+        for char in "ЭнергияSDкартаЁ":
+            with self.subTest(char=char):
+                one = self.graphics.measure(5, char)["width"]
+                pair = self.graphics.measure(5, char * 2)["width"]
+                ink = self.graphics.command("T", 5, 32, 24, char)["ink"]
+                self.assertIsNotNone(ink)
+                self.assertGreaterEqual(pair - one - (ink[2] - ink[0]), 1)
+
     def test_cyrillic_proposal_uses_real_supported_glyphs(self):
         for page, values in (("energy", ("72%", "-32767", "93%")), ("sd", ("320M", "32.0G", "Мало"))):
             case = Case("ru", page, values, locale="ru")
