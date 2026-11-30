@@ -12,7 +12,11 @@ def fixture():
     source = SOURCE.read_text()
     start = '#define S_API_PROLOGUE' if '#define S_API_PROLOGUE' in source else '#define S_FILE_API_PROLOGUE'
     prefix = source[source.index(start):source.index('typedef enum {')]
-    helper = function(source, 'static SAReturn storage_api_call(') if 'static SAReturn storage_api_call(' in source else ''
+    helper = ''
+    for signature in ('static SAReturn storage_api_call(', 'static void storage_api_call(',
+                      'static void\n    storage_api_call('):
+        if signature in source:
+            helper = function(source, signature)
     return r'''
 #include <assert.h>
 #include <stdint.h>

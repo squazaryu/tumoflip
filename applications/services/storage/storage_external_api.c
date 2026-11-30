@@ -16,18 +16,17 @@
 
 /* One marshalling/wait path for every synchronous request. The caller keeps
  * its SAData alive until this function returns, exactly as before. */
-static SAReturn storage_api_call(Storage* storage, StorageCommand command, SAData* data) {
-    SAReturn result = {0};
+static void
+    storage_api_call(Storage* storage, StorageCommand command, SAData* data, SAReturn* result) {
     StorageMessage message = {
         .lock = api_lock_alloc_locked(),
         .command = command,
         .data = data,
-        .return_data = &result,
+        .return_data = result,
     };
     furi_check(
         furi_message_queue_put(storage->message_queue, &message, FuriWaitForever) == FuriStatusOk);
     api_lock_wait_unlock_and_free(message.lock);
-    return result;
 }
 
 #define S_FILE_API_PROLOGUE           \
@@ -35,8 +34,9 @@ static SAReturn storage_api_call(Storage* storage, StorageCommand command, SADat
     Storage* storage = file->storage; \
     furi_check(storage);
 
-#define S_API_EPILOGUE                                                    \
-    SAReturn return_data = storage_api_call(storage, api_command, &data); \
+#define S_API_EPILOGUE                                           \
+    SAReturn return_data;                                        \
+    storage_api_call(storage, api_command, &data, &return_data); \
     UNUSED(return_data)
 
 #define S_API_MESSAGE(_command) const StorageCommand api_command = (_command)
