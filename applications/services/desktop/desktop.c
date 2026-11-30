@@ -198,6 +198,11 @@ static void desktop_input_event_callback(const void* value, void* context) {
     furi_assert(context);
     const InputEvent* event = value;
     Desktop* desktop = context;
+    {
+        FURI_CRITICAL_ENTER();
+        desktop_panel_cycle_touch(&desktop->panel_cycle, furi_get_tick());
+        FURI_CRITICAL_EXIT();
+    }
     if(event->type == InputTypePress) {
         desktop_start_auto_lock_timer(desktop);
     }

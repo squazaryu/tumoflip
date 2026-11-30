@@ -1,13 +1,13 @@
 #include "desktop_i.h"
 #include "desktop_panel.h"
 #include "desktop_panel_io_i.h"
+#include "desktop_panel_cycle_io_i.h"
 #include "desktop_panel_metrics_i.h"
 #include "scenes/desktop_scene.h"
 #include "views/desktop_view_panel.h"
 #include <gui/gui_i.h>
 #include <furi_hal.h>
 #include <core/memmgr.h>
-#include <tumoflip_crash_journal/crash_journal.h>
 #include <power/power_service/power_snapshot_i.h>
 
 static bool desktop_panel_display_on(Desktop* desktop) {
@@ -31,8 +31,6 @@ bool desktop_panel_wanted(Desktop* desktop) {
 static void desktop_panel_refresh(Desktop* desktop) {
     DesktopPanelSnapshot snapshot = {0};
     snapshot.heap_kb = memmgr_get_free_heap() / 1024U;
-    snapshot.sleep_holds = furi_hal_power_insomnia_level();
-    snapshot.auto_lock_s = desktop->settings.auto_lock_delay_ms / 1000U;
     snapshot.bt_on = furi_hal_bt_is_active();
     FURI_CRITICAL_ENTER();
     snapshot.sd_state = desktop->panel_sd_state;
@@ -53,23 +51,10 @@ static void desktop_panel_refresh(Desktop* desktop) {
             desktop->panel_space_queried = true;
         }
     }
-    TumoflipCrashReport report;
-    snapshot.fault_valid = tumoflip_crash_journal_read(&report);
-    if(snapshot.fault_valid) {
-        snapshot.fault_commit = report.commit;
-        strlcpy(
-            snapshot.fault_name,
-            tumoflip_crash_journal_kind_name(report.kind),
-            sizeof(snapshot.fault_name));
-    }
-    /* Do not build a self-redraw loop from the GUI's transient insomnia hold. */
     bool changed;
     {
         FURI_CRITICAL_ENTER();
-        const uint16_t holds = snapshot.sleep_holds;
-        snapshot.sleep_holds = desktop->panel_model.snapshot.sleep_holds;
         changed = memcmp(&desktop->panel_model.snapshot, &snapshot, sizeof(snapshot)) != 0;
-        snapshot.sleep_holds = holds;
         desktop->panel_model.snapshot = snapshot;
         FURI_CRITICAL_EXIT();
     }
@@ -99,11 +84,51 @@ static void desktop_panel_stop_motion(Desktop* desktop) {
     }
 }
 
+static void desktop_panel_move_impl(Desktop* desktop, int8_t direction, bool automatic) {
+    const uint32_t now = furi_get_tick();
+    const uint32_t period =
+        automatic ? furi_ms_to_ticks((uint32_t)desktop->panel_cycle_seconds * 1000U) : 0;
+    bool moving;
+    FURI_CRITICAL_ENTER();
+    DesktopPanelModel* model = &desktop->panel_model;
+    const bool allowed = model->active && !desktop->locked;
+    if(automatic) {
+        if(!desktop_panel_cycle_due(&desktop->panel_cycle, now, period, allowed)) {
+            FURI_CRITICAL_EXIT();
+            return;
+        }
+    } else {
+        desktop_panel_cycle_touch(&desktop->panel_cycle, now);
+        if(!allowed) {
+            FURI_CRITICAL_EXIT();
+            return;
+        }
+    }
+    model->page = desktop_panel_page(model->page, direction);
+    model->began = now;
+    model->direction = model->motion ? direction : 0;
+    model->offset = desktop_panel_offset(now, now, model->direction, true);
+    moving = model->offset != 0;
+    FURI_CRITICAL_EXIT();
+    if(moving) {
+        desktop->panel_timer_armed = true;
+        furi_timer_start(desktop->panel_motion_timer, furi_ms_to_ticks(40));
+    } else {
+        desktop_panel_stop_motion(desktop);
+    }
+    view_request_update(&desktop->panel_view);
+}
+
+static void desktop_panel_cycle_tick(Desktop* desktop) {
+    desktop_panel_move_impl(desktop, 1, true);
+}
+
 void desktop_panel_pause(Desktop* desktop) {
     FURI_CRITICAL_ENTER();
     desktop->panel_model.active = false;
     desktop->panel_model.offset = 0;
     desktop->panel_model.direction = 0;
+    desktop->panel_cycle.armed = false;
     FURI_CRITICAL_EXIT();
     desktop_panel_stop_motion(desktop);
 }
@@ -144,6 +169,7 @@ void desktop_panel_sync(Desktop* desktop) {
     desktop_panel_bind(desktop, true);
     if(!moving) desktop_panel_stop_motion(desktop);
     if(active_changed) view_request_update(&desktop->panel_view);
+    desktop_panel_cycle_tick(desktop);
 }
 
 void desktop_panel_prepare_lock(Desktop* desktop) {
@@ -182,26 +208,7 @@ static void desktop_panel_motion_tick(void* context) {
 }
 
 void desktop_panel_move(Desktop* desktop, int8_t direction) {
-    bool moving;
-    FURI_CRITICAL_ENTER();
-    DesktopPanelModel* model = &desktop->panel_model;
-    if(!model->active) {
-        FURI_CRITICAL_EXIT();
-        return;
-    }
-    model->page = desktop_panel_page(model->page, direction);
-    model->began = furi_get_tick();
-    model->direction = model->motion ? direction : 0;
-    model->offset = desktop_panel_offset(model->began, model->began, model->direction, true);
-    moving = model->offset != 0;
-    FURI_CRITICAL_EXIT();
-    if(moving) {
-        desktop->panel_timer_armed = true;
-        furi_timer_start(desktop->panel_motion_timer, furi_ms_to_ticks(40));
-    } else {
-        desktop_panel_stop_motion(desktop);
-    }
-    view_request_update(&desktop->panel_view);
+    desktop_panel_move_impl(desktop, direction, false);
 }
 
 static bool desktop_panel_input(InputEvent* event, void* context) {
@@ -222,6 +229,8 @@ static bool desktop_panel_input(InputEvent* event, void* context) {
 void desktop_panel_reload(Desktop* desktop) {
     desktop_panel_defaults(&desktop->panel_settings, &desktop->settings);
     desktop_panel_load(&desktop->panel_settings);
+    desktop->panel_cycle_seconds = desktop_panel_cycle_load();
+    desktop->panel_cycle.armed = false;
 }
 
 void desktop_panel_init(Desktop* desktop) {
@@ -234,6 +243,8 @@ void desktop_panel_init(Desktop* desktop) {
     desktop->panel_power = NULL;
     desktop->panel_space_at = 0;
     desktop->panel_space_queried = false;
+    desktop->panel_cycle = (DesktopPanelCycle){0};
+    desktop->panel_cycle_seconds = 0;
     desktop->panel_safe_boot = !furi_hal_gpio_read(&gpio_button_back);
     view_init(&desktop->panel_view);
     desktop->panel_view.model_type = ViewModelTypeLockFree;
@@ -245,4 +256,6 @@ void desktop_panel_init(Desktop* desktop) {
         furi_timer_alloc(desktop_panel_motion_tick, FuriTimerTypePeriodic, desktop);
     static const uint32_t capability = 2;
     furi_record_create(RECORD_DESKTOP_PANEL, (void*)&capability);
+    static const uint32_t cycle_capability = 1;
+    furi_record_create(RECORD_DESKTOP_PANEL_CYCLE, (void*)&cycle_capability);
 }

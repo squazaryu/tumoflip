@@ -39,26 +39,10 @@ static void desktop_panel_capacity(char* value, size_t size, uint32_t mib, bool 
     }
 }
 
-static void desktop_panel_hero(
-    Canvas* canvas,
-    const Icon* icon,
-    const char* title,
-    const char* line1,
-    const char* line2) {
-    canvas_draw_icon(
-        canvas, (36 - icon_get_width(icon)) / 2, 44 - icon_get_height(icon) / 2, icon);
-    canvas_set_font(canvas, FontPrimary);
-    canvas_draw_str(canvas, 40, 37, title);
-    canvas_set_font(canvas, FontSecondary);
-    canvas_draw_str(canvas, 40, 48, line1);
-    canvas_draw_str(canvas, 40, 59, line2);
-}
-
 static void desktop_panel_draw_page(Canvas* canvas, const DesktopPanelModel* model) {
     const DesktopPanelSnapshot* status = &model->snapshot;
     const uint8_t page = model->page < DesktopPanelPageCount ? model->page : 0;
-    static const char* const titles[] = {
-        "Status", "Idle & sleep", "Last fault", "Energy", "SD card"};
+    static const char* const titles[] = {"Status", "Energy", "SD card"};
     char value[24];
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str(canvas, 2, 24, titles[page]);
@@ -107,27 +91,6 @@ static void desktop_panel_draw_page(Canvas* canvas, const DesktopPanelModel* mod
                                                     "?";
         desktop_panel_badge(
             canvas, 107, low ? &I_SDcardFail_11x8 : &I_SDcardMounted_11x8, "State", state);
-    } else if(page == DesktopPanelPageIdle) {
-        char lock[24];
-        if(status->auto_lock_s)
-            snprintf(lock, sizeof(lock), "Auto-lock: %us", status->auto_lock_s);
-        else
-            strlcpy(lock, "Auto-lock: Off", sizeof(lock));
-        snprintf(value, sizeof(value), "Sleep holds: %u", status->sleep_holds);
-        desktop_panel_hero(canvas, &A_Clock_14, "Desktop idle", lock, value);
-    } else if(status->fault_valid) {
-        char title[sizeof(status->fault_name)];
-        memcpy(title, status->fault_name, sizeof(title));
-        title[sizeof(title) - 1] = '\0';
-        canvas_set_font(canvas, FontPrimary);
-        size_t length = strlen(title);
-        while(length && canvas_string_width(canvas, title) > 86)
-            title[--length] = '\0';
-        snprintf(value, sizeof(value), "Commit: %08lX", (unsigned long)status->fault_commit);
-        desktop_panel_hero(canvas, &I_Warning_30x23, title, value, "Read-only record");
-    } else {
-        desktop_panel_hero(
-            canvas, &I_FaceNormal_29x14, "No record", "Not available", "Read-only status");
     }
 }
 

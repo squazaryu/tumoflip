@@ -96,6 +96,9 @@ struct Desktop {
     Power* panel_power;
     uint32_t panel_space_at;
     bool panel_space_queried;
+    DesktopPanelCycle panel_cycle;
+    uint8_t panel_cycle_seconds;
+    char panel_info_text[64];
     bool panel_attached;
     bool panel_stalled;
     bool panel_timer_armed;
