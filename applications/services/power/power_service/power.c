@@ -552,12 +552,12 @@ static void power_message_callback(FuriEventLoopObject* object, void* context) {
                     }
                 }
                 if(!retries) {
-                    FURI_LOG_W(TAG, "Err: enable OTG, will try later");
+                    FURI_LOG_W(TAG, "OTG enable failed; retry");
                 }
             } else {
                 FURI_LOG_W(
                     TAG,
-                    "Postponing OTG enable: VBUS(%0.1f) >= 4.5v",
+                    "OTG deferred: VBUS %0.1f >=4.5V",
                     (double)power->info.voltage_vbus);
             }
         } else {
@@ -611,7 +611,7 @@ static void power_tick_callback(void* context) {
     }
     // Check OTG status, disable in case of a fault
     if(furi_hal_power_check_otg_fault()) {
-        FURI_LOG_E(TAG, "OTG fault detected, disabling OTG");
+        FURI_LOG_E(TAG, "OTG fault; disabling");
         furi_hal_power_disable_otg();
         power->is_otg_requested = false;
     }
