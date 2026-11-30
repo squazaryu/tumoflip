@@ -1,5 +1,10 @@
 # Desktop Energy and SD panels — local candidate, 30 November 2026
 
+This is the historical five-page `panel1130` checkpoint. The later local
+[`DesktopPanelNavigation.md`](DesktopPanelNavigation.md) supersedes its routing:
+three main pages, quick-menu diagnostics and optional automatic cycling. The
+metric sampling contracts below remain applicable.
+
 Implemented on `feat/panel-energy-storage`, based on the already reviewed
 Stable011/upstream branch `3702a82eae813ce027ea993293715a4d33a6eb80`.
 Final runtime build: `d4057bc7cc`, local identity `panel1130`, F7/API 88.23.

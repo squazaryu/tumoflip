@@ -64,6 +64,23 @@ feature. No files, signals, cards or app paths are moved or deleted.
 
 ## Verification and physical acceptance
 
+Runtime source: `4dc4c1c150f50a14bc2b1ae2ccff061df61430b8`, local identity
+`panelnav1`, F7/API 88.23, toolchain 39 and the existing core LTO profile.
+
+- Full host discovery: **1529 tests, OK**.
+- Named extracted navigation/scene/settings functions: **237/248 regions,
+  95.56%**, ASan/UBSan, 19 production functions; transport/RTOS doubles excluded.
+- Four named production render functions: **100/102 regions, 98.04%**.
+- **71 native frames**, all pixel-identical across the layout compaction.
+- Complete firmware/updater/resources/Desktop Settings FAP build and strict
+  validator pass: C1 end **0x080D5FF8**, section gap **4104 bytes**, erase-aligned
+  physical reserve **4096 bytes**, updater **119461 bytes**. Vectors and ELF/DFU
+  consistency pass. The 8-byte section margin is local, not a Linux/release waiver.
+- 42 neutral diagnostic/help literals compacted. The pinned source proof
+  `36e7f107a8` → runtime source retains all non-literal C tokens, levels, tags,
+  argument expressions and printf conversions. It removes 320 decoded literal
+  bytes before linker pooling; no error outcome, protection or function is removed.
+
 Host fixtures execute production navigation, storage-setting, scene and input
 functions with deterministic synthetic time/services. The native renderer uses
 repository U8g2 fonts/icons and checks 71 frames, including all six intervals,
