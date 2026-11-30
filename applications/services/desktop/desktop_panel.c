@@ -85,11 +85,11 @@ static void desktop_panel_stop_motion(Desktop* desktop) {
 }
 
 static void desktop_panel_move_impl(Desktop* desktop, int8_t direction, bool automatic) {
-    const uint32_t now = furi_get_tick();
     const uint32_t period =
         automatic ? furi_ms_to_ticks((uint32_t)desktop->panel_cycle_seconds * 1000U) : 0;
     bool moving;
     FURI_CRITICAL_ENTER();
+    const uint32_t now = furi_get_tick();
     DesktopPanelModel* model = &desktop->panel_model;
     const bool allowed = model->active && !desktop->locked;
     if(automatic) {
