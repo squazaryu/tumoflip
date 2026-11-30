@@ -75,6 +75,25 @@ static void half(SubGhzProtocolDecoderSecPlus_v2* d,uint64_t data,unsigned width
 
 
 class SecplusReceiveSyncTests(unittest.TestCase):
+    def test_v2_reset_matches_the_real_manchester_state_machine(self):
+        native(receiver(2) + r"""
+int main(void) {
+    (void)capture;
+    for(unsigned initial=0;initial<4;initial++) {
+        for(unsigned burst=0;burst<2;burst++) {
+            SubGhzProtocolDecoderSecPlus_v2 d={.manchester_saved_state=initial};
+            ManchesterState expected=initial;
+            manchester_advance(expected,ManchesterEventReset,&expected,NULL);
+            manchester_advance(expected,ManchesterEventLongHigh,&expected,NULL);
+            if(!burst) manchester_advance(expected,ManchesterEventShortLow,&expected,NULL);
+            subghz_protocol_secplus_v2_manchester_reset(&d,burst);
+            assert(d.manchester_saved_state==expected);
+        }
+    }
+    return 0;
+}
+""")
+
     def test_v1_shortened_start_pulses_pair_without_relaxing_data_timing(self):
         native(receiver(1) + r"""
 int main(void) {
