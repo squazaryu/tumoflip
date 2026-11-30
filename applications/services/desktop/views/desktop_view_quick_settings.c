@@ -130,7 +130,7 @@ static void desktop_quick_settings_draw_callback(Canvas* canvas, void* model) {
     const size_t control_width = QUICK_SETTINGS_CONTROL_RIGHT - control_x;
 
     const size_t first = m->idx < 3 ? 0 : 3;
-    for(size_t i = first; i < MIN(first + 3, DesktopQuickSettingsIndexTotalCount); ++i) {
+    for(size_t i = first; i < MIN(first + 3, (size_t)DesktopQuickSettingsIndexTotalCount); ++i) {
         const int32_t top = 1 + ((i - first) * QUICK_SETTINGS_ROW_HEIGHT) + STATUS_BAR_Y_SHIFT;
 
         canvas_set_color(canvas, ColorBlack);
