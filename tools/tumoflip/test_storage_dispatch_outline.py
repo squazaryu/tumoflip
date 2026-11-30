@@ -26,17 +26,19 @@ def fixture():
 #include <setjmp.h>
 #define UNUSED(x) ((void)(x))
 enum {FSE_OK=0,StorageCommandFileRead,StorageCommandCommonFSInfo,StorageCommandSDStatus,
-      StorageCommandFileSize,StorageCommandFileSync,
+      StorageCommandFileSize,StorageCommandFileSync,StorageCommandCommonResolvePath,
       FuriStatusOk=0,FuriWaitForever=0xffffffffu};
 typedef int FS_Error,StorageCommand;
 typedef struct{bool ready,freed;}Lock;
 typedef Lock*FuriApiLock;
 typedef struct{void*message_queue;}Storage;
 typedef struct{Storage*storage;}File;
+typedef struct{unsigned value;}FuriString;
 typedef union{
     struct{File*file;void*buff;uint16_t bytes_to_read;}fread;
     struct{const char*fs_path;uint64_t*total_space,*free_space;unsigned thread_id;}cfsinfo;
     struct{File*file;}file;
+    struct{FuriString*path;unsigned thread_id;}cresolvepath;
 }SAData;
 typedef union{bool bool_value;uint16_t uint16_value;uint64_t uint64_value;FS_Error error_value;const char*cstring_value;}SAReturn;
 typedef struct{FuriApiLock lock;StorageCommand command;SAData*data;SAReturn*return_data;}StorageMessage;
@@ -62,6 +64,9 @@ static int furi_message_queue_put(void*q,const StorageMessage*m,unsigned timeout
     case StorageCommandSDStatus:m->return_data->error_value=7;break;
     case StorageCommandFileSize:m->return_data->uint64_value=UINT64_C(0xfedcba9876543210);break;
     case StorageCommandFileSync:m->return_data->bool_value=bool_reply;break;
+    case StorageCommandCommonResolvePath:
+        assert(m->data->cresolvepath.path->value==19&&m->data->cresolvepath.thread_id==0x1234);
+        break; /* Void command intentionally writes no return union member. */
     default:assert(false);
     }
     m->lock->ready=true;return FuriStatusOk;
@@ -70,6 +75,7 @@ static int furi_message_queue_put(void*q,const StorageMessage*m,unsigned timeout
         'static FS_Error storage_sd_command(', 'static bool storage_file_command_bool(',
         'static uint64_t storage_file_command_uint64(', 'static uint16_t storage_file_read_underlying(',
         'FS_Error storage_common_fs_info(', 'FS_Error storage_sd_status(',
+        'void storage_common_resolve_path_and_ensure_app_directory(',
     ))
 
 
@@ -88,7 +94,8 @@ int main(void){
     assert(storage_file_command_uint64(&f,StorageCommandFileSize)==UINT64_C(0xfedcba9876543210));
     assert(storage_file_command_bool(&f,StorageCommandFileSync));bool_reply=false;
     assert(!storage_file_command_bool(&f,StorageCommandFileSync));
-    assert(allocated==7&&queued==7&&waited==7&&freed==7);return 0;
+    FuriString path={.value=19};storage_common_resolve_path_and_ensure_app_directory(&s,&path);
+    assert(allocated==8&&queued==8&&waited==8&&freed==8);return 0;
 }
 ''')
 
@@ -97,6 +104,7 @@ int main(void){
 int main(void){
     (void)storage_file_read_underlying;(void)storage_common_fs_info;
     (void)storage_file_command_bool;(void)storage_file_command_uint64;
+    (void)storage_common_resolve_path_and_ensure_app_directory;
     Storage s={.message_queue=locks};queue_fails=true;
     if(!setjmp(crash)){(void)storage_sd_status(&s);assert(!"queue failure must not become success");}
     assert(allocated==1&&queued==1&&!waited&&!freed);return 0;

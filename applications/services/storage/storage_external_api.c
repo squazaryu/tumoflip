@@ -34,10 +34,10 @@ static void
     Storage* storage = file->storage; \
     furi_check(storage);
 
-#define S_API_EPILOGUE                                           \
-    SAReturn return_data;                                        \
-    storage_api_call(storage, api_command, &data, &return_data); \
-    UNUSED(return_data)
+/* Void commands deliberately leave the reply union unused. */
+#define S_API_EPILOGUE                            \
+    SAReturn return_data __attribute__((unused)); \
+    storage_api_call(storage, api_command, &data, &return_data)
 
 #define S_API_MESSAGE(_command) const StorageCommand api_command = (_command)
 
@@ -520,10 +520,7 @@ static FS_Error
             FS_Error restored =
                 storage_common_rename(storage, furi_string_get_cstr(temp_path), old_path);
             if(restored != FSE_OK) {
-                FURI_LOG_E(
-                    TAG,
-                    "Restore fail; kept %s",
-                    furi_string_get_cstr(temp_path));
+                FURI_LOG_E(TAG, "Restore fail; kept %s", furi_string_get_cstr(temp_path));
             }
         }
     } while(false);
@@ -818,7 +815,6 @@ FS_Error storage_common_fs_info(
     uint64_t* free_space) {
     furi_check(storage);
 
-
     SAData data = {
         .cfsinfo = {
             .fs_path = fs_path,
@@ -834,7 +830,6 @@ FS_Error storage_common_fs_info(
 
 void storage_common_resolve_path_and_ensure_app_directory(Storage* storage, FuriString* path) {
     furi_check(storage);
-
 
     SAData data = {
         .cresolvepath = {
@@ -875,7 +870,6 @@ static bool storage_internal_equivalent_path(
     const char* path2,
     bool check_subdir) {
     furi_check(storage);
-
 
     SAData data = {
         .cequivpath = {
