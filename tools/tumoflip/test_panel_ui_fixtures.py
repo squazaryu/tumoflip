@@ -1,10 +1,12 @@
 """Autonomous typography/fit tests. No firmware/services/hardware imports."""
 from pathlib import Path
 import hashlib
+import io
 import tempfile
+from types import SimpleNamespace
 import unittest
 
-from tools.tumoflip.panel_ui_fixtures import Case, Graphics, render_case, violations
+from tools.tumoflip.panel_ui_fixtures import Case, Graphics, render_case, violations, visual_text
 
 
 class IsolatedPanelUiTests(unittest.TestCase):
@@ -84,6 +86,73 @@ class IsolatedPanelUiTests(unittest.TestCase):
         self.assertNotEqual(zero_image, unknown_image)
         self.assertEqual(violations(zero), [])
         self.assertEqual(violations(unknown), [])
+
+    def test_yo_and_canonical_unicode_are_not_lost(self):
+        case = Case("yo", "sd", ("24.0G", "32.0G", "Всё"), locale="ru",
+                    title="Ёмкость SD", labels=("Своб.", "Всего", "Статус"))
+        trace, _ = self.render(case)
+        self.assertEqual(violations(trace), [])
+        expected = visual_text(self.graphics, "Всё", 5, 36, value=True, after=True)
+        combined = visual_text(self.graphics, "Все\u0308", 5, 36, value=True, after=True)
+        self.assertEqual(combined, expected)
+        self.assertEqual(expected[0], "Всё")
+
+    def test_missing_and_nonprinting_display_text_stays_visible(self):
+        case = Case("empty", "energy", ("", "12\n34", "?"), labels=("", "\0", "Health"))
+        trace, _ = self.render(case)
+        text = {r["role"]: r["text"] for r in trace}
+        self.assertEqual(text["value0"], "?")
+        self.assertEqual(text["value1"], "?")
+        self.assertEqual(text["label0"], "?")
+        self.assertEqual(text["label1"], "?")
+        self.assertEqual(violations(trace), [])
+
+    def test_unsupported_symbols_are_marked_instead_of_disappearing(self):
+        trace, _ = self.render(Case("unsupported", "energy", ("12😀", "?", "93%"),
+                                    locale="ru", title="Энергия 😀"))
+        text = {r["role"]: r["text"] for r in trace}
+        self.assertEqual(text["value0"], "?")
+        self.assertIn("?", text["title"])
+        self.assertEqual(violations(trace), [])
+
+    def test_large_page_counter_does_not_displace_the_heading(self):
+        trace, _ = self.render(Case("counter", "sd", ("?", "?", "?"),
+                                    counter="1234567890123/9876543210987"))
+        self.assertEqual(next(r["text"] for r in trace if r["role"] == "counter"), "?/?")
+        self.assertEqual(violations(trace), [])
+
+    def test_protocol_rejects_control_separators_before_writing(self):
+        for text in ("bad\ttext", "bad\ntext", "bad\rtext", "bad\0text"):
+            with self.subTest(text=repr(text)):
+                graphics = Graphics()
+                stream = io.StringIO()
+                graphics.process = SimpleNamespace(
+                    stdin=stream, stdout=io.StringIO('{"ok":true}\n'), stderr=io.StringIO())
+                with self.assertRaises(ValueError):
+                    graphics.command("M", 0, text)
+                self.assertEqual(stream.getvalue(), "")
+
+    def test_card_gaps_and_status_bar_stay_clear_in_both_locales(self):
+        for locale in ("en", "ru"):
+            for page, values in (("energy", ("100%", "-32767", "100%")),
+                                 ("sd", ("4095.9T", "4095.9T", "OK")),
+                                 ("energy", ("?", "?", "?")), ("sd", ("?", "?", "?"))):
+                with self.subTest(locale=locale, page=page, values=values):
+                    trace, pgm = self.render(Case("pixels", page, values, locale=locale))
+                    self.assertEqual(violations(trace), [])
+                    pixels = pgm.split(b"\n", 3)[3]
+                    self.assertEqual(len(pixels), 128 * 64)
+                    self.assertEqual(set(pixels), {0, 255})
+                    self.assertEqual(set(pixels[:13 * 128]), {255})
+                    self.assertEqual(set(pixels[63 * 128:]), {255})
+                    self.assertTrue(all(pixels[y * 128 + x] == 255
+                                        for y in range(29, 64) for x in (42, 85)))
+
+    def test_invalid_fixture_shapes_are_rejected(self):
+        for args in (("bad", "other", ("?", "?", "?")),
+                     ("bad", "energy", ("?",)), ("bad", "energy", ("?", "?", "?"), "xx")):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                Case(*args)
 
 
 if __name__ == "__main__":
