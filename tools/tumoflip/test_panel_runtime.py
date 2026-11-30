@@ -22,7 +22,7 @@ typedef struct Storage {unsigned unused;} Storage;
 typedef struct {unsigned key,type;} InputEvent;
 enum {InputKeyLeft,InputKeyRight,InputKeyOk,InputTypeShort=3,InputTypeLong,
  DesktopPanelEventPrevious=100,DesktopPanelEventNext,ViewModelTypeLockFree=1,
- FuriTimerTypePeriodic=2,LayerMAX=2};
+ FuriTimerTypePeriodic=2,LayerMAX=2,InputTypePress=0,InputTypeRelease=1};
 static const unsigned gpio_button_back=0;
 typedef struct {unsigned model_type;void*model;void*context;void*draw;void*input;} View;
 typedef struct {bool armed;uint32_t period;void(*callback)(void*);void*context;} FuriTimer;
@@ -34,16 +34,19 @@ typedef struct {
  bool panel_attached,panel_stalled,panel_timer_armed,panel_ready,panel_safe_boot,locked;
  uint8_t panel_sd_state;void*view_dispatcher;
  Storage*storage;Power*panel_power;uint32_t panel_space_at;bool panel_space_queried;
+ DesktopPanelCycle panel_cycle;uint8_t panel_cycle_seconds;
 } Desktop;
 static unsigned depth,updates,events,last_event,starts,stops,loads;
 static uint32_t tick,heap=131071;static uint16_t holds;
 static bool radio,back_high=true,have_fault,have_profile;
 static DesktopPanelSettings stored;static FuriTimer timer;static const void*capability;
+static const void*cycle_capability;static uint8_t cycle_stored;static unsigned cycle_reads,auto_lock_starts;
 static Power power_service;static bool power_present;
 static PowerInfo power_cache;static StoragePanelSpace space_cache;
 static unsigned power_reads,power_opens,space_reads,space_requests;
 #define FURI_CRITICAL_ENTER() ++depth
 #define FURI_CRITICAL_EXIT() do{assert(depth);--depth;}while(0)
+#define furi_assert assert
 size_t strlcpy(char*d,const char*s,size_t n){size_t l=strlen(s);if(n){size_t c=l<n?l:n-1;memcpy(d,s,c);d[c]=0;}return l;}
 size_t memmgr_get_free_heap(void){assert(!depth);return heap;}
 uint16_t furi_hal_power_insomnia_level(void){assert(!depth);return holds;}
@@ -64,11 +67,13 @@ void view_set_draw_callback(View*v,void(*c)(void*,void*)){v->draw=(void*)c;}
 void view_set_input_callback(View*v,bool(*c)(InputEvent*,void*)){v->input=(void*)c;}
 void desktop_panel_draw(void*c,void*m){(void)c;(void)m;}
 FuriTimer* furi_timer_alloc(void(*c)(void*),unsigned type,void*d){assert(type==FuriTimerTypePeriodic&&!depth);timer.callback=c;timer.context=d;return &timer;}
-void furi_record_create(const char*name,void*p){assert(!depth&&!strcmp(name,RECORD_DESKTOP_PANEL));capability=p;}
+void furi_record_create(const char*name,void*p){assert(!depth);if(!strcmp(name,RECORD_DESKTOP_PANEL))capability=p;else{assert(!strcmp(name,RECORD_DESKTOP_PANEL_CYCLE));cycle_capability=p;}}
 bool furi_record_exists(const char*name){assert(!depth&&!strcmp(name,RECORD_POWER));return power_present;}
 void*furi_record_open(const char*name){assert(!depth&&power_present&&!strcmp(name,RECORD_POWER));power_opens++;return &power_service;}
 void power_get_info_cached(Power*p,PowerInfo*info){assert(!depth&&p==&power_service);power_reads++;*info=power_cache;}
 void storage_panel_read(Storage*s,StoragePanelSpace*out,bool request){(void)s;assert(!depth);space_reads++;*out=space_cache;if(request)space_requests++;}
+uint8_t desktop_panel_cycle_load(void){assert(!depth);cycle_reads++;return cycle_stored;}
+void desktop_start_auto_lock_timer(Desktop*d){assert(!depth&&d);auto_lock_starts++;}
 '''
 
 
@@ -80,13 +85,40 @@ def production():
                       'static inline DesktopPanelEnergy desktop_panel_energy('):
         result += '\n' + function(metrics.read_text(), signature)
     for signature in ("static bool desktop_panel_display_on(", "static void desktop_panel_refresh(",
-                      "static void desktop_panel_motion_tick(", "void desktop_panel_move(",
+                      "static void desktop_panel_motion_tick(", "static void desktop_panel_move_impl(",
+                      "void desktop_panel_move(", "static void desktop_panel_cycle_tick(", "void desktop_panel_pause(",
                       "static bool desktop_panel_input(", "void desktop_panel_reload(", "void desktop_panel_init("):
-        result += "\n" + function(source, signature).replace("static bool", "bool", 1).replace("static void", "void", 1)
+        if signature in source:
+            result += "\n" + function(source, signature).replace("static bool", "bool", 1).replace("static void", "void", 1)
+    result += "\n" + function((ROOT / "applications/services/desktop/desktop.c").read_text(),
+                              "static void desktop_input_event_callback(")
     return result
 
 
 class PanelRuntimeTests(unittest.TestCase):
+    def test_actual_cycle_never_synthesizes_input_or_wakes_and_pauses_on_lock(self):
+        native(production() + r'''
+int main(void){
+ Desktop d={0};desktop_panel_init(&d);d.panel_model.active=true;d.panel_cycle_seconds=5;
+ desktop_panel_cycle_tick(&d);assert(!updates&&!events&&!starts&&!auto_lock_starts);
+ tick=4999;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==0);
+ tick=5000;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==1&&updates==1);
+ assert(!events&&!starts&&!auto_lock_starts);
+ tick=6000;desktop_panel_move(&d,-1);assert(d.panel_model.page==0);
+ tick=10999;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==0);
+ tick=11000;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==1);
+ InputEvent press={.key=InputKeyOk,.type=InputTypePress};tick=12000;
+ desktop_input_event_callback(&press,&d);assert(auto_lock_starts==1);
+ tick=16999;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==1);
+ d.locked=true;tick=50000;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==1&&!d.panel_cycle.armed);
+ d.locked=false;tick=50001;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==1);
+ tick=55001;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==2);
+ desktop_panel_pause(&d);assert(!d.panel_cycle.armed&&!d.panel_model.active);
+ d.panel_model.active=true;tick=100000;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==2);
+ assert(!events&&!starts&&auto_lock_starts==1&&!depth);return 0;
+}
+''')
+
     def test_metrics_sample_only_their_page_and_throttle_sd_across_tick_wrap(self):
         native(production() + r'''
 int main(void){
