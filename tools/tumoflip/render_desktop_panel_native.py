@@ -13,116 +13,7 @@ from tools.tumoflip.render_weather_native import ROOT, SUPPORT, MODELS, function
 
 SOURCE = ROOT / "applications/services/desktop/views/desktop_view_panel.c"
 
-DRIVER = r'''
-static void save(Canvas* c,const char* dir,const char* name){
- char path[2048];snprintf(path,sizeof(path),"%s/%s.pgm",dir,name);
- FILE*f=fopen(path,"wb");assert(f);fprintf(f,"P5\n128 64\n255\n");
- for(unsigned y=0;y<64;y++)for(unsigned x=0;x<128;x++){
-  uint8_t p=(c->fb.tile_buf_ptr[(y/8)*128+x]>>(y%8)&1)?0:255;
-  assert(fwrite(&p,1,1,f)==1);
- }assert(!fclose(f));
-}
-static void render(Canvas*c,DesktopPanelModel*m,const char*dir,const char*name){
- layout_frame=name;
- canvas_clear(c);canvas_set_color(c,ColorBlack);bounds_check=m->offset==0;
- desktop_panel_draw(c,m);assert(c->offset_x==0&&c->offset_y==0);
- assert(c->width==128&&c->height==64);save(c,dir,name);
-}
-static void render_locked(Canvas*c,DesktopPanelModel*m,const char*dir,const char*name,
-                          bool pin,DesktopViewLockedState state){
- layout_frame=name;canvas_set_color(c,ColorBlack);bounds_check=true;
- desktop_panel_draw(c,m);
- DesktopViewLockedModel lock={.pin_locked=pin,.view_state=state};
- desktop_view_locked_draw(c,&lock);save(c,dir,name);
-}
-int main(int argc,char**argv){
- assert(argc==2);Canvas c={.width=128,.height=64};static uint8_t buffer[1024];
- char trace_path[2048];snprintf(trace_path,sizeof(trace_path),"%s/layout.tsv",argv[1]);
- layout_trace=fopen(trace_path,"w");assert(layout_trace);
- static const u8x8_display_info_t info={.tile_width=16,.tile_height=8,.pixel_width=128,.pixel_height=64};
- c.fb.u8x8.display_info=&info;
- u8g2_SetupBuffer(&c.fb,buffer,8,u8g2_ll_hvline_vertical_top_lsb,U8G2_R0);
- DesktopPanelModel m={.active=true,.snapshot={.heap_kb=135,.sd_state=2,.bt_on=true,.auto_lock_s=60}};
- render(&c,&m,argv[1],"01-status");
- m.snapshot.sd_state=1;m.snapshot.bt_on=false;m.snapshot.heap_kb=0;
- render(&c,&m,argv[1],"02-status-no-card");
- m.snapshot.sd_state=255;m.snapshot.heap_kb=UINT16_MAX;
- render(&c,&m,argv[1],"03-status-unknown");
- m.page=1;m.snapshot.auto_lock_s=0;m.snapshot.sleep_holds=0;
- render(&c,&m,argv[1],"04-idle-off");
- m.snapshot.auto_lock_s=UINT16_MAX;m.snapshot.sleep_holds=UINT16_MAX;
- render(&c,&m,argv[1],"05-idle-max");
- m.page=2;render(&c,&m,argv[1],"06-fault-unavailable");
- m.snapshot.fault_valid=true;m.snapshot.fault_commit=0x85F6E39D;
- strcpy(m.snapshot.fault_name,"Hard fault");
- render(&c,&m,argv[1],"07-last-fault");
- memset(m.snapshot.fault_name,'W',sizeof(m.snapshot.fault_name));
- render(&c,&m,argv[1],"08-fault-long");
- m.page=255;m.snapshot.sd_state=2;render(&c,&m,argv[1],"09-invalid-page");
- m.page=1;m.snapshot.auto_lock_s=60;m.snapshot.sleep_holds=2;
- for(int i=0;i<5;i++){
-  char name[32];snprintf(name,sizeof(name),"10-slide-%d",i);
-  m.offset=desktop_panel_offset(0,i*40,1,true);render(&c,&m,argv[1],name);
- }
- m.page=0;
- for(int i=0;i<5;i++){
-  char name[32];snprintf(name,sizeof(name),"11-slide-left-%d",i);
-  m.offset=desktop_panel_offset(0,i*40,-1,true);render(&c,&m,argv[1],name);
- }
- m=(DesktopPanelModel){.snapshot={.heap_kb=135,.sd_state=2,.bt_on=true,.auto_lock_s=60,.sleep_holds=2,
-                                .fault_valid=true,.fault_commit=0x85F6E39D}};
- strcpy(m.snapshot.fault_name,"Hard fault");
- render_locked(&c,&m,argv[1],"17-locked-status",false,DesktopViewLockedStateLocked);
- m.page=1;render_locked(&c,&m,argv[1],"18-locked-idle",false,DesktopViewLockedStateLocked);
- m.page=2;render_locked(&c,&m,argv[1],"19-locked-fault",false,DesktopViewLockedStateLocked);
- m.page=0;render_locked(&c,&m,argv[1],"20-locked-status-pin",true,DesktopViewLockedStateLocked);
- render_locked(&c,&m,argv[1],"21-locked-hint",false,DesktopViewLockedStateLockedHintShown);
- m=(DesktopPanelModel){.page=3,.active=true};
- render(&c,&m,argv[1],"22-energy-unknown");
- m.page=4;render(&c,&m,argv[1],"23-storage-unknown");
- m=(DesktopPanelModel){.page=3,.active=true,.snapshot.energy={.sampled=true,.charge=72,.health=93,.current_ma=-34}};
- render(&c,&m,argv[1],"24-energy-discharging");
- m.snapshot.energy.charging=true;m.snapshot.energy.current_ma=150;
- render(&c,&m,argv[1],"25-energy-charging");
- m.snapshot.energy=(DesktopPanelEnergy){.sampled=true,.charge=100,.health=100};
- render(&c,&m,argv[1],"26-energy-full");
- m.snapshot.energy=(DesktopPanelEnergy){.sampled=true};
- render(&c,&m,argv[1],"27-energy-zero-valid");
- m.snapshot.energy=(DesktopPanelEnergy){.sampled=true,.charge=255,.health=255,.current_ma=INT16_MIN,.charging=true};
- render(&c,&m,argv[1],"28-energy-gauge-error");
- m.snapshot.energy=(DesktopPanelEnergy){.sampled=true,.charge=0,.health=100,.current_ma=-32767};
- render(&c,&m,argv[1],"29-energy-min-current");
- m.snapshot.energy.current_ma=32767;
- render(&c,&m,argv[1],"30-energy-max-current");
- m=(DesktopPanelModel){.page=4,.active=true,.snapshot={.sd_state=2,.space={.valid=true,.total_mib=32768,.free_mib=24576}}};
- render(&c,&m,argv[1],"31-storage-ready");
- m.snapshot.space.free_mib=320;
- render(&c,&m,argv[1],"32-storage-low");
- m.snapshot.space.free_mib=0;
- render(&c,&m,argv[1],"33-storage-full");
- m.snapshot.space=(StoragePanelSpace){.valid=true,.total_mib=1000,.free_mib=500};
- render(&c,&m,argv[1],"34-storage-mib");
- m.snapshot.space.total_mib=m.snapshot.space.free_mib=UINT32_MAX;
- render(&c,&m,argv[1],"35-storage-max");
- m.snapshot.space=(StoragePanelSpace){0};m.snapshot.sd_state=1;
- render(&c,&m,argv[1],"36-storage-off");
- m.snapshot.sd_state=0;render(&c,&m,argv[1],"37-storage-error");
- m.snapshot.sd_state=2;render(&c,&m,argv[1],"38-storage-pending");
- m.page=3;m.snapshot.energy=(DesktopPanelEnergy){.sampled=true,.charge=72,.health=93,.current_ma=-34};
- render_locked(&c,&m,argv[1],"39-locked-energy",false,DesktopViewLockedStateLocked);
- render_locked(&c,&m,argv[1],"40-locked-energy-hint",true,DesktopViewLockedStateLockedHintShown);
- m.page=4;m.snapshot.space=(StoragePanelSpace){.valid=true,.total_mib=32768,.free_mib=320};
- render_locked(&c,&m,argv[1],"41-locked-storage",true,DesktopViewLockedStateLocked);
- m.page=3;m.offset=56;render(&c,&m,argv[1],"42-energy-slide");
- m.page=4;m.offset=-56;render(&c,&m,argv[1],"43-storage-slide");
- /* Dispatcher state must be restored, including when the model is paused. */
- bounds_check=false;layout_frame=NULL;c.offset_x=3;c.offset_y=2;c.width=120;c.height=60;
- m.active=false;m.offset=112;desktop_panel_draw(&c,&m);
- assert(c.offset_x==3&&c.offset_y==2&&c.width==120&&c.height==60);
- c.offset_x=c.offset_y=0;c.width=128;c.height=64;render_panel_settings(&c,argv[1]);
- assert(!critical_depth&&text_calls>100);assert(!fclose(layout_trace));return 0;
-}
-'''
+DRIVER = (ROOT / "tools/tumoflip/fixtures/panel_dashboard_render.c").read_text()
 
 
 def settings_chunks(elements):
@@ -132,6 +23,7 @@ def settings_chunks(elements):
               for callback in ("desktop_settings_scene_start_mode_changed",
                                "desktop_settings_scene_start_shortcut_set_changed",
                                "desktop_settings_scene_start_panel_motion_changed")]
+    labels.append(re.search(r'variable_item_list,\s*"([^"]+)",\s*DESKTOP_PANEL_CYCLE_COUNT,', scene)[1])
     model = MODELS[:MODELS.index("typedef struct {FuriString* label;size_t index;")]
     chunks = [model]
     for signature in ("void elements_scrollbar_pos(", "void elements_scrollbar(",
@@ -142,6 +34,7 @@ def settings_chunks(elements):
         chunks.append(function(elements, signature))
     source = (ROOT / "applications/services/gui/modules/variable_item_list.c").read_text()
     chunks.append(function(source, "static void variable_item_list_draw_callback("))
+    chunks.append(re.search(r'static const char\* const desktop_cycle_text\[\].*?;', scene, re.DOTALL)[0])
     chunks.append(r'''
 static void save(Canvas*,const char*,const char*);
 static void panel_choices(Canvas*c,const char*dir,const char*name,const char**labels,
@@ -160,13 +53,19 @@ static void panel_choices(Canvas*c,const char*dir,const char*name,const char**la
 }
 static void render_panel_settings(Canvas*c,const char*dir){
  const char* labels[]={"PIN Setup",LABELS};
- const char* classic[]={"","Classic","Classic","On"};
- const char* panel[]={"","Panel","Panel","On"};
- const char* no_motion[]={"","Panel","Panel","Off"};
- const uint8_t counts[]={1,2,2,2},classic_index[]={0,0,0,1},panel_index[]={0,1,1,1},off_index[]={0,1,1,0};
- panel_choices(c,dir,"12-settings-classic",labels,classic,classic_index,counts,4,1,0);
- panel_choices(c,dir,"13-settings-panel",labels,panel,panel_index,counts,4,1,0);
- panel_choices(c,dir,"14-settings-motion-off",labels,no_motion,off_index,counts,4,3,0);
+ const char* classic[]={"","Classic","Classic","On","Off"};
+ const char* panel[]={"","Panel","Panel","On","Off"};
+ const char* no_motion[]={"","Panel","Panel","Off","Off"};
+ const uint8_t counts[]={1,2,2,2,6},classic_index[]={0,0,0,1,0},panel_index[]={0,1,1,1,0},off_index[]={0,1,1,0,0};
+ panel_choices(c,dir,"12-settings-classic",labels,classic,classic_index,counts,5,1,0);
+ panel_choices(c,dir,"13-settings-panel",labels,panel,panel_index,counts,5,1,0);
+ panel_choices(c,dir,"14-settings-motion-off",labels,no_motion,off_index,counts,5,3,0);
+ for(unsigned i=0;i<COUNT_OF(desktop_cycle_text);i++){
+  char name[32];snprintf(name,sizeof(name),"60-settings-cycle-%u",i);
+  const char* values[]={"","Panel","Panel","On",desktop_cycle_text[i]};
+  const uint8_t indices[]={0,1,1,1,i};
+  panel_choices(c,dir,name,labels,values,indices,counts,5,4,1);
+ }
  const char* held[]={"Left short","Left hold","Right short","Right hold","OK hold"};
  const char* values[]={"Prev","","Next","",""};const uint8_t one[]={1,1,1,1,1},zero[]={0,0,0,0,0};
  panel_choices(c,dir,"15-settings-held",held,values,zero,one,5,1,0);
@@ -189,6 +88,56 @@ def lock_chunks(elements):
     chunks.append(function(source, "static void desktop_view_locked_doors_draw("))
     chunks.append(function(source, "static void desktop_view_locked_draw("))
     return chunks
+
+
+def quick_chunks(elements):
+    """Unmodified production quick-menu renderer; only its model is synthetic."""
+    source = (ROOT / "applications/services/desktop/views/desktop_view_quick_settings.c").read_text()
+    header = (ROOT / "applications/services/desktop/views/desktop_view_quick_settings.h").read_text()
+    model = re.search(r'typedef struct \{\s*uint8_t idx;.*?} DesktopQuickSettingsViewModel;', header, re.DOTALL)[0]
+    prefix = re.sub(r'^#include .*\n', '', source[:source.index('static uint8_t desktop_quick_settings_level_from_value')], flags=re.MULTILINE)
+    return [model, prefix, '#define DESKTOP_QUICK_SETTINGS_LEVELS 21',
+            function(elements, 'void elements_progress_bar_with_text('),
+            function(source, 'static float desktop_quick_settings_value_from_level('),
+            function(source, 'static void desktop_quick_settings_draw_callback(')]
+
+
+def info_chunks():
+    """Real diagnostic strings and Popup draw callback with read-only fake status."""
+    source = (ROOT / 'applications/services/desktop/scenes/desktop_scene_quick_settings.c').read_text()
+    popup = (ROOT / 'applications/services/gui/modules/popup.c').read_text()
+    journal = (ROOT / 'lib/tumoflip_crash_journal/crash_journal.h').read_text()
+    kind = re.search(r'typedef enum \{.*?} TumoflipCrashKind;', journal, re.DOTALL)[0]
+    models = popup[popup.index('typedef struct {'):popup.index('static FuriString* popup_fit_text')]
+    adapter = r'''
+typedef struct { PopupModel model; } Popup;
+typedef struct {
+ Popup* popup; DesktopSettings settings; char panel_info_text[64];
+ void* scene_manager; void* view_dispatcher;
+} Desktop;
+typedef struct {TumoflipCrashKind kind;uint32_t commit;} TumoflipCrashReport;
+static bool diag_valid;
+static TumoflipCrashKind diag_kind;
+static uint32_t diag_commit;
+static uint16_t diag_holds;
+#define DESKTOP_QUICK_SETTINGS_INFO 2
+enum {DesktopSceneQuickSettings,DesktopViewIdPopup};
+static bool tumoflip_crash_journal_read(TumoflipCrashReport*r){r->kind=diag_kind;r->commit=diag_commit;return diag_valid;}
+static uint16_t furi_hal_power_insomnia_level(void){return diag_holds;}
+static void desktop_scene_quick_settings_save(Desktop*d){assert(d);}
+static void scene_manager_set_scene_state(void*m,unsigned scene,unsigned state){(void)m;assert(scene==DesktopSceneQuickSettings&&state==DESKTOP_QUICK_SETTINGS_INFO);}
+static void view_dispatcher_switch_to_view(void*d,unsigned view){(void)d;assert(view==DesktopViewIdPopup);}
+static void popup_reset(Popup*p){memset(&p->model,0,sizeof(p->model));}
+static void popup_disable_timeout(Popup*p){assert(p);}
+static void popup_set_header(Popup*p,const char*t,uint8_t x,uint8_t y,Align h,Align v){p->model.header=(TextElement){t,x,y,h,v};}
+static void popup_set_text(Popup*p,const char*t,uint8_t x,uint8_t y,Align h,Align v){p->model.text=(TextElement){t,x,y,h,v};}
+static void popup_set_icon(Popup*p,uint8_t x,uint8_t y,const Icon*i){p->model.icon=(IconElement){x,y,i};}
+static FuriString* popup_fit_text(Canvas*c,const char*t,uint8_t w){(void)c;(void)t;(void)w;assert(!"unexpected text fitting");return NULL;}
+'''
+    names = (ROOT / 'furi/core/crash_journal.c').read_text()
+    return [kind, models, adapter, function(names, 'const char* tumoflip_crash_journal_kind_name('),
+            function(source, 'static void desktop_scene_quick_settings_info('),
+            function(popup, 'static void popup_view_draw_callback(')]
 
 
 def build_source():
@@ -243,6 +192,8 @@ static void host_draw_utf8(u8g2_t*fb,int x,int y,const char*s){
     chunks.append(function(elements, "void elements_button_center("))
     chunks.extend(settings_chunks(elements))
     chunks.extend(lock_chunks(elements))
+    chunks.extend(quick_chunks(elements))
+    chunks.extend(info_chunks())
     if SOURCE.exists():
         draw = re.sub(r"^#include .*\n", "", SOURCE.read_text(), flags=re.MULTILINE)
         chunks.append(f'\n#line 1 "{SOURCE}"\n' + draw)
@@ -305,8 +256,10 @@ def render(output):
         draw.text((x, y - 20), path.stem, fill="black")
     sheet.save(output / "all-screens.png")
     for filename, selected in (
-        ("overview.png", ("01-status", "04-idle-off", "07-last-fault", "13-settings-panel",
-                          "14-settings-motion-off", "15-settings-held")),
+        ("overview.png", ("01-status", "24-energy-discharging", "31-storage-ready",
+                          "53-quick-sleep", "04-idle-off", "07-last-fault")),
+        ("navigation-overview.png", ("01-status", "24-energy-discharging", "31-storage-ready",
+                                    "60-settings-cycle-0", "60-settings-cycle-2", "53-quick-sleep")),
         ("metrics-overview.png", ("24-energy-discharging", "25-energy-charging", "28-energy-gauge-error",
                                   "31-storage-ready", "32-storage-low", "36-storage-off")),
     ):
