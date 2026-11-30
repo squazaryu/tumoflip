@@ -32,8 +32,7 @@ bool saved_struct_save(
     bool result = true;
     bool saved = storage_file_open(file, path, FSAM_WRITE, FSOM_CREATE_ALWAYS);
     if(!saved) {
-        FURI_LOG_E(
-            TAG, "Open %s failed: %s", path, storage_file_get_error_desc(file));
+        FURI_LOG_E(TAG, "Open %s failed: %s", path, storage_file_get_error_desc(file));
         result = false;
     }
 
@@ -55,8 +54,7 @@ bool saved_struct_save(
         bytes_count += storage_file_write(file, data, size);
 
         if(bytes_count != (size + sizeof(header))) {
-            FURI_LOG_E(
-                TAG, "Write %s failed: %s", path, storage_file_get_error_desc(file));
+            FURI_LOG_E(TAG, "Write %s failed: %s", path, storage_file_get_error_desc(file));
             result = false;
         }
     }
@@ -82,8 +80,7 @@ bool saved_struct_load(const char* path, void* data, size_t size, uint8_t magic,
     bool result = true;
     bool loaded = storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING);
     if(!loaded) {
-        FURI_LOG_E(
-            TAG, "Read %s failed: %s", path, storage_file_get_error_desc(file));
+        FURI_LOG_E(TAG, "Read %s failed: %s", path, storage_file_get_error_desc(file));
         result = false;
     }
 
@@ -99,13 +96,7 @@ bool saved_struct_load(const char* path, void* data, size_t size, uint8_t magic,
 
     if(result && (header.magic != magic || header.version != version)) {
         FURI_LOG_E(
-            TAG,
-            "Magic %d/%d ver %d/%d: %s",
-            header.magic,
-            magic,
-            header.version,
-            version,
-            path);
+            TAG, "Magic %d/%d ver %d/%d: %s", header.magic, magic, header.version, version, path);
         result = false;
     }
 
@@ -117,8 +108,7 @@ bool saved_struct_load(const char* path, void* data, size_t size, uint8_t magic,
         }
 
         if(header.checksum != checksum) {
-            FURI_LOG_E(
-                TAG, "Checksum %d/%d: %s", header.checksum, checksum, path);
+            FURI_LOG_E(TAG, "Checksum %d/%d: %s", header.checksum, checksum, path);
             result = false;
         }
     }
@@ -149,8 +139,7 @@ bool saved_struct_get_metadata(
     bool result = false;
     do {
         if(!storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING)) {
-            FURI_LOG_E(
-                TAG, "Read %s failed: %s", path, storage_file_get_error_desc(file));
+            FURI_LOG_E(TAG, "Read %s failed: %s", path, storage_file_get_error_desc(file));
             break;
         }
 

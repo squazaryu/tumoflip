@@ -72,8 +72,7 @@ static FS_Error storage_get_data(Storage* app, FuriString* path, StorageData** s
         // Any storage phase-out: redirect "/any" to "/ext"
         if(type == ST_ANY) {
             FURI_LOG_W(
-                TAG,
-                STORAGE_ANY_PATH_PREFIX " deprecated; use " STORAGE_EXT_PATH_PREFIX "");
+                TAG, STORAGE_ANY_PATH_PREFIX " deprecated; use " STORAGE_EXT_PATH_PREFIX "");
             furi_string_replace_at(
                 path, 0, strlen(STORAGE_EXT_PATH_PREFIX), STORAGE_EXT_PATH_PREFIX);
             type = ST_EXT;

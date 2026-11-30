@@ -744,8 +744,7 @@ static bool notification_load_settings(NotificationApp* app) {
 
     if(fs_result) {
         if(settings.version != NOTIFICATION_SETTINGS_VERSION) {
-            FURI_LOG_E(
-                TAG, "Version %d != %d", settings.version, NOTIFICATION_SETTINGS_VERSION);
+            FURI_LOG_E(TAG, "Version %d != %d", settings.version, NOTIFICATION_SETTINGS_VERSION);
         } else {
             furi_kernel_lock();
             memcpy(&app->settings, &settings, settings_size);

@@ -85,8 +85,7 @@ static bool sd_mount_card_internal(StorageData* storage, bool notify) {
 
         if(!result) {
             furi_delay_ms(1000);
-            FURI_LOG_E(
-                TAG, "SD init %d: %s", counter, storage_data_status_text(storage));
+            FURI_LOG_E(TAG, "SD init %d: %s", counter, storage_data_status_text(storage));
             counter--;
         }
     }
