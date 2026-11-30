@@ -22,6 +22,7 @@ def fixture():
 #include <setjmp.h>
 #define UNUSED(x) ((void)(x))
 enum {FSE_OK=0,StorageCommandFileRead,StorageCommandCommonFSInfo,StorageCommandSDStatus,
+      StorageCommandFileSize,StorageCommandFileSync,
       FuriStatusOk=0,FuriWaitForever=0xffffffffu};
 typedef int FS_Error,StorageCommand;
 typedef struct{bool ready,freed;}Lock;
@@ -37,6 +38,7 @@ typedef union{bool bool_value;uint16_t uint16_value;uint64_t uint64_value;FS_Err
 typedef struct{FuriApiLock lock;StorageCommand command;SAData*data;SAReturn*return_data;}StorageMessage;
 static Lock locks[8];static unsigned allocated,queued,waited,freed;
 static bool queue_fails;static int fs_error;static jmp_buf crash;
+static bool bool_reply=true;
 #define furi_check(c) do{if(!(c))longjmp(crash,1);}while(0)
 static FuriApiLock api_lock_alloc_locked(void){assert(allocated<8);return &locks[allocated++];}
 static void api_lock_wait_unlock_and_free(FuriApiLock l){assert(l->ready&&!l->freed);waited++;l->freed=true;freed++;}
@@ -54,12 +56,15 @@ static int furi_message_queue_put(void*q,const StorageMessage*m,unsigned timeout
         if(!fs_error){*m->data->cfsinfo.total_space=UINT64_C(1)<<40;*m->data->cfsinfo.free_space=UINT64_C(1)<<39;}
         m->return_data->error_value=fs_error;break;
     case StorageCommandSDStatus:m->return_data->error_value=7;break;
+    case StorageCommandFileSize:m->return_data->uint64_value=UINT64_C(0xfedcba9876543210);break;
+    case StorageCommandFileSync:m->return_data->bool_value=bool_reply;break;
     default:assert(false);
     }
     m->lock->ready=true;return FuriStatusOk;
 }
 ''' + helper + '\n' + prefix + '\n' + '\n'.join(function(source, s) for s in (
-        'static FS_Error storage_sd_command(', 'static uint16_t storage_file_read_underlying(',
+        'static FS_Error storage_sd_command(', 'static bool storage_file_command_bool(',
+        'static uint64_t storage_file_command_uint64(', 'static uint16_t storage_file_read_underlying(',
         'FS_Error storage_common_fs_info(', 'FS_Error storage_sd_status(',
     ))
 
@@ -76,7 +81,10 @@ int main(void){
     fs_error=5;assert(storage_common_fs_info(&s,"/ext",&total,&available)==5);
     assert(total==(UINT64_C(1)<<40)&&available==(UINT64_C(1)<<39));
     assert(storage_sd_status(&s)==7);
-    assert(allocated==4&&queued==4&&waited==4&&freed==4);return 0;
+    assert(storage_file_command_uint64(&f,StorageCommandFileSize)==UINT64_C(0xfedcba9876543210));
+    assert(storage_file_command_bool(&f,StorageCommandFileSync));bool_reply=false;
+    assert(!storage_file_command_bool(&f,StorageCommandFileSync));
+    assert(allocated==7&&queued==7&&waited==7&&freed==7);return 0;
 }
 ''')
 
@@ -84,6 +92,7 @@ int main(void){
         native(fixture() + r'''
 int main(void){
     (void)storage_file_read_underlying;(void)storage_common_fs_info;
+    (void)storage_file_command_bool;(void)storage_file_command_uint64;
     Storage s={.message_queue=locks};queue_fails=true;
     if(!setjmp(crash)){(void)storage_sd_status(&s);assert(!"queue failure must not become success");}
     assert(allocated==1&&queued==1&&!waited&&!freed);return 0;
