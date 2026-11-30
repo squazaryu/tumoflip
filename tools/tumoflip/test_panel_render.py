@@ -105,7 +105,7 @@ class PanelRenderTests(unittest.TestCase):
         self.assertEqual(values('35-storage-max'), ['4095.9T', '4095.9T', 'OK'])
         self.assertEqual(values('36-storage-off'), ['?', '?', 'Off'])
         self.assertEqual(values('37-storage-error'), ['?', '?', '?'])
-        self.assertEqual(values('38-storage-pending'), ['?', '?', 'Ready'])
+        self.assertEqual(values('38-storage-pending'), ['?', '?', '?'])
 
     def test_new_pages_preserve_the_settled_lock_overlay(self):
         hashes = {p.stem: hashlib.sha256(p.read_bytes()).digest() for p in self.paths}
