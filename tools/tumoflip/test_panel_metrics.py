@@ -11,6 +11,26 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class PanelMetricsTests(unittest.TestCase):
+    def test_space_snapshot_has_no_implicit_padding_in_its_compared_bytes(self):
+        native('#include <assert.h>\n#include "' + str(ROOT / 'applications/services/desktop/desktop_panel_i.h') + '"\n' + r'''
+int main(void) {
+    StoragePanelSpace space={0};
+    assert(sizeof(space)==sizeof(space.total_mib)+sizeof(space.free_mib)+sizeof(space.valid));
+    return 0;
+}
+''')
+
+    def test_panel_snapshot_accounts_for_every_compared_byte(self):
+        native('#include <assert.h>\n#include "' + str(ROOT / 'applications/services/desktop/desktop_panel_i.h') + '"\n' + r'''
+int main(void) {
+    DesktopPanelSnapshot s={0};
+    assert(sizeof(s)==sizeof(s.heap_kb)+sizeof(s.sleep_holds)+sizeof(s.auto_lock_s)+
+           sizeof(s.sd_state)+sizeof(s.bt_on)+sizeof(s.fault_valid)+sizeof(s.reserved)+
+           sizeof(s.fault_commit)+sizeof(s.fault_name)+sizeof(s.energy)+sizeof(s.space));
+    return 0;
+}
+''')
+
     def test_all_five_pages_are_reachable_without_changing_held_shortcuts(self):
         native('#include <assert.h>\n#include "' + str(ROOT / 'applications/services/desktop/desktop_panel_i.h') + '"\n' + r'''
 int main(void) {
