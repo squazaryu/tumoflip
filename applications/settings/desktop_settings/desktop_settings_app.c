@@ -14,6 +14,7 @@
 
 #include "desktop_settings_app.h"
 #include "../../services/desktop/desktop_panel_io_i.h"
+#include "../../services/desktop/desktop_panel_cycle_io_i.h"
 #include "scenes/desktop_settings_scene.h"
 
 FavoriteApp* desktop_settings_favorite(DesktopSettingsApp* app, FavoriteAppShortcut shortcut) {
@@ -24,9 +25,14 @@ FavoriteApp* desktop_settings_favorite(DesktopSettingsApp* app, FavoriteAppShort
 }
 
 bool desktop_settings_store_panel(DesktopSettingsApp* app) {
-    if(!app->panel_dirty) return true;
-    if(!desktop_panel_store(&app->panel)) return false;
-    app->panel_dirty = false;
+    if(app->panel_dirty) {
+        if(!desktop_panel_store(&app->panel)) return false;
+        app->panel_dirty = false;
+    }
+    if(app->cycle_dirty) {
+        if(!desktop_panel_cycle_store(app->cycle_seconds)) return false;
+        app->cycle_dirty = false;
+    }
     return true;
 }
 
@@ -169,6 +175,10 @@ extern int32_t desktop_settings_app(void* p) {
     desktop_api_get_settings(desktop, &app->settings);
     desktop_panel_defaults(&app->panel, &app->settings);
     app->supports_panel = furi_record_exists(RECORD_DESKTOP_PANEL);
+    app->supports_cycle =
+        app->supports_panel && furi_record_exists(RECORD_DESKTOP_PANEL_CYCLE);
+    app->cycle_seconds = app->supports_cycle ? desktop_panel_cycle_load() : 0;
+    app->cycle_dirty = false;
     if(app->supports_panel) desktop_panel_load(&app->panel);
     app->shortcut_profile = app->panel.mode;
     app->panel_dirty = false;

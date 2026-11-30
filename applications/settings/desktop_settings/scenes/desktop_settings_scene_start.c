@@ -13,6 +13,7 @@ typedef enum {
     DesktopSettingsPanelMode,
     DesktopSettingsShortcutSet,
     DesktopSettingsPanelMotion,
+    DesktopSettingsPanelCycle,
     DesktopSettingsAutoLockDelay,
     DesktopSettingsAutoPowerOff,
     DesktopSettingsLockAnimation,
@@ -29,11 +30,23 @@ typedef enum {
 } DesktopSettingsEntry;
 
 uint32_t desktop_settings_entry_for_index(DesktopSettingsApp* app, uint32_t index) {
-    return !app->supports_panel && index > 0 ? index + 3 : index;
+    if(!app->supports_panel && index > 0) return index + 4;
+    return !app->supports_cycle && index >= DesktopSettingsPanelCycle ? index + 1 : index;
 }
 
 static const char* const desktop_mode_text[] = {"Classic", "Panel"};
 static const char* const desktop_motion_text[] = {"Off", "On"};
+static const char* const desktop_cycle_text[] = {"Off", "5s", "10s", "15s", "30s", "60s"};
+
+static void desktop_settings_scene_start_panel_cycle_changed(VariableItem* item) {
+    DesktopSettingsApp* app = variable_item_get_context(item);
+    const uint8_t index = variable_item_get_current_value_index(item);
+    if(!app->supports_cycle || index >= DESKTOP_PANEL_CYCLE_COUNT) return;
+    const uint8_t seconds = desktop_panel_cycle_seconds[index];
+    if(app->cycle_seconds != seconds) app->cycle_dirty = true;
+    app->cycle_seconds = seconds;
+    variable_item_set_current_value_text(item, desktop_cycle_text[index]);
+}
 
 static void desktop_settings_scene_start_mode_changed(VariableItem* item) {
     DesktopSettingsApp* app = variable_item_get_context(item);
@@ -206,6 +219,17 @@ void desktop_settings_scene_start_on_enter(void* context) {
             app);
         variable_item_set_current_value_index(item, app->panel.motion);
         variable_item_set_current_value_text(item, desktop_motion_text[app->panel.motion]);
+        if(app->supports_cycle) {
+            item = variable_item_list_add(
+                variable_item_list,
+                "Auto panels",
+                DESKTOP_PANEL_CYCLE_COUNT,
+                desktop_settings_scene_start_panel_cycle_changed,
+                app);
+            value_index = desktop_panel_cycle_index(app->cycle_seconds);
+            variable_item_set_current_value_index(item, value_index);
+            variable_item_set_current_value_text(item, desktop_cycle_text[value_index]);
+        }
     }
 
     item = variable_item_list_add(

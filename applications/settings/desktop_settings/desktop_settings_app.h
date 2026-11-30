@@ -36,6 +36,9 @@ typedef struct {
     DesktopMode shortcut_profile;
     bool panel_dirty;
     bool supports_panel;
+    bool supports_cycle;
+    bool cycle_dirty;
+    uint8_t cycle_seconds;
 
     Gui* gui;
     DialogsApp* dialogs;
