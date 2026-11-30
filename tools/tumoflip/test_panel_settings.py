@@ -20,10 +20,13 @@ def production():
 typedef struct {
  DesktopSettings settings;DesktopPanelSettings panel;
  DesktopMode shortcut_profile;bool panel_dirty,supports_panel;uint8_t menu_idx;void*view_dispatcher;
+ bool supports_cycle,cycle_dirty;uint8_t cycle_seconds;
 } DesktopSettingsApp;
 typedef struct {DesktopSettingsApp*context;uint8_t index;const char*text;} VariableItem;
 static unsigned stores,events;static bool save_ok;
+static unsigned cycle_stores;static bool cycle_save_ok;
 bool desktop_panel_store(DesktopPanelSettings*p){assert(p);stores++;return save_ok;}
+bool desktop_panel_cycle_store(uint8_t seconds){assert(desktop_panel_cycle_valid(seconds));cycle_stores++;return cycle_save_ok;}
 DesktopSettingsApp* variable_item_get_context(VariableItem*i){return i->context;}
 uint8_t variable_item_get_current_value_index(VariableItem*i){return i->index;}
 void variable_item_set_current_value_text(VariableItem*i,const char*s){i->text=s;}
@@ -32,7 +35,8 @@ void view_dispatcher_send_custom_event(void*d,unsigned event){(void)d;assert(eve
 '''.replace("PANEL_HEADER", str(ROOT / "applications/services/desktop/desktop_panel_i.h"))
     enum = SCENE.read_text()
     body += enum[enum.index("typedef enum {"):enum.index("} DesktopSettingsEntry;") + len("} DesktopSettingsEntry;")]
-    for declaration in ("static const char* const desktop_mode_text[]", "static const char* const desktop_motion_text[]"):
+    for declaration in ("static const char* const desktop_mode_text[]", "static const char* const desktop_motion_text[]",
+                        "static const char* const desktop_cycle_text[]"):
         if declaration in text:
             start = text.index(declaration)
             body += text[start:text.index(";", start) + 1]
@@ -43,6 +47,7 @@ void view_dispatcher_send_custom_event(void*d,unsigned event){(void)d;assert(eve
         "static void desktop_settings_scene_start_mode_changed(": "void desktop_settings_scene_start_mode_changed(VariableItem*);",
         "static void desktop_settings_scene_start_shortcut_set_changed(": "void desktop_settings_scene_start_shortcut_set_changed(VariableItem*);",
         "static void desktop_settings_scene_start_panel_motion_changed(": "void desktop_settings_scene_start_panel_motion_changed(VariableItem*);",
+        "static void desktop_settings_scene_start_panel_cycle_changed(": "void desktop_settings_scene_start_panel_cycle_changed(VariableItem*);",
     }
     for signature, missing in targets.items():
         body += "\n" + (function(text, signature).replace("static void", "void", 1) if signature in text else missing)
@@ -50,6 +55,25 @@ void view_dispatcher_send_custom_event(void*d,unsigned event){(void)d;assert(eve
 
 
 class PanelSettingsTests(unittest.TestCase):
+    def test_cycle_is_capability_gated_and_only_confirmed_writes_clear_dirty(self):
+        native(production() + r'''
+int main(void){
+ DesktopSettingsApp app={0};VariableItem item={.context=&app,.index=1};
+ desktop_settings_scene_start_panel_cycle_changed(&item);
+ assert(!app.cycle_dirty&&!app.cycle_seconds&&!cycle_stores);
+ app.supports_panel=true;app.supports_cycle=true;
+ item.index=DESKTOP_PANEL_CYCLE_COUNT;desktop_settings_scene_start_panel_cycle_changed(&item);
+ assert(!app.cycle_dirty);
+ item.index=1;desktop_settings_scene_start_panel_cycle_changed(&item);
+ assert(app.cycle_dirty&&app.cycle_seconds==5&&!strcmp(item.text,"5s"));
+ assert(!desktop_settings_store_panel(&app)&&app.cycle_dirty&&cycle_stores==1&&!stores);
+ cycle_save_ok=true;assert(desktop_settings_store_panel(&app)&&!app.cycle_dirty&&cycle_stores==2);
+ assert(desktop_settings_store_panel(&app)&&cycle_stores==2);
+ item.index=0;desktop_settings_scene_start_panel_cycle_changed(&item);
+ assert(app.cycle_seconds==0&&app.cycle_dirty&&!strcmp(item.text,"Off"));return 0;
+}
+''')
+
     def test_capability_profiles_and_old_menu_mapping(self):
         native(production() + r'''
 int main(void){
