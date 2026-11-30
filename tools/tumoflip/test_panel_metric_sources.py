@@ -35,7 +35,7 @@ def storage_source():
     return COMMON + r'''
 enum {ST_EXT=0,FSE_OK=0,StorageStatusOK=0,StorageStatusNotReady,StorageStatusNotMounted,
       StorageStatusNoFS,StorageStatusNotAccessible,StorageStatusErrorInternal};
-typedef struct {uint32_t total_mib,free_mib;bool valid;} StoragePanelSpace;
+typedef struct {uint32_t total_mib,free_mib,valid;} StoragePanelSpace;
 typedef struct Data StorageData;
 typedef struct {struct {int (*fs_info)(void*,const char*,uint64_t*,uint64_t*);} common;} FS_Api;
 struct Data {int status;const FS_Api*fs_api;};

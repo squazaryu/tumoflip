@@ -47,6 +47,7 @@ typedef struct {
     uint8_t sd_state; /* 0 unknown/error, 1 unmounted, 2 ready. */
     bool bt_on;
     bool fault_valid;
+    uint8_t reserved[3]; /* Explicitly initialized before byte comparisons. */
     uint32_t fault_commit;
     char fault_name[18];
     DesktopPanelEnergy energy;

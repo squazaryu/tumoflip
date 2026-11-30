@@ -7,7 +7,7 @@
 typedef struct {
     uint32_t total_mib;
     uint32_t free_mib;
-    bool valid;
+    uint32_t valid; /* 0/1; no implicit bytes in the cached representation. */
 } StoragePanelSpace;
 
 struct Storage;
