@@ -21,7 +21,7 @@ static const uint8_t* font(unsigned index) {
     case 2: return u8g2_font_5x7_tr;
     case 3: return u8g2_font_haxrcorp4089_t_cyrillic;
     case 4: return u8g2_font_5x8_t_cyrillic;
-    case 5: return u8g2_font_6x13B_t_cyrillic;
+    case 5: return u8g2_font_6x12_t_cyrillic;
     default: assert(!"Unknown fixture font"); return NULL;
     }
 }

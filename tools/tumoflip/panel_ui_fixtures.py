@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "assets/icons/StatusBar"
 FONT_NAMES = ("u8g2_font_helvB08_tr", "u8g2_font_haxrcorp4089_tr",
               "u8g2_font_5x7_tr", "u8g2_font_haxrcorp4089_t_cyrillic",
-              "u8g2_font_5x8_t_cyrillic", "u8g2_font_6x13B_t_cyrillic")
+              "u8g2_font_5x8_t_cyrillic", "u8g2_font_6x12_t_cyrillic")
 GRAPHICS = ("u8g2_setup.c", "u8g2_font.c", "u8g2_buffer.c", "u8g2_hvline.c",
             "u8g2_ll_hvline.c", "u8g2_line.c", "u8g2_box.c", "u8g2_circle.c",
             "u8g2_intersection.c", "u8g2_bitmap.c", "u8x8_8x8.c")
