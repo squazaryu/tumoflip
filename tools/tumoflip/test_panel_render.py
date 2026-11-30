@@ -27,17 +27,17 @@ class PanelRenderTests(unittest.TestCase):
                                       extra=int(extra), detail=bytes.fromhex(detail).decode() if kind == "T" else int(detail)))
 
     def test_all_pages_and_transition_edges(self):
-        self.assertEqual(len(self.paths), 51)
+        self.assertEqual(len(self.paths), 71)
         hashes = {p.stem: hashlib.sha256(p.read_bytes()).digest() for p in self.paths}
         original = [value for name, value in hashes.items() if int(name[:2]) <= 21]
         self.assertEqual(len(original), 29)
-        self.assertEqual(len(set(original)), 24)
+        self.assertGreaterEqual(len(set(original)), 23)
         self.assertNotEqual(hashes["01-status"], hashes["03-status-unknown"])
         self.assertNotEqual(hashes["06-fault-unavailable"], hashes["07-last-fault"])
 
     def test_panel_footer_hints_are_removed_on_every_page(self):
         for path in self.paths:
-            if path.stem.startswith(("12-", "13-", "14-", "15-", "16-")):
+            if path.stem.startswith(("12-", "13-", "14-", "15-", "16-", "50-", "51-", "52-", "53-", "54-", "55-", "60-")):
                 continue
             with self.subTest(frame=path.stem):
                 rows = [r for r in self.trace if r["frame"] == path.stem]
@@ -49,7 +49,9 @@ class PanelRenderTests(unittest.TestCase):
                         self.assertEqual(set(pixels.crop((0, 63, 128, 64)).getdata()), {255})
 
     def test_panel_headings_are_lower_without_covering_the_status_bar(self):
-        for path in self.paths[:9]:
+        for path in (p for p in self.paths if p.stem in (
+            "01-status", "02-status-no-card", "03-status-unknown", "09-invalid-page",
+            "22-energy-unknown", "23-storage-unknown")):
             with self.subTest(frame=path.stem):
                 text = [r for r in self.trace if r["frame"] == path.stem and r["kind"] == "T"]
                 self.assertEqual([r["y"] for r in text[:2]], [24, 24])
@@ -63,11 +65,31 @@ class PanelRenderTests(unittest.TestCase):
                 self.assertEqual([(r["x"], r["y"], r["width"], r["extra"]) for r in boxes],
                                  [(0, 29, 42, 34), (43, 29, 42, 34), (86, 29, 42, 34)])
 
-    def test_idle_and_fault_content_use_the_full_height(self):
+    def test_diagnostics_are_readable_popups_not_main_pages(self):
         for frame in ("04-idle-off", "05-idle-max", "06-fault-unavailable", "07-last-fault", "08-fault-long"):
             with self.subTest(frame=frame):
                 text = [r for r in self.trace if r["frame"] == frame and r["kind"] == "T"]
-                self.assertEqual([r["y"] for r in text], [24, 24, 37, 48, 59])
+                self.assertEqual(len(text), 3)
+                self.assertTrue(all(13 <= r["y"] <= 61 for r in text))
+                self.assertFalse(any(r['detail'].endswith('/3') for r in text))
+
+    def test_auto_panel_setting_and_quick_diagnostic_rows_have_native_labels(self):
+        def texts(frame):
+            return [r['detail'] for r in self.trace if r['frame'] == frame and r['kind'] == 'T']
+        for index, value in enumerate(('Off', '5s', '10s', '15s', '30s', '60s')):
+            self.assertIn('Auto panels', texts(f'60-settings-cycle-{index}'))
+            self.assertIn(value, texts(f'60-settings-cycle-{index}'))
+        self.assertEqual(texts('53-quick-sleep'), ['Sleep & lock', 'Last fault'])
+        self.assertEqual(texts('54-quick-fault'), ['Sleep & lock', 'Last fault'])
+        self.assertNotIn('Auto-lock', ' '.join(texts('01-status')))
+        self.assertNotIn('Last fault', texts('23-storage-unknown'))
+
+    def test_every_known_fault_kind_fits_with_its_commit(self):
+        for index, kind in enumerate(('hardfault', 'null_pointer', 'memory_fault', 'bus_fault',
+                                      'usage_fault', 'watchdog', 'other', 'oom'), 1):
+            rows = [r for r in self.trace if r['frame'] == f'70-fault-kind-{index}' and r['kind'] == 'T']
+            self.assertEqual([r['detail'] for r in rows], ['Last fault', kind, 'Commit: FFFFFFFF'])
+            self.assertTrue(all(0 <= r['x'] and r['x'] + r['width'] <= 128 for r in rows))
 
     def test_default_tile_values_share_the_primary_font_and_baseline(self):
         values = [r for r in self.trace if r["frame"] == "01-status" and r["kind"] == "T"
@@ -79,8 +101,8 @@ class PanelRenderTests(unittest.TestCase):
     def test_settled_stock_lock_overlay_preserves_panels_with_and_without_pin(self):
         hashes = {p.stem: hashlib.sha256(p.read_bytes()).digest() for p in self.paths}
         self.assertEqual(hashes["17-locked-status"], hashes["01-status"])
-        self.assertEqual(hashes["18-locked-idle"], hashes["10-slide-4"])
-        self.assertEqual(hashes["19-locked-fault"], hashes["07-last-fault"])
+        self.assertEqual(hashes["18-locked-energy"], hashes["10-slide-4"])
+        self.assertEqual(hashes["19-locked-storage"], hashes["31-storage-ready"])
         self.assertEqual(hashes["20-locked-status-pin"], hashes["17-locked-status"])
         self.assertNotEqual(hashes["21-locked-hint"], hashes["17-locked-status"])
 

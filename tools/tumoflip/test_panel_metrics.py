@@ -1,4 +1,4 @@
-"""Five-page navigation and native-font journeys for cached Energy/SD panels."""
+"""Three-page navigation and native-font journeys for cached Energy/SD panels."""
 from pathlib import Path
 import csv
 import tempfile
