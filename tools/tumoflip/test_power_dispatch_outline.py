@@ -1,5 +1,6 @@
 """Power request/response semantics, including deferred value-owned messages."""
 from pathlib import Path
+import re
 import unittest
 
 from tools.tumoflip.native_optional_memory import native
@@ -13,7 +14,8 @@ def fixture():
     api = (ROOT / 'power_api.c').read_text()
     service = (ROOT / 'power.c').read_text()
     header = (ROOT / 'power_i.h').read_text()
-    types = header[header.index('typedef enum {\n    PowerMessageTypeShutdown'):]
+    types = header[header.index('typedef enum {\n    PowerMessageTypeShutdown'):header.index('} PowerMessage;')+len('} PowerMessage;')]
+    low_battery = re.search(r'case PowerMessageTypeShowBatteryLowWarning:(.*?)break;', service, re.S)[1]
     helper = function(api, 'void power_api_request(') if 'void power_api_request(' in api else ''
     return r'''
 #include <assert.h>
@@ -28,7 +30,7 @@ typedef struct{unsigned value;}PowerSettings;
 typedef struct{bool freed;}Lock;
 typedef Lock*FuriApiLock;
 ''' + power_info() + '\n' + types + r'''
-typedef struct{void*message_queue;PowerInfo info;}Power;
+typedef struct{void*message_queue;PowerInfo info;bool show_battery_low_warning;}Power;
 static Lock locks[8];static unsigned allocated,queued,waited;
 static bool queue_fails;static PowerMessage last;static jmp_buf crash;
 static PowerSettings settings={.value=19};
@@ -49,7 +51,7 @@ static void api_lock_wait_unlock_and_free(FuriApiLock l){
     default:assert(false);
     }
 }
-''' + helper + '\n' + '\n'.join(function(api, signature) for signature in (
+''' + '\nvoid consume_low_battery(Power*power,PowerMessage msg){' + low_battery + '}\n' + helper + '\n' + '\n'.join(function(api, signature) for signature in (
         'void power_off(', 'void power_reboot(', 'void power_get_info(',
         'bool power_is_battery_healthy(', 'void power_enable_low_battery_level_notification(',
         'void power_enable_otg(',
@@ -67,7 +69,9 @@ int main(void){
     power_reboot(&p,3);assert(last.type==PowerMessageTypeReboot&&last.boot_mode==3&&!last.lock);
     power_enable_low_battery_level_notification(&p,true);
     assert(last.type==PowerMessageTypeShowBatteryLowWarning&&last.bool_value&&!last.lock);
+    consume_low_battery(&p,last);assert(p.show_battery_low_warning);
     power_enable_low_battery_level_notification(&p,false);assert(!last.bool_value&&!last.lock);
+    consume_low_battery(&p,last);assert(!p.show_battery_low_warning);
     power_get_info(&p,&info);assert(info.charge==72);
     assert(power_is_battery_healthy(&p));power_enable_otg(&p,true);
     power_api_get_settings(&p,&out);assert(out.value==19);

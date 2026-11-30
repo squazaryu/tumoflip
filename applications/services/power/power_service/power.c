@@ -393,12 +393,9 @@ void power_api_get_settings(Power* power, PowerSettings* settings) {
     PowerMessage msg = {
         .type = PowerMessageTypeGetSettings,
         .settings = settings,
-        .lock = api_lock_alloc_locked(),
     };
 
-    furi_check(
-        furi_message_queue_put(power->message_queue, &msg, FuriWaitForever) == FuriStatusOk);
-    api_lock_wait_unlock_and_free(msg.lock);
+    power_api_request(power, &msg, true);
 }
 
 // set settings from settings_app to service by send message to power queue
@@ -409,12 +406,9 @@ void power_api_set_settings(Power* power, const PowerSettings* settings) {
     PowerMessage msg = {
         .type = PowerMessageTypeSetSettings,
         .csettings = settings,
-        .lock = api_lock_alloc_locked(),
     };
 
-    furi_check(
-        furi_message_queue_put(power->message_queue, &msg, FuriWaitForever) == FuriStatusOk);
-    api_lock_wait_unlock_and_free(msg.lock);
+    power_api_request(power, &msg, true);
 }
 
 //start furi timer for autopoweroff
@@ -530,7 +524,7 @@ static void power_message_callback(FuriEventLoopObject* object, void* context) {
         *msg.bool_param = power->info.health > POWER_HEALTH_LOW_THRESHOLD;
         break;
     case PowerMessageTypeShowBatteryLowWarning:
-        power->show_battery_low_warning = *msg.bool_param;
+        power->show_battery_low_warning = msg.bool_value;
         break;
     case PowerMessageTypeGetSettings:
         furi_assert(msg.lock);
@@ -640,8 +634,7 @@ static void power_storage_callback(const void* message, void* context) {
             .type = PowerMessageTypeReloadSettings,
         };
 
-        furi_check(
-            furi_message_queue_put(power->message_queue, &msg, FuriWaitForever) == FuriStatusOk);
+        power_api_request(power, &msg, false);
     }
 }
 
