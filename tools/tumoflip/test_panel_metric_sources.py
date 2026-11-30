@@ -33,7 +33,7 @@ def power_info():
 
 def storage_source():
     return COMMON + r'''
-enum {ST_EXT,FSE_OK,StorageStatusOK=0,StorageStatusNotReady,StorageStatusNotMounted,
+enum {ST_EXT=0,FSE_OK=0,StorageStatusOK=0,StorageStatusNotReady,StorageStatusNotMounted,
       StorageStatusNoFS,StorageStatusNotAccessible,StorageStatusErrorInternal};
 typedef struct {uint32_t total_mib,free_mib;bool valid;} StoragePanelSpace;
 typedef struct Data StorageData;

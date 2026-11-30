@@ -34,6 +34,8 @@ static void storage_app_sd_icon_draw_callback(Canvas* canvas, void* context) {
 
 Storage* storage_app_alloc(void) {
     Storage* app = malloc(sizeof(Storage));
+    app->panel_space = (StoragePanelSpace){0};
+    app->panel_space_requested = false;
     app->message_queue = furi_message_queue_alloc(8, sizeof(StorageMessage));
     app->pubsub = furi_pubsub_alloc();
 
@@ -98,9 +100,11 @@ void storage_tick(Storage* app) {
         }
     }
     if(app->sd_gui.icon_status != app->storage[ST_EXT].status) {
+        storage_panel_invalidate(app);
         app->sd_gui.icon_status = app->storage[ST_EXT].status;
         if(app->sd_gui.enabled) view_port_update(app->sd_gui.view_port);
     }
+    storage_panel_tick(app);
 }
 
 int32_t storage_srv(void* p) {

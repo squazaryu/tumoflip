@@ -265,7 +265,9 @@ static bool power_update_info(Power* power) {
     const bool need_refresh = (power->info.charge != info.charge) ||
                               (power->info.is_charging != info.is_charging) ||
                               (power->info.gauge_is_ok != info.gauge_is_ok);
+    FURI_CRITICAL_ENTER();
     power->info = info;
+    FURI_CRITICAL_EXIT();
     return need_refresh;
 }
 

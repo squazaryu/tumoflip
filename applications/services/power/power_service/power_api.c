@@ -1,4 +1,11 @@
 #include "power_i.h"
+#include "power_snapshot_i.h"
+
+void power_get_info_cached(Power* power, PowerInfo* info) {
+    FURI_CRITICAL_ENTER();
+    *info = power->info;
+    FURI_CRITICAL_EXIT();
+}
 
 void power_off(Power* power) {
     furi_check(power);

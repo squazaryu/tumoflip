@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
+#include "../storage/storage_panel_i.h"
 
 /* Presence denotes the feature, not a specific firmware tag or SDK minor. */
 #define RECORD_DESKTOP_PANEL "tumoflip_desktop_panel_v2"
@@ -13,6 +14,22 @@ typedef enum {
     DesktopModeWallpaper,
     DesktopModeDashboard
 } DesktopMode;
+
+enum {
+    DesktopPanelPageStatus,
+    DesktopPanelPageIdle,
+    DesktopPanelPageFault,
+    DesktopPanelPageEnergy,
+    DesktopPanelPageStorage,
+    DesktopPanelPageCount
+};
+
+typedef struct {
+    int16_t current_ma;
+    uint8_t charge;
+    uint8_t health;
+    bool charging;
+} DesktopPanelEnergy;
 
 typedef struct {
     uint32_t generation;
@@ -31,6 +48,8 @@ typedef struct {
     bool fault_valid;
     uint32_t fault_commit;
     char fault_name[18];
+    DesktopPanelEnergy energy;
+    StoragePanelSpace space;
 } DesktopPanelSnapshot;
 
 typedef struct {
@@ -81,9 +100,9 @@ static inline bool desktop_panel_valid(const DesktopPanelSettings* panel) {
 }
 
 static inline uint8_t desktop_panel_page(uint8_t page, int8_t direction) {
-    if(page >= 3) return 0;
-    if(direction > 0) return (page + 1) % 3;
-    if(direction < 0) return (page + 2) % 3;
+    if(page >= DesktopPanelPageCount) return 0;
+    if(direction > 0) return (page + 1) % DesktopPanelPageCount;
+    if(direction < 0) return (page + DesktopPanelPageCount - 1) % DesktopPanelPageCount;
     return page;
 }
 

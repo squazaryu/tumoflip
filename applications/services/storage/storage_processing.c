@@ -722,12 +722,15 @@ void storage_process_message_internal(Storage* app, StorageMessage* message) {
 
     // SD operations
     case StorageCommandSDFormat:
+        storage_panel_invalidate(app);
         message->return_data->error_value = storage_process_sd_format(app);
         break;
     case StorageCommandSDUnmount:
+        storage_panel_invalidate(app);
         message->return_data->error_value = storage_process_sd_unmount(app);
         break;
     case StorageCommandSDMount:
+        storage_panel_invalidate(app);
         message->return_data->error_value = storage_process_sd_mount(app);
         break;
     case StorageCommandSDInfo:
