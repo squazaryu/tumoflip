@@ -112,8 +112,9 @@ class Graphics(AbstractContextManager):
         return False
 
     def command(self, *items):
-        line = "\t".join(map(str, items))
-        if "\n" in line or "\r" in line or "\0" in line or len(line.encode("utf-8")) >= 4000:
+        parts = tuple(map(str, items))
+        line = "\t".join(parts)
+        if any(any(c in part for c in "\t\r\n\0") for part in parts) or len(line.encode("utf-8")) >= 4000:
             raise ValueError("Invalid graphics fixture command")
         self.process.stdin.write(line + "\n")
         self.process.stdin.flush()
@@ -149,12 +150,14 @@ def visual_text(graphics, text, font, width, *, value=False, after=False):
             font = 2
         return text, font
     if value:
-        if text != original or not text:
+        if text != unicodedata.normalize("NFC", original) or not text:
             return "?", font
         for selected in (font, 4 if font == 5 else 2):
             metrics = graphics.measure(selected, text)
             if metrics["width"] <= width and not metrics["missing"]:
                 return text, selected
+        return "?", font
+    if not text:
         return "?", font
     missing = set(graphics.measure(font, text)["missing"])
     text = "".join("?" if ord(c) in missing else c for c in text)
