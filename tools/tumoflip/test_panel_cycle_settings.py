@@ -40,6 +40,7 @@ class PanelCycleSettingsTests(unittest.TestCase):
     def test_missing_corrupt_and_invalid_settings_default_to_disabled(self):
         native(fixture() + r'''
 int main(void){
+ (void)desktop_panel_cycle_store;
  assert(!desktop_panel_cycle_load()&&!writes);exists=true;
  for(unsigned value=0;value<256;value++){
   stored=value;unsigned expected=(value==5||value==10||value==15||value==30||value==60)?value:0;

@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "../storage/storage_panel_i.h"
+#include "desktop_panel_cycle_i.h"
 
 /* Presence denotes the feature, not a specific firmware tag or SDK minor. */
 #define RECORD_DESKTOP_PANEL "tumoflip_desktop_panel_v2"
@@ -17,8 +18,6 @@ typedef enum {
 
 enum {
     DesktopPanelPageStatus,
-    DesktopPanelPageIdle,
-    DesktopPanelPageFault,
     DesktopPanelPageEnergy,
     DesktopPanelPageStorage,
     DesktopPanelPageCount
@@ -42,16 +41,11 @@ typedef struct {
 
 typedef struct {
     uint16_t heap_kb;
-    uint16_t sleep_holds;
-    uint16_t auto_lock_s;
     uint8_t sd_state; /* 0 unknown/error, 1 unmounted, 2 ready. */
     bool bt_on;
-    bool fault_valid;
-    uint8_t reserved[3]; /* Explicitly initialized before byte comparisons. */
-    uint32_t fault_commit;
-    char fault_name[18];
-    DesktopPanelEnergy energy;
     StoragePanelSpace space;
+    DesktopPanelEnergy energy;
+    uint8_t reserved[2]; /* No implicit bytes in snapshot comparisons. */
 } DesktopPanelSnapshot;
 
 typedef struct {

@@ -62,4 +62,8 @@ typedef enum {
 
     DesktopPanelEventPrevious,
     DesktopPanelEventNext,
+
+    /* Append private events so existing event values do not shift. */
+    DesktopQuickSettingsEventSleepInfo,
+    DesktopQuickSettingsEventFaultInfo,
 } DesktopEvent;

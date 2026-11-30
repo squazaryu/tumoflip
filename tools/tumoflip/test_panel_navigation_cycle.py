@@ -13,7 +13,7 @@ PANEL = ROOT / "applications/services/desktop"
 def cycle_source():
     header = PANEL / "desktop_panel_cycle_i.h"
     if header.exists():
-        return re.sub(r"^#(?:include|pragma)[^\n]*\n", "", header.read_text(), flags=re.M)
+        return '#include "' + str(header) + '"\n'
     return r'''
 typedef struct{uint32_t last;bool armed;}DesktopPanelCycle;
 extern bool desktop_panel_cycle_due(DesktopPanelCycle*,uint32_t,uint32_t,bool);
