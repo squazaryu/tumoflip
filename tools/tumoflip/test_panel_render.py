@@ -27,9 +27,11 @@ class PanelRenderTests(unittest.TestCase):
                                       extra=int(extra), detail=bytes.fromhex(detail).decode() if kind == "T" else int(detail)))
 
     def test_all_pages_and_transition_edges(self):
-        self.assertEqual(len(self.paths), 29)
+        self.assertEqual(len(self.paths), 51)
         hashes = {p.stem: hashlib.sha256(p.read_bytes()).digest() for p in self.paths}
-        self.assertEqual(len(set(hashes.values())), 24)
+        original = [value for name, value in hashes.items() if int(name[:2]) <= 21]
+        self.assertEqual(len(original), 29)
+        self.assertEqual(len(set(original)), 24)
         self.assertNotEqual(hashes["01-status"], hashes["03-status-unknown"])
         self.assertNotEqual(hashes["06-fault-unavailable"], hashes["07-last-fault"])
 
@@ -42,7 +44,7 @@ class PanelRenderTests(unittest.TestCase):
                 self.assertFalse(any(r["kind"] == "T" and r["detail"] == "Apps" for r in rows))
                 self.assertFalse(any(r["kind"] == "I" and (r["width"], r["extra"]) == (3, 5) for r in rows))
                 # The unchanged modal unlock hint has its own bottom border.
-                if path.stem != "21-locked-hint":
+                if path.stem not in ("21-locked-hint", "40-locked-energy-hint"):
                     with Image.open(path) as pixels:
                         self.assertEqual(set(pixels.crop((0, 63, 128, 64)).getdata()), {255})
 

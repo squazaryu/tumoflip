@@ -115,7 +115,7 @@ static void cuts_case(void){
  }
 }
 static void motion_case(void){
- assert(desktop_panel_page(0,-1)==2&&desktop_panel_page(2,1)==0);
+ assert(desktop_panel_page(0,-1)==4&&desktop_panel_page(4,1)==0);
  assert(desktop_panel_page(1,0)==1&&desktop_panel_page(99,1)==0);
  assert(desktop_panel_offset(0,0,1,true)==112);
  assert(desktop_panel_offset(0,80,1,true)==56);

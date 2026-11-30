@@ -29,6 +29,7 @@ typedef struct {
     uint8_t charge;
     uint8_t health;
     bool charging;
+    bool sampled;
 } DesktopPanelEnergy;
 
 typedef struct {

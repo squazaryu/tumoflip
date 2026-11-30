@@ -1,12 +1,14 @@
 #include "desktop_i.h"
 #include "desktop_panel.h"
 #include "desktop_panel_io_i.h"
+#include "desktop_panel_metrics_i.h"
 #include "scenes/desktop_scene.h"
 #include "views/desktop_view_panel.h"
 #include <gui/gui_i.h>
 #include <furi_hal.h>
 #include <core/memmgr.h>
 #include <tumoflip_crash_journal/crash_journal.h>
+#include <power/power_service/power_snapshot_i.h>
 
 static bool desktop_panel_display_on(Desktop* desktop) {
     FURI_CRITICAL_ENTER();
@@ -35,6 +37,22 @@ static void desktop_panel_refresh(Desktop* desktop) {
     FURI_CRITICAL_ENTER();
     snapshot.sd_state = desktop->panel_sd_state;
     FURI_CRITICAL_EXIT();
+    if(desktop->panel_model.page == DesktopPanelPageEnergy) {
+        if(!desktop->panel_power && furi_record_exists(RECORD_POWER))
+            desktop->panel_power = furi_record_open(RECORD_POWER);
+        PowerInfo info;
+        if(desktop->panel_power) power_get_info_cached(desktop->panel_power, &info);
+        snapshot.energy = desktop_panel_energy(desktop->panel_power ? &info : NULL);
+    } else if(desktop->panel_model.page == DesktopPanelPageStorage && snapshot.sd_state == 2) {
+        const uint32_t now = furi_get_tick();
+        const bool request = !desktop->panel_space_queried ||
+                             (uint32_t)(now - desktop->panel_space_at) >= furi_ms_to_ticks(15000);
+        storage_panel_read(desktop->storage, &snapshot.space, request);
+        if(request) {
+            desktop->panel_space_at = now;
+            desktop->panel_space_queried = true;
+        }
+    }
     TumoflipCrashReport report;
     snapshot.fault_valid = tumoflip_crash_journal_read(&report);
     if(snapshot.fault_valid) {
@@ -212,6 +230,9 @@ void desktop_panel_init(Desktop* desktop) {
     desktop->panel_attached = desktop->panel_stalled = desktop->panel_timer_armed = false;
     desktop->panel_ready = false;
     desktop->panel_sd_state = 0;
+    desktop->panel_power = NULL;
+    desktop->panel_space_at = 0;
+    desktop->panel_space_queried = false;
     desktop->panel_safe_boot = !furi_hal_gpio_read(&gpio_button_back);
     view_init(&desktop->panel_view);
     desktop->panel_view.model_type = ViewModelTypeLockFree;

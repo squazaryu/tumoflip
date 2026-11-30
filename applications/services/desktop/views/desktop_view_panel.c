@@ -15,9 +15,28 @@ static void desktop_panel_badge(
     if(canvas_string_width(canvas, value) > 36) canvas_set_font(canvas, FontBatteryPercent);
     canvas_draw_str_aligned(canvas, center, 42, AlignCenter, AlignBottom, value);
     canvas_set_font(canvas, FontSecondary);
-    const int32_t x = center - (icon_get_width(icon) + 2 + canvas_string_width(canvas, label)) / 2;
-    canvas_draw_icon(canvas, x, 57 - icon_get_height(icon), icon);
-    canvas_draw_str(canvas, x + icon_get_width(icon) + 2, 57, label);
+    const uint8_t icon_space = icon ? icon_get_width(icon) + 2 : 0;
+    const int32_t x = center - (icon_space + canvas_string_width(canvas, label)) / 2;
+    if(icon) canvas_draw_icon(canvas, x, 57 - icon_get_height(icon), icon);
+    canvas_draw_str(canvas, x + icon_space, 57, label);
+}
+
+static void desktop_panel_capacity(char* value, size_t size, uint32_t mib, bool valid) {
+    if(!valid) {
+        strlcpy(value, "?", size);
+    } else if(mib < 1024) {
+        snprintf(value, size, "%luM", (unsigned long)mib);
+    } else {
+        const bool tib = mib >= 1024U * 1024U;
+        const uint32_t unit = tib ? 1024U * 1024U : 1024U;
+        snprintf(
+            value,
+            size,
+            "%lu.%lu%c",
+            (unsigned long)(mib / unit),
+            (unsigned long)((mib % unit) * 10 / unit),
+            tib ? 'T' : 'G');
+    }
 }
 
 static void desktop_panel_hero(
@@ -37,13 +56,14 @@ static void desktop_panel_hero(
 
 static void desktop_panel_draw_page(Canvas* canvas, const DesktopPanelModel* model) {
     const DesktopPanelSnapshot* status = &model->snapshot;
-    const uint8_t page = model->page < 3 ? model->page : 0;
-    static const char* const titles[] = {"Status", "Idle & sleep", "Last fault"};
+    const uint8_t page = model->page < DesktopPanelPageCount ? model->page : 0;
+    static const char* const titles[] = {
+        "Status", "Idle & sleep", "Last fault", "Energy", "SD card"};
     char value[24];
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str(canvas, 2, 24, titles[page]);
     canvas_set_font(canvas, FontSecondary);
-    snprintf(value, sizeof(value), "%u/3", page + 1U);
+    snprintf(value, sizeof(value), "%u/%u", page + 1U, (unsigned)DesktopPanelPageCount);
     canvas_draw_str_aligned(canvas, 126, 24, AlignRight, AlignBottom, value);
 
     if(page == 0) {
@@ -59,7 +79,35 @@ static void desktop_panel_draw_page(Canvas* canvas, const DesktopPanelModel* mod
         desktop_panel_badge(canvas, 64, &I_Bluetooth_Idle_5x8, "BT", status->bt_on ? "On" : "Off");
         snprintf(value, sizeof(value), "%uK", status->heap_kb);
         desktop_panel_badge(canvas, 107, &I_Rpc_active_7x8, "RAM", value);
-    } else if(page == 1) {
+    } else if(page == DesktopPanelPageEnergy) {
+        const DesktopPanelEnergy* energy = &status->energy;
+        strlcpy(value, "?", sizeof(value));
+        if(energy->sampled && energy->charge <= 100)
+            snprintf(value, sizeof(value), "%u%%", energy->charge);
+        desktop_panel_badge(canvas, 21, NULL, energy->charging ? "Chrg" : "Charge", value);
+        strlcpy(value, "?", sizeof(value));
+        if(energy->sampled && energy->current_ma != INT16_MIN)
+            snprintf(value, sizeof(value), "%+d", energy->current_ma);
+        desktop_panel_badge(canvas, 64, NULL, "mA", value);
+        strlcpy(value, "?", sizeof(value));
+        if(energy->sampled && energy->health <= 100)
+            snprintf(value, sizeof(value), "%u%%", energy->health);
+        desktop_panel_badge(canvas, 107, NULL, "Health", value);
+    } else if(page == DesktopPanelPageStorage) {
+        const StoragePanelSpace* space = &status->space;
+        const bool low = space->valid &&
+                         (space->free_mib < 16 || space->free_mib < space->total_mib / 20);
+        desktop_panel_capacity(value, sizeof(value), space->free_mib, space->valid);
+        desktop_panel_badge(canvas, 21, &I_SDcardMounted_11x8, "Free", value);
+        desktop_panel_capacity(value, sizeof(value), space->total_mib, space->valid);
+        desktop_panel_badge(canvas, 64, &I_SDcardMounted_11x8, "Total", value);
+        const char* state = status->sd_state == 2 ?
+                                (space->valid ? (low ? "Low" : "OK") : "Ready") :
+                            status->sd_state == 1 ? "Off" :
+                                                    "?";
+        desktop_panel_badge(
+            canvas, 107, low ? &I_SDcardFail_11x8 : &I_SDcardMounted_11x8, "State", state);
+    } else if(page == DesktopPanelPageIdle) {
         char lock[24];
         if(status->auto_lock_s)
             snprintf(lock, sizeof(lock), "Auto-lock: %us", status->auto_lock_s);

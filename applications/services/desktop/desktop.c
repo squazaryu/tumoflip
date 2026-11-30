@@ -46,6 +46,7 @@ static void desktop_storage_callback(const void* message, void* context) {
         FURI_CRITICAL_ENTER();
         desktop->panel_sd_state = event->type == StorageEventTypeCardMount ? 2 :
                                   event->type == StorageEventTypeCardUnmount ? 1 : 0;
+        desktop->panel_space_queried = false;
         FURI_CRITICAL_EXIT();
     }
     if(event->type == StorageEventTypeCardMount) {

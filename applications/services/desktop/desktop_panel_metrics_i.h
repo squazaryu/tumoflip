@@ -16,6 +16,7 @@ static inline DesktopPanelEnergy desktop_panel_energy(const PowerInfo* info) {
         .health = UINT8_MAX,
     };
     if(info) {
+        energy.sampled = true;
         energy.charging = info->is_charging;
         if(info->gauge_is_ok) {
             if(info->charge <= 100) energy.charge = info->charge;

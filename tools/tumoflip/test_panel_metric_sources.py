@@ -137,7 +137,7 @@ int main(void){
             'static inline DesktopPanelEnergy desktop_panel_energy(',
         ))
         native(COMMON + power_info() + r'''
-typedef struct{int16_t current_ma;uint8_t charge,health;bool charging;}DesktopPanelEnergy;
+typedef struct{int16_t current_ma;uint8_t charge,health;bool charging,sampled;}DesktopPanelEnergy;
 ''' + helpers + ('' if helpers.strip() else '\nextern DesktopPanelEnergy desktop_panel_energy(const PowerInfo*);\n') + r'''
 int main(void){
     (void)enters;(void)depth;
