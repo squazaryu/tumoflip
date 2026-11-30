@@ -304,15 +304,19 @@ def render(output):
         im.resize((768, 384), Image.Resampling.NEAREST).save(path.with_suffix(".png"))
         draw.text((x, y - 20), path.stem, fill="black")
     sheet.save(output / "all-screens.png")
-    overview = Image.new("RGB", (3 * 536, 2 * 294), "#e8e8e8")
-    title = ImageDraw.Draw(overview)
-    selected = ("01-status", "04-idle-off", "07-last-fault", "13-settings-panel",
-                "14-settings-motion-off", "15-settings-held")
-    for index, name in enumerate(selected):
-        x, y = index % 3 * 536 + 12, index // 3 * 294 + 26
-        overview.paste(Image.open(output / (name + ".pgm")).resize((512, 256), Image.Resampling.NEAREST), (x, y))
-        title.text((x, y - 20), name, fill="black")
-    overview.save(output / "overview.png")
+    for filename, selected in (
+        ("overview.png", ("01-status", "04-idle-off", "07-last-fault", "13-settings-panel",
+                          "14-settings-motion-off", "15-settings-held")),
+        ("metrics-overview.png", ("24-energy-discharging", "25-energy-charging", "28-energy-gauge-error",
+                                  "31-storage-ready", "32-storage-low", "36-storage-off")),
+    ):
+        overview = Image.new("RGB", (3 * 536, 2 * 294), "#e8e8e8")
+        title = ImageDraw.Draw(overview)
+        for index, name in enumerate(selected):
+            x, y = index % 3 * 536 + 12, index // 3 * 294 + 26
+            overview.paste(Image.open(output / (name + ".pgm")).resize((512, 256), Image.Resampling.NEAREST), (x, y))
+            title.text((x, y - 20), name, fill="black")
+        overview.save(output / filename)
     (output / "evidence.json").write_text(json.dumps({
         "renderer": "actual C + repository fonts/stock PNG assets", "sanitizers": ["address", "undefined"],
         "hardware_tested": False, "generated_c_sha256": hashlib.sha256(source.encode()).hexdigest(),

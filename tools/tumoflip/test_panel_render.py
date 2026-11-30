@@ -84,6 +84,35 @@ class PanelRenderTests(unittest.TestCase):
         self.assertEqual(hashes["20-locked-status-pin"], hashes["17-locked-status"])
         self.assertNotEqual(hashes["21-locked-hint"], hashes["17-locked-status"])
 
+    def test_energy_values_distinguish_real_zero_from_unavailable_measurements(self):
+        def text(frame):
+            return [r['detail'] for r in self.trace if r['kind'] == 'T' and r['frame'] == frame]
+        self.assertEqual(text('24-energy-discharging')[2:], ['72%', 'Charge', '-34', 'mA', '93%', 'Health'])
+        self.assertEqual(text('25-energy-charging')[2:], ['72%', 'Chrg', '+150', 'mA', '93%', 'Health'])
+        self.assertEqual(text('27-energy-zero-valid')[2:], ['0%', 'Charge', '+0', 'mA', '0%', 'Health'])
+        self.assertEqual(text('28-energy-gauge-error').count('?'), 3)
+        for frame in ('29-energy-min-current', '30-energy-max-current'):
+            values = [r for r in self.trace if r['frame'] == frame and r['kind'] == 'T' and r['y'] == 42]
+            self.assertTrue(all(r['width'] <= 36 for r in values))
+
+    def test_storage_capacity_units_low_space_and_missing_card(self):
+        def values(frame):
+            return [r['detail'] for r in self.trace if r['kind'] == 'T' and r['frame'] == frame and r['y'] == 42]
+        self.assertEqual(values('31-storage-ready'), ['24.0G', '32.0G', 'OK'])
+        self.assertEqual(values('32-storage-low'), ['320M', '32.0G', 'Low'])
+        self.assertEqual(values('33-storage-full'), ['0M', '32.0G', 'Low'])
+        self.assertEqual(values('34-storage-mib'), ['500M', '1000M', 'OK'])
+        self.assertEqual(values('35-storage-max'), ['4095.9T', '4095.9T', 'OK'])
+        self.assertEqual(values('36-storage-off'), ['?', '?', 'Off'])
+        self.assertEqual(values('37-storage-error'), ['?', '?', '?'])
+        self.assertEqual(values('38-storage-pending'), ['?', '?', 'Ready'])
+
+    def test_new_pages_preserve_the_settled_lock_overlay(self):
+        hashes = {p.stem: hashlib.sha256(p.read_bytes()).digest() for p in self.paths}
+        self.assertEqual(hashes['39-locked-energy'], hashes['24-energy-discharging'])
+        self.assertEqual(hashes['41-locked-storage'], hashes['32-storage-low'])
+        self.assertNotEqual(hashes['40-locked-energy-hint'], hashes['39-locked-energy'])
+
 
 if __name__ == "__main__":
     unittest.main()

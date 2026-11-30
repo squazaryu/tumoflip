@@ -15,8 +15,8 @@ COMMON = r'''
 #include <string.h>
 #include <math.h>
 static unsigned depth,enters __attribute__((unused));
-#define FURI_CRITICAL_ENTER() do{depth++;enters++;}while(0)
-#define FURI_CRITICAL_EXIT() do{assert(depth);depth--;}while(0)
+#define FURI_CRITICAL_ENTER() const unsigned __furi_critical_info=depth++;enters++
+#define FURI_CRITICAL_EXIT() do{assert(depth==__furi_critical_info+1);depth--;}while(0)
 '''
 
 
