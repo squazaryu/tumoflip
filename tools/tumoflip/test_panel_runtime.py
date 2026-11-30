@@ -38,6 +38,7 @@ typedef struct {
 } Desktop;
 static unsigned depth,updates,events,last_event,starts,stops,loads;
 static uint32_t tick,heap=131071;static uint16_t holds;
+static bool clock_must_be_atomic;
 static bool radio,back_high=true,have_fault,have_profile;
 static DesktopPanelSettings stored;static FuriTimer timer;static const void*capability;
 static const void*cycle_capability;static uint8_t cycle_stored;static unsigned cycle_reads,auto_lock_starts;
@@ -55,7 +56,7 @@ bool tumoflip_crash_journal_read(TumoflipCrashReport*r){assert(!depth);r->kind=1
 const char* tumoflip_crash_journal_kind_name(unsigned k){assert(k==1);return "Extremely long synthetic fault name";}
 void view_request_update(View*v){assert(!depth&&v);updates++;}
 void desktop_panel_stop_motion(Desktop*d){assert(!depth);if(d->panel_timer_armed){stops++;d->panel_timer_armed=false;timer.armed=false;}}
-uint32_t furi_get_tick(void){return tick;}
+uint32_t furi_get_tick(void){if(clock_must_be_atomic)assert(depth);return tick;}
 uint32_t furi_ms_to_ticks(uint32_t ms){return ms;}
 void furi_timer_start(FuriTimer*t,uint32_t period){assert(!depth&&t==&timer);starts++;t->armed=true;t->period=period;}
 void view_dispatcher_send_custom_event(void*d,unsigned event){(void)d;assert(!depth);events++;last_event=event;}
@@ -100,6 +101,7 @@ class PanelRuntimeTests(unittest.TestCase):
         native(production() + r'''
 int main(void){
  Desktop d={0};desktop_panel_init(&d);d.panel_model.active=true;d.panel_cycle_seconds=5;
+ clock_must_be_atomic=true;
  desktop_panel_cycle_tick(&d);assert(!updates&&!events&&!starts&&!auto_lock_starts);
  tick=4999;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==0);
  tick=5000;desktop_panel_cycle_tick(&d);assert(d.panel_model.page==1&&updates==1);
