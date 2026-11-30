@@ -1102,8 +1102,7 @@ static void subghz_protocol_secplus_v2_manchester_reset(
     bool lead_in_burst) {
     /* Reset -> LongHigh reaches Mid0; a subsequent ShortLow reaches Start0.
      * No decoded data is requested by these transitions. */
-    instance->manchester_saved_state =
-        lead_in_burst ? ManchesterStateMid0 : ManchesterStateStart0;
+    instance->manchester_saved_state = lead_in_burst ? ManchesterStateMid0 : ManchesterStateStart0;
 }
 
 void subghz_protocol_decoder_secplus_v2_feed(void* context, bool level, uint32_t duration) {
