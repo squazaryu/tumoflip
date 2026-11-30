@@ -1114,33 +1114,27 @@ void subghz_protocol_decoder_secplus_v2_feed(void* context, bool level, uint32_t
     case SecPlus_v2DecoderStepReset:
         if(!level) {
             instance->decoder.te_last = duration;
-            if((DURATION_DIFF(
-                    duration, subghz_protocol_secplus_v2_const.te_long * SECPLUS_V2_SYNC_62) <
-                subghz_protocol_secplus_v2_const.te_delta * SECPLUS_V2_SYNC_62_DELTA) ||
-               (DURATION_DIFF(
-                    duration, subghz_protocol_secplus_v2_const.te_long * SECPLUS_V2_SYNC_86) <
-                subghz_protocol_secplus_v2_const.te_delta * SECPLUS_V2_SYNC_86_DELTA)) {
-                instance->decoder.parser_step = SecPlus_v2DecoderStepDecoderData;
-                instance->decoder.decode_data = 0;
-                instance->decoder.decode_count_bit = 0;
-                instance->secplus_packet_1 = 0;
-                instance->secplus_packet_1_count_bit = 0;
-                subghz_protocol_secplus_v2_manchester_reset(instance, false);
-            }
-        } else if(
-            (instance->decoder.te_last >= (subghz_protocol_secplus_v2_const.te_long * 2UL +
-                                           subghz_protocol_secplus_v2_const.te_delta)) &&
-            subghz_protocol_secplus_v2_is_lead_in_burst(level, duration)) {
-            instance->decoder.parser_step = SecPlus_v2DecoderStepDecoderData;
-            instance->decoder.decode_data = 0;
-            instance->decoder.decode_count_bit = 0;
-            instance->secplus_packet_1 = 0;
-            instance->secplus_packet_1_count_bit = 0;
-            instance->decoder.te_last = 0;
-            subghz_protocol_secplus_v2_manchester_reset(instance, true);
+            if(!((DURATION_DIFF(
+                      duration, subghz_protocol_secplus_v2_const.te_long * SECPLUS_V2_SYNC_62) <
+                  subghz_protocol_secplus_v2_const.te_delta * SECPLUS_V2_SYNC_62_DELTA) ||
+                 (DURATION_DIFF(
+                      duration, subghz_protocol_secplus_v2_const.te_long * SECPLUS_V2_SYNC_86) <
+                  subghz_protocol_secplus_v2_const.te_delta * SECPLUS_V2_SYNC_86_DELTA)))
+                break;
         } else {
+            const uint32_t gap = instance->decoder.te_last;
             instance->decoder.te_last = 0;
+            if(gap < (subghz_protocol_secplus_v2_const.te_long * 2UL +
+                      subghz_protocol_secplus_v2_const.te_delta) ||
+               !subghz_protocol_secplus_v2_is_lead_in_burst(level, duration))
+                break;
         }
+        instance->decoder.parser_step = SecPlus_v2DecoderStepDecoderData;
+        instance->decoder.decode_data = 0;
+        instance->decoder.decode_count_bit = 0;
+        instance->secplus_packet_1 = 0;
+        instance->secplus_packet_1_count_bit = 0;
+        subghz_protocol_secplus_v2_manchester_reset(instance, level);
         break;
     case SecPlus_v2DecoderStepDecoderData:
         if(!level) {
