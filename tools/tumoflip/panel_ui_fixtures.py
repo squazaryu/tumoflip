@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "assets/icons/StatusBar"
@@ -103,6 +104,7 @@ class Graphics(AbstractContextManager):
                 raise
             finally:
                 self.work.cleanup()
+                self.measure.cache_clear()
             if self.process.returncode and exc_type is None:
                 raise AssertionError(error)
         else:
@@ -134,15 +136,34 @@ def labels(case):
 
 
 def plain(text):
+    text = unicodedata.normalize("NFC", text)
     return " ".join("".join(c if c.isprintable() else " " for c in text).split())
 
 
 def visual_text(graphics, text, font, width, *, value=False, after=False):
-    """Baseline snapshot of the current visual policy; improved by UI-only tests."""
+    """Fixture-only fit policy; leave the normal firmware template unchanged."""
+    original = text
     text = plain(text)
-    if value and graphics.measure(font, text)["width"] > width:
-        font = 2
-    return text, font
+    if not after:
+        if value and graphics.measure(font, text)["width"] > width:
+            font = 2
+        return text, font
+    if value:
+        if text != original or not text:
+            return "?", font
+        for selected in (font, 4 if font == 5 else 2):
+            metrics = graphics.measure(selected, text)
+            if metrics["width"] <= width and not metrics["missing"]:
+                return text, selected
+        return "?", font
+    missing = set(graphics.measure(font, text)["missing"])
+    text = "".join("?" if ord(c) in missing else c for c in text)
+    if graphics.measure(font, text)["width"] <= width:
+        return text, font
+    marker = "..."
+    while text and graphics.measure(font, text.rstrip() + marker)["width"] > width:
+        text = text[:-1]
+    return text.rstrip() + marker, font
 
 
 def render_case(graphics, case, path, *, after):
@@ -162,18 +183,29 @@ def render_case(graphics, case, path, *, after):
     title = case.title or (("Энергия" if case.page == "energy" else "SD-карта")
                            if case.locale == "ru" else ("Energy" if case.page == "energy" else "SD card"))
     counter = case.counter or ("4/5" if case.page == "energy" else "5/5")
+    if after:
+        counter_metrics = graphics.measure(1, plain(counter))
+        if counter_metrics["width"] > 44 or counter_metrics["missing"] or plain(counter) != counter:
+            counter = "?/?"
     counter_width = graphics.measure(1, counter)["width"]
-    text("title", title, 0, 126 - counter_width - 8, 2, 24, (2, 13, 126 - counter_width - 6, 26))
+    title_font = 5 if after and case.locale == "ru" else 0
+    text("title", title, title_font, 126 - counter_width - 8, 2, 24, (2, 13, 126 - counter_width - 6, 26))
     text("counter", counter, 1, 44, lambda w: 126 - w, 24, (80, 13, 127, 26))
     for index, (label, value) in enumerate(zip(labels(case), case.values)):
         center = 21 + index * 43
         left = center - 21
         graphics.command("B", left, 29, 42, 34)
-        text("value" + str(index), value, 0, 36, lambda w, c=center: c - w // 2, 42,
+        value_font = 5 if after and case.locale == "ru" and any(ord(c) > 127 for c in value) else 0
+        text("value" + str(index), value, value_font, 36, lambda w, c=center: c - w // 2, 42,
              (left + 3, 30, left + 39, 46), value=True)
-        label_font = 1
-        label_width = graphics.measure(label_font, label)["width"]
+        label_font = 4 if after and case.locale == "ru" else 1
+        measured_label = plain(label) if after else label
+        label_width = graphics.measure(label_font, measured_label)["width"]
         icon_space = 13 if case.page == "sd" else 0
+        if after and label_width + icon_space > 38:
+            icon_space = 0
+        fitted_label, _ = visual_text(graphics, label, label_font, 38 - icon_space, after=after)
+        label_width = graphics.measure(label_font, fitted_label)["width"]
         label_x = center - (label_width + icon_space) // 2
         if icon_space:
             graphics.command("I", int(case.low and index == 2), label_x, 49)
