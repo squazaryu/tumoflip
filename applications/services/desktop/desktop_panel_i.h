@@ -50,7 +50,7 @@ typedef struct {
     uint32_t began;
     int16_t offset;
     int8_t direction;
-    uint8_t page;
+    uint8_t page; /* Visible position, not the persisted page ID. */
     bool active;
     bool motion;
 } DesktopPanelModel;

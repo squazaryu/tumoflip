@@ -254,11 +254,13 @@ int main(int argc, char** argv) {
         .pages = {DesktopPanelPageTime, DesktopPanelPageStatus, UINT8_MAX, UINT8_MAX},
         .count = 2,
         .start = DesktopPanelPageTime};
+    model.page = 0;
     render(&c, &model, argv[1], "87-clock-reordered");
     assert(desktop_panel_layout_set(&model.layout, DesktopPanelPageStatus, 0));
     render(&c, &model, argv[1], "88-clock-only");
     model.layout = desktop_panel_layout_default();
     assert(desktop_panel_layout_set(&model.layout, DesktopPanelPageTime, 4));
+    model.page = 3;
     model.snapshot.clock =
         (DesktopPanelClock){.year = 2026, .month = 12, .day = 1, .hour = 23, .minute = 9};
     render_locked(&c, &model, argv[1], "89-locked-clock", true, DesktopViewLockedStateLocked);

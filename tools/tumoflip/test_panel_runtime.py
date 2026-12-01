@@ -124,10 +124,10 @@ int main(void){
  have_layout=true;desktop_panel_reload(&d);
  assert(d.panel_model.page==DesktopPanelPageStorage&&d.panel_model.layout.count==3);
  d.panel_ready=true;d.panel_model.active=true;
- desktop_panel_move(&d,1);assert(d.panel_model.page==DesktopPanelPageTime);
- desktop_panel_reload(&d);assert(d.panel_model.page==DesktopPanelPageTime);
+ desktop_panel_move(&d,1);assert(desktop_panel_layout_page(&d.panel_model.layout,d.panel_model.page)==DesktopPanelPageTime);
+ desktop_panel_reload(&d);assert(desktop_panel_layout_page(&d.panel_model.layout,d.panel_model.page)==DesktopPanelPageTime);
  assert(desktop_panel_layout_set(&stored_layout.layout,DesktopPanelPageTime,0));
- desktop_panel_reload(&d);assert(d.panel_model.page==DesktopPanelPageStorage);
+ desktop_panel_reload(&d);assert(desktop_panel_layout_page(&d.panel_model.layout,d.panel_model.page)==DesktopPanelPageStorage);
  d.panel_cycle_seconds=5;tick=100;desktop_panel_cycle_tick(&d);tick=5100;
  desktop_panel_cycle_tick(&d);assert(d.panel_model.page==DesktopPanelPageStatus);
  assert(!events&&!auto_lock_starts&&!depth);return 0;
@@ -140,7 +140,8 @@ int main(void){
  Desktop d={0};desktop_panel_init(&d);
  clock_sample=(DateTime){.year=2026,.month=12,.day=1,.hour=23,.minute=59,.weekday=2};
  desktop_panel_refresh(&d);assert(!clock_reads);
- d.panel_model.page=DesktopPanelPageTime;desktop_panel_refresh(&d);
+ assert(desktop_panel_layout_set(&d.panel_model.layout,DesktopPanelPageTime,4));
+ d.panel_model.page=3;desktop_panel_refresh(&d);
  assert(clock_reads==1&&d.panel_model.snapshot.clock.year==2026);
  assert(d.panel_model.snapshot.clock.hour==23&&d.panel_model.snapshot.clock.format==5);
  clock_valid=false;desktop_panel_refresh(&d);

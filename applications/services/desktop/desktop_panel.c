@@ -37,13 +37,15 @@ static void desktop_panel_refresh(Desktop* desktop) {
     FURI_CRITICAL_ENTER();
     snapshot.sd_state = desktop->panel_sd_state;
     FURI_CRITICAL_EXIT();
-    if(desktop->panel_model.page == DesktopPanelPageEnergy) {
+    const uint8_t page =
+        desktop_panel_layout_page(&desktop->panel_model.layout, desktop->panel_model.page);
+    if(page == DesktopPanelPageEnergy) {
         if(!desktop->panel_power && furi_record_exists(RECORD_POWER))
             desktop->panel_power = furi_record_open(RECORD_POWER);
         PowerInfo info;
         if(desktop->panel_power) power_get_info_cached(desktop->panel_power, &info);
         snapshot.energy = desktop_panel_energy(desktop->panel_power ? &info : NULL);
-    } else if(desktop->panel_model.page == DesktopPanelPageStorage && snapshot.sd_state == 2) {
+    } else if(page == DesktopPanelPageStorage && snapshot.sd_state == 2) {
         const uint32_t now = furi_get_tick();
         const bool request = !desktop->panel_space_queried ||
                              (uint32_t)(now - desktop->panel_space_at) >= furi_ms_to_ticks(15000);
@@ -52,7 +54,7 @@ static void desktop_panel_refresh(Desktop* desktop) {
             desktop->panel_space_at = now;
             desktop->panel_space_queried = true;
         }
-    } else if(desktop->panel_model.page == DesktopPanelPageTime) {
+    } else if(page == DesktopPanelPageTime) {
         DateTime date;
         furi_hal_rtc_get_datetime(&date);
         if(datetime_validate_datetime(&date)) {
@@ -121,7 +123,12 @@ static void desktop_panel_move_impl(Desktop* desktop, int8_t direction, bool aut
             return;
         }
     }
-    model->page = desktop_panel_layout_move(&model->layout, model->page, direction);
+    if(model->page >= model->layout.count)
+        model->page = desktop_panel_layout_position(&model->layout, model->layout.start);
+    if(direction > 0)
+        model->page = (model->page + 1) % model->layout.count;
+    else if(direction < 0)
+        model->page = (model->page + model->layout.count - 1) % model->layout.count;
     model->began = now;
     model->direction = model->motion ? direction : 0;
     model->offset = desktop_panel_offset(now, now, model->direction, true);
@@ -251,10 +258,14 @@ void desktop_panel_reload(Desktop* desktop) {
     DesktopPanelLayoutRecord record = {.layout = desktop_panel_layout_default()};
     desktop_panel_layout_load(&record);
     FURI_CRITICAL_ENTER();
+    const uint8_t previous =
+        desktop_panel_layout_page(&desktop->panel_model.layout, desktop->panel_model.page);
     desktop->panel_model.layout = record.layout;
-    if(!desktop->panel_ready ||
-       desktop_panel_layout_position(&record.layout, desktop->panel_model.page) == UINT8_MAX)
-        desktop->panel_model.page = record.layout.start;
+    uint8_t position =
+        desktop->panel_ready ? desktop_panel_layout_position(&record.layout, previous) : UINT8_MAX;
+    if(position == UINT8_MAX)
+        position = desktop_panel_layout_position(&record.layout, record.layout.start);
+    desktop->panel_model.page = position;
     FURI_CRITICAL_EXIT();
 }
 

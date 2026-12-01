@@ -42,9 +42,22 @@ static void desktop_panel_capacity(char* value, size_t size, uint32_t mib, bool 
 static void desktop_panel_draw_page(Canvas* canvas, const DesktopPanelModel* model)
     __attribute__((noinline));
 
+static __attribute__((noinline)) void
+    desktop_panel_draw_clock(Canvas* canvas, const DesktopPanelClock* clock) {
+    char time[6], date[11];
+    const char* period;
+    desktop_panel_clock_text(clock, time, date, &period);
+    canvas_draw_rframe(canvas, 0, 29, 128, 34, 3);
+    canvas_set_font(canvas, FontBigNumbers);
+    canvas_draw_str_aligned(canvas, 64, 51, AlignCenter, AlignBottom, time);
+    canvas_set_font(canvas, FontSecondary);
+    if(*period) canvas_draw_str_aligned(canvas, 123, 42, AlignRight, AlignBottom, period);
+    canvas_draw_str_aligned(canvas, 64, 61, AlignCenter, AlignBottom, date);
+}
+
 static void desktop_panel_draw_page(Canvas* canvas, const DesktopPanelModel* model) {
     const DesktopPanelSnapshot* status = &model->snapshot;
-    const uint8_t page = model->page < DesktopPanelPageCount ? model->page : 0;
+    const uint8_t page = desktop_panel_layout_page(&model->layout, model->page);
     static const char* const titles[] = {"Status", "Energy", "SD card", "Time"};
     static const char* const labels[3][3] = {
         {"SD", "BT", "RAM"}, {"Charge", "mA", "Health"}, {"Free", "Total", "State"}};
@@ -53,22 +66,14 @@ static void desktop_panel_draw_page(Canvas* canvas, const DesktopPanelModel* mod
     canvas_draw_str(canvas, 2, 24, titles[page]);
     canvas_set_font(canvas, FontSecondary);
     _Static_assert(DesktopPanelPageCount <= 9, "Panel counter is one digit");
-    value[0] = '1' + desktop_panel_layout_position(&model->layout, page);
+    value[0] = '1' + model->page;
     value[1] = '/';
     value[2] = '0' + model->layout.count;
     value[3] = '\0';
     canvas_draw_str_aligned(canvas, 126, 24, AlignRight, AlignBottom, value);
 
     if(page == DesktopPanelPageTime) {
-        char time[6], date[11];
-        const char* period;
-        desktop_panel_clock_text(&status->clock, time, date, &period);
-        canvas_draw_rframe(canvas, 0, 29, 128, 34, 3);
-        canvas_set_font(canvas, FontBigNumbers);
-        canvas_draw_str_aligned(canvas, 64, 51, AlignCenter, AlignBottom, time);
-        canvas_set_font(canvas, FontSecondary);
-        if(*period) canvas_draw_str_aligned(canvas, 123, 42, AlignRight, AlignBottom, period);
-        canvas_draw_str_aligned(canvas, 64, 61, AlignCenter, AlignBottom, date);
+        desktop_panel_draw_clock(canvas, &status->clock);
         return;
     }
 
@@ -134,8 +139,8 @@ void desktop_panel_draw(Canvas* canvas, void* context) {
     }
     canvas_clear(canvas);
     if(!desktop_panel_layout_valid(&model.layout)) model.layout = desktop_panel_layout_default();
-    if(desktop_panel_layout_position(&model.layout, model.page) == UINT8_MAX)
-        model.page = model.layout.start;
+    if(model.page >= model.layout.count)
+        model.page = desktop_panel_layout_position(&model.layout, model.layout.start);
     const int32_t x = canvas->offset_x, y = canvas->offset_y;
     const size_t width = canvas_width(canvas), height = canvas_height(canvas);
     const int16_t offset = model.offset < -112 ? -112 : model.offset > 112 ? 112 : model.offset;

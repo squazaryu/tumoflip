@@ -61,6 +61,11 @@ static inline uint8_t
 }
 
 static inline uint8_t
+    desktop_panel_layout_page(const DesktopPanelLayout* layout, uint8_t position) {
+    return position < layout->count ? layout->pages[position] : layout->start;
+}
+
+static inline uint8_t
     desktop_panel_layout_move(const DesktopPanelLayout* layout, uint8_t page, int8_t direction) {
     const uint8_t position = desktop_panel_layout_position(layout, page);
     if(position == UINT8_MAX) return layout->start;
