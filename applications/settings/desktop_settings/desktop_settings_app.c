@@ -15,6 +15,7 @@
 #include "desktop_settings_app.h"
 #include "../../services/desktop/desktop_panel_io_i.h"
 #include "../../services/desktop/desktop_panel_cycle_io_i.h"
+#include "../../services/desktop/desktop_panel_layout_io_i.h"
 #include "scenes/desktop_settings_scene.h"
 
 FavoriteApp* desktop_settings_favorite(DesktopSettingsApp* app, FavoriteAppShortcut shortcut) {
@@ -32,6 +33,10 @@ bool desktop_settings_store_panel(DesktopSettingsApp* app) {
     if(app->cycle_dirty) {
         if(!desktop_panel_cycle_store(app->cycle_seconds)) return false;
         app->cycle_dirty = false;
+    }
+    if(app->layout_dirty) {
+        if(!app->supports_layout || !desktop_panel_layout_store(&app->layout)) return false;
+        app->layout_dirty = false;
     }
     return true;
 }
@@ -176,6 +181,15 @@ extern int32_t desktop_settings_app(void* p) {
     desktop_panel_defaults(&app->panel, &app->settings);
     app->supports_panel = furi_record_exists(RECORD_DESKTOP_PANEL);
     app->supports_cycle = app->supports_panel && furi_record_exists(RECORD_DESKTOP_PANEL_CYCLE);
+    app->supports_layout = false;
+    if(app->supports_panel) {
+        const uint32_t* capability = furi_record_open(RECORD_DESKTOP_PANEL);
+        app->supports_layout = *capability >= DESKTOP_PANEL_LAYOUT_CAPABILITY;
+        furi_record_close(RECORD_DESKTOP_PANEL);
+    }
+    app->layout = (DesktopPanelLayoutRecord){.layout = desktop_panel_layout_default()};
+    if(app->supports_layout) desktop_panel_layout_load(&app->layout);
+    app->layout_dirty = false;
     app->cycle_seconds = app->supports_cycle ? desktop_panel_cycle_load() : 0;
     app->cycle_dirty = false;
     if(app->supports_panel) desktop_panel_load(&app->panel);

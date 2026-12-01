@@ -21,12 +21,15 @@ typedef struct {
  DesktopSettings settings;DesktopPanelSettings panel;
  DesktopMode shortcut_profile;bool panel_dirty,supports_panel;uint8_t menu_idx;void*view_dispatcher;
  bool supports_cycle,cycle_dirty;uint8_t cycle_seconds;
+ DesktopPanelLayoutRecord layout;bool supports_layout,layout_dirty;
 } DesktopSettingsApp;
 typedef struct {DesktopSettingsApp*context;uint8_t index;const char*text;} VariableItem;
 static unsigned stores,events;static bool save_ok;
 static unsigned cycle_stores;static bool cycle_save_ok;
+static unsigned layout_stores;static bool layout_save_ok;
 bool desktop_panel_store(DesktopPanelSettings*p){assert(p);stores++;return save_ok;}
 bool desktop_panel_cycle_store(uint8_t seconds){assert(desktop_panel_cycle_valid(seconds));cycle_stores++;return cycle_save_ok;}
+bool desktop_panel_layout_store(DesktopPanelLayoutRecord*r){assert(desktop_panel_layout_valid(&r->layout));layout_stores++;return layout_save_ok;}
 DesktopSettingsApp* variable_item_get_context(VariableItem*i){return i->context;}
 uint8_t variable_item_get_current_value_index(VariableItem*i){return i->index;}
 void variable_item_set_current_value_text(VariableItem*i,const char*s){i->text=s;}
@@ -55,6 +58,16 @@ void view_dispatcher_send_custom_event(void*d,unsigned event){(void)d;assert(eve
 
 
 class PanelSettingsTests(unittest.TestCase):
+    def test_layout_is_saved_only_with_capability_and_confirmed_readback(self):
+        native(production() + r'''
+int main(void){
+ DesktopSettingsApp app={.layout={.layout=desktop_panel_layout_default()},.layout_dirty=true};
+ assert(!desktop_settings_store_panel(&app)&&!layout_stores&&app.layout_dirty);
+ app.supports_layout=true;assert(!desktop_settings_store_panel(&app)&&layout_stores==1&&app.layout_dirty);
+ layout_save_ok=true;assert(desktop_settings_store_panel(&app)&&layout_stores==2&&!app.layout_dirty);
+ assert(desktop_settings_store_panel(&app)&&layout_stores==2);return 0;
+}
+''')
     def test_cycle_is_capability_gated_and_only_confirmed_writes_clear_dirty(self):
         native(production() + r'''
 int main(void){
@@ -81,11 +94,13 @@ int main(void){
  for(unsigned i=0;i<FavoriteAppNumber;i++)app.settings.favorite_apps[i].name_or_path[0]='C';
  desktop_panel_defaults(&app.panel,&app.settings);app.shortcut_profile=DesktopModeDashboard;
  assert(desktop_settings_favorite(&app,FavoriteAppLeftLong)==&app.settings.favorite_apps[FavoriteAppLeftLong]);
- for(unsigned i=0;i<14;i++)assert(desktop_settings_entry_for_index(&app,i)==(i?i+4:i));
+ for(unsigned i=0;i<14;i++)assert(desktop_settings_entry_for_index(&app,i)==(i?i+5:i));
  app.supports_panel=true;
- for(unsigned i=0;i<17;i++)assert(desktop_settings_entry_for_index(&app,i)==i+(i>=4));
+ for(unsigned i=0;i<17;i++)assert(desktop_settings_entry_for_index(&app,i)==i+2*(i>=4));
  app.supports_cycle=true;
- for(unsigned i=0;i<18;i++)assert(desktop_settings_entry_for_index(&app,i)==i);
+ for(unsigned i=0;i<18;i++)assert(desktop_settings_entry_for_index(&app,i)==i+(i>=5));
+ app.supports_layout=true;
+ for(unsigned i=0;i<19;i++)assert(desktop_settings_entry_for_index(&app,i)==i);
  assert(desktop_settings_favorite(&app,FavoriteAppLeftLong)==&app.panel.held[0]);
  assert(!desktop_settings_favorite(&app,FavoriteAppLeftShort));
  assert(!desktop_settings_favorite(&app,FavoriteAppNumber));

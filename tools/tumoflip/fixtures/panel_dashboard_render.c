@@ -228,6 +228,42 @@ int main(int argc, char** argv) {
         snprintf(name, sizeof(name), "70-fault-kind-%u", kind);
         render_info(&c, argv[1], name, true, true, 0, 0, kind, UINT32_MAX);
     }
+    model = (DesktopPanelModel){
+        .active = true,
+        .page = DesktopPanelPageTime,
+        .layout = desktop_panel_layout_default(),
+        .snapshot.clock = {.year = 2026, .month = 12, .day = 1, .hour = 23, .minute = 9}};
+    assert(desktop_panel_layout_set(&model.layout, DesktopPanelPageTime, 4));
+    render(&c, &model, argv[1], "80-clock-24");
+    model.snapshot.clock.hour = 0;
+    model.snapshot.clock.format = 1;
+    render(&c, &model, argv[1], "81-clock-am");
+    model.snapshot.clock.hour = 12;
+    render(&c, &model, argv[1], "82-clock-noon");
+    model.snapshot.clock.hour = model.snapshot.clock.minute = 0;
+    model.snapshot.clock.format = 4;
+    render(&c, &model, argv[1], "83-clock-ymd");
+    model.snapshot.clock = (DesktopPanelClock){.year = 2025, .month = 2, .day = 29};
+    render(&c, &model, argv[1], "84-clock-invalid");
+    model.snapshot.clock = (DesktopPanelClock){0};
+    render(&c, &model, argv[1], "85-clock-unknown");
+    model.snapshot.clock = (DesktopPanelClock){
+        .year = 2099, .month = 12, .day = 31, .hour = 23, .minute = 59, .format = 5};
+    render(&c, &model, argv[1], "86-clock-max");
+    model.layout = (DesktopPanelLayout){
+        .pages = {DesktopPanelPageTime, DesktopPanelPageStatus, UINT8_MAX, UINT8_MAX},
+        .count = 2,
+        .start = DesktopPanelPageTime};
+    render(&c, &model, argv[1], "87-clock-reordered");
+    assert(desktop_panel_layout_set(&model.layout, DesktopPanelPageStatus, 0));
+    render(&c, &model, argv[1], "88-clock-only");
+    model.layout = desktop_panel_layout_default();
+    assert(desktop_panel_layout_set(&model.layout, DesktopPanelPageTime, 4));
+    model.snapshot.clock =
+        (DesktopPanelClock){.year = 2026, .month = 12, .day = 1, .hour = 23, .minute = 9};
+    render_locked(&c, &model, argv[1], "89-locked-clock", true, DesktopViewLockedStateLocked);
+    model.offset = 56;
+    render(&c, &model, argv[1], "90-clock-slide");
     assert(!critical_depth && text_calls > 100);
     assert(!fclose(layout_trace));
     return 0;

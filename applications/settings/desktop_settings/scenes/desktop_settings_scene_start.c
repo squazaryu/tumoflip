@@ -14,6 +14,7 @@ typedef enum {
     DesktopSettingsShortcutSet,
     DesktopSettingsPanelMotion,
     DesktopSettingsPanelCycle,
+    DesktopSettingsPanelPages,
     DesktopSettingsAutoLockDelay,
     DesktopSettingsAutoPowerOff,
     DesktopSettingsLockAnimation,
@@ -30,8 +31,10 @@ typedef enum {
 } DesktopSettingsEntry;
 
 uint32_t desktop_settings_entry_for_index(DesktopSettingsApp* app, uint32_t index) {
-    if(!app->supports_panel && index > 0) return index + 4;
-    return !app->supports_cycle && index >= DesktopSettingsPanelCycle ? index + 1 : index;
+    if(!app->supports_panel && index > 0) index += 3;
+    if(!app->supports_cycle && index >= DesktopSettingsPanelCycle) ++index;
+    if(!app->supports_layout && index >= DesktopSettingsPanelPages) ++index;
+    return index;
 }
 
 static const char* const desktop_mode_text[] = {"Classic", "Panel"};
@@ -230,6 +233,8 @@ void desktop_settings_scene_start_on_enter(void* context) {
             variable_item_set_current_value_index(item, value_index);
             variable_item_set_current_value_text(item, desktop_cycle_text[value_index]);
         }
+        if(app->supports_layout)
+            variable_item_list_add(variable_item_list, "Panel pages", 1, NULL, NULL);
     }
 
     item = variable_item_list_add(
@@ -346,6 +351,10 @@ bool desktop_settings_scene_start_on_event(void* context, SceneManagerEvent even
             break;
         case DesktopSettingsPinSetup:
             scene_manager_next_scene(app->scene_manager, DesktopSettingsAppScenePinMenu);
+            break;
+        case DesktopSettingsPanelPages:
+            if(app->supports_layout)
+                scene_manager_next_scene(app->scene_manager, DesktopSettingsAppScenePages);
             break;
 
             // case DesktopSettingsAutoLockDelay:
