@@ -57,18 +57,29 @@ editor without affecting the independent Live Activity fixes.
 
 ## Verification and current gate
 
-Latest complete native discovery:1546 tests, OK. App tests/receipts are recorded
+Latest complete native discovery:1548 tests, OK. App tests/receipts are recorded
 separately under `PANEL_LAYOUT_LIVE.BHhp5xsD` and the companion repository.
 FAP build/SDK check passes API88.23. No radio, boot/recovery, RTOS or global
-resident-library LTO profile was changed. Experimental GCC Oz pragmas were
-measured and removed; they did not solve the space constraint.
+resident-library LTO profile was changed. Size-first GCC code generation is scoped
+to Canvas, Elements and VariableItemList; their algorithms/API/FP semantics remain
+unchanged. A trial on the Panel controller itself was larger and was removed.
 
-The full F7 build succeeds, but the mandatory4KiB reserve check remains RED.
-The indexed-layout checkpoint had C1 section gap3008bytes:1088bytes short.
-No failed `panelcfg1` image may be offered as an installer or published. The old
-verified `panelnav1` kit remains separate and untouched. Exact release Linux CI,
-independent review and physical/long-idle checks remain open. No claim is made
-that this work fixes historical005 or idle-OOM failures.
+The first indexed-layout image failed the mandatory4KiB reserve by1088bytes and
+must not be installed. The later complete updater passes: physical reserve4096,
+C1 end0x080D5FD8, section gap4136, API88.23. The source/hashes and repeat-build result
+are retained in the local task receipt. The old `panelnav1` kit is untouched.
+
+Memory work preserves functions: exact immutable encoded icon frames are pooled
+by the generator. All265 public Icons and their391 ordered frames have identical
+dimensions, frame count/rate and byte inputs before/after; public headers/identity
+remain distinct. The generator now has explicit incremental-build dependencies.
+32 approved diagnostic/help literals save378 bytes, with identical non-literal
+C tokens and printf conversion sequences. Format/delete confirmations, failure
+outcomes and compatibility/CRC/rollback checks are unchanged.
+
+Exact future release-identity Linux CI, independent review, physical/long-idle and
+GUI timing acceptance remain open. The local margin above the reserve is40bytes,
+not a waiver for later builds. No historical005/idle-OOM fix is claimed.
 
 ## Next physical acceptance, after a valid size-gated candidate exists
 

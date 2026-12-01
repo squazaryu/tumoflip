@@ -313,9 +313,9 @@ const char* flipper_application_preload_status_to_string(FlipperApplicationPrelo
     case FlipperApplicationPreloadStatusInvalidManifest:
         return "Invalid file manifest";
     case FlipperApplicationPreloadStatusApiTooOld:
-        return "Update Application to use with this Firmware (ApiTooOld)";
+        return "Update app (ApiTooOld)";
     case FlipperApplicationPreloadStatusApiTooNew:
-        return "Update Firmware to use with this Application (ApiTooNew)";
+        return "Update firmware (ApiTooNew)";
     case FlipperApplicationPreloadStatusTargetMismatch:
         return "Hardware target mismatch";
     }
@@ -330,7 +330,7 @@ const char* flipper_application_load_status_to_string(FlipperApplicationLoadStat
     case FlipperApplicationLoadStatusUnspecifiedError:
         return "Unknown error";
     case FlipperApplicationLoadStatusMissingImports:
-        return "Update Firmware to use with this Application (MissingImports)";
+        return "Update firmware (MissingImports)";
     }
 
     return "Unknown error";

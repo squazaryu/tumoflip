@@ -59,7 +59,6 @@ void pretty_format_bytes_hex_canonical(
     }
 
     if(is_truncated) {
-        furi_string_cat_printf(
-            result, "\n(Data is too big. Showing only the first %zu bytes.)", data_size);
+        furi_string_cat_printf(result, "\n(Data too large: first %zu bytes only.)", data_size);
     }
 }
