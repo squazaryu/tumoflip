@@ -7,12 +7,6 @@
 #define DESKTOP_PANEL_LAYOUT_MAGIC   0xDB
 #define DESKTOP_PANEL_LAYOUT_VERSION 1
 
-typedef struct {
-    uint32_t generation;
-    DesktopPanelLayout layout;
-    uint32_t crc;
-} DesktopPanelLayoutRecord;
-
 _Static_assert(sizeof(DesktopPanelLayoutRecord) == 16, "Phone layout wire contract");
 
 static inline const char* desktop_panel_layout_path(uint8_t bank) {

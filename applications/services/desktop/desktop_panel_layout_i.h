@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#define RECORD_DESKTOP_PANEL_LAYOUT "tumo_panel_layout_v1"
+#define DESKTOP_PANEL_LAYOUT_CAPABILITY 3U
 
 enum {
     DesktopPanelPageStatus,
@@ -20,6 +20,12 @@ typedef struct {
     uint8_t start;
     uint8_t reserved[2];
 } DesktopPanelLayout;
+
+typedef struct {
+    uint32_t generation;
+    DesktopPanelLayout layout;
+    uint32_t crc;
+} DesktopPanelLayoutRecord;
 
 static inline DesktopPanelLayout desktop_panel_layout_default(void) {
     return (DesktopPanelLayout){

@@ -46,6 +46,19 @@ static const void*cycle_capability;static uint8_t cycle_stored;static unsigned c
 static Power power_service;static bool power_present;
 static PowerInfo power_cache;static StoragePanelSpace space_cache;
 static unsigned power_reads,power_opens,space_reads,space_requests;
+#ifdef DESKTOP_PANEL_LAYOUT_CAPABILITY
+#include "DATETIME_HEADER"
+static bool have_layout;
+static DesktopPanelLayoutRecord stored_layout;
+static unsigned layout_reads,clock_reads;
+static DateTime clock_sample;
+static bool clock_valid=true;
+bool desktop_panel_layout_load(DesktopPanelLayoutRecord*r){layout_reads++;if(have_layout)*r=stored_layout;return have_layout;}
+void furi_hal_rtc_get_datetime(DateTime*d){assert(!depth);clock_reads++;*d=clock_sample;}
+bool datetime_validate_datetime(DateTime*d){(void)d;return clock_valid;}
+unsigned locale_get_time_format(void){return 1;}
+unsigned locale_get_date_format(void){return 2;}
+#endif
 #define FURI_CRITICAL_ENTER() ++depth
 #define FURI_CRITICAL_EXIT() do{assert(depth);--depth;}while(0)
 #define furi_assert assert
@@ -81,7 +94,7 @@ void desktop_start_auto_lock_timer(Desktop*d){assert(!depth&&d);auto_lock_starts
 
 def production():
     source = SOURCE.read_text()
-    result = HARNESS.replace("PANEL_HEADER", str(ROOT / "applications/services/desktop/desktop_panel_i.h")).replace("POWER_INFO", power_info())
+    result = HARNESS.replace("PANEL_HEADER", str(ROOT / "applications/services/desktop/desktop_panel_i.h")).replace("POWER_INFO", power_info()).replace("DATETIME_HEADER", str(ROOT / "lib/datetime/datetime.h"))
     metrics = ROOT / 'applications/services/desktop/desktop_panel_metrics_i.h'
     for signature in ('static inline int16_t desktop_panel_current_ma(',
                       'static inline DesktopPanelEnergy desktop_panel_energy('):
@@ -98,6 +111,43 @@ def production():
 
 
 class PanelRuntimeTests(unittest.TestCase):
+    def test_layout_startup_reload_and_manual_auto_navigation_use_the_visible_order(self):
+        native(production() + r'''
+int main(void){
+ Desktop d={0};desktop_panel_init(&d);
+ assert(d.panel_model.layout.count==3);
+ stored_layout=(DesktopPanelLayoutRecord){.generation=1,.layout=desktop_panel_layout_default()};
+ assert(desktop_panel_layout_set(&stored_layout.layout,DesktopPanelPageTime,1));
+ assert(desktop_panel_layout_set(&stored_layout.layout,DesktopPanelPageEnergy,0));
+ assert(desktop_panel_layout_start(&stored_layout.layout,DesktopPanelPageStorage));
+ have_layout=true;desktop_panel_reload(&d);
+ assert(d.panel_model.page==DesktopPanelPageStorage&&d.panel_model.layout.count==3);
+ d.panel_ready=true;d.panel_model.active=true;
+ desktop_panel_move(&d,1);assert(d.panel_model.page==DesktopPanelPageTime);
+ desktop_panel_reload(&d);assert(d.panel_model.page==DesktopPanelPageTime);
+ assert(desktop_panel_layout_set(&stored_layout.layout,DesktopPanelPageTime,0));
+ desktop_panel_reload(&d);assert(d.panel_model.page==DesktopPanelPageStorage);
+ d.panel_cycle_seconds=5;tick=100;desktop_panel_cycle_tick(&d);tick=5100;
+ desktop_panel_cycle_tick(&d);assert(d.panel_model.page==DesktopPanelPageStatus);
+ assert(!events&&!auto_lock_starts&&!depth);return 0;
+}
+''')
+
+    def test_clock_samples_only_its_visible_page_and_keeps_invalid_values_unknown(self):
+        native(production() + r'''
+int main(void){
+ Desktop d={0};desktop_panel_init(&d);
+ clock_sample=(DateTime){.year=2026,.month=12,.day=1,.hour=23,.minute=59,.weekday=2};
+ desktop_panel_refresh(&d);assert(!clock_reads);
+ d.panel_model.page=DesktopPanelPageTime;desktop_panel_refresh(&d);
+ assert(clock_reads==1&&d.panel_model.snapshot.clock.year==2026);
+ assert(d.panel_model.snapshot.clock.hour==23&&d.panel_model.snapshot.clock.format==5);
+ clock_valid=false;desktop_panel_refresh(&d);
+ assert(!d.panel_model.snapshot.clock.year&&!power_reads&&!space_reads&&!diagnostic_reads);
+ return 0;
+}
+''')
+
     def test_actual_cycle_never_synthesizes_input_or_wakes_and_pauses_on_lock(self):
         native(production() + r'''
 int main(void){
