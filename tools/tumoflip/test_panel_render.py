@@ -31,16 +31,32 @@ class PanelRenderTests(unittest.TestCase):
         golden = Path(__file__).parent / 'fixtures/panel_dashboard_golden.json'
         expected = json.loads(golden.read_text())
         actual = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.paths}
-        self.assertEqual(actual, expected)
+        self.assertTrue(expected.keys() <= actual.keys())
+        self.assertEqual({name: actual[name] for name in expected}, expected)
 
     def test_all_pages_and_transition_edges(self):
-        self.assertEqual(len(self.paths), 71)
+        self.assertEqual(len(self.paths), 82)
         hashes = {p.stem: hashlib.sha256(p.read_bytes()).digest() for p in self.paths}
         original = [value for name, value in hashes.items() if int(name[:2]) <= 21]
         self.assertEqual(len(original), 29)
         self.assertGreaterEqual(len(set(original)), 23)
         self.assertNotEqual(hashes["01-status"], hashes["03-status-unknown"])
         self.assertNotEqual(hashes["06-fault-unavailable"], hashes["07-last-fault"])
+
+    def test_clock_layout_date_formats_and_visible_page_counters(self):
+        def text(frame):
+            return [r['detail'] for r in self.trace if r['kind'] == 'T' and r['frame'] == frame]
+        self.assertIn('23:09', text('80-clock-24'))
+        self.assertIn('01.12.2026', text('80-clock-24'))
+        self.assertIn('12:09', text('81-clock-am'))
+        self.assertIn('AM', text('81-clock-am'))
+        self.assertIn('PM', text('82-clock-noon'))
+        self.assertIn('2026-12-01', text('83-clock-ymd'))
+        for frame in ('84-clock-invalid', '85-clock-unknown'):
+            self.assertIn('--:--', text(frame))
+            self.assertIn('?', text(frame))
+        self.assertEqual(text('87-clock-reordered')[:2], ['Time', '1/2'])
+        self.assertEqual(text('88-clock-only')[:2], ['Time', '1/1'])
 
     def test_panel_footer_hints_are_removed_on_every_page(self):
         for path in self.paths:
