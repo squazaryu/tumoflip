@@ -16,6 +16,10 @@ def _icons_emitter(target, source, env):
         target[0].File(env.subst("${ICON_FILE_NAME}.c")),
         target[0].File(env.subst("${ICON_FILE_NAME}.h")),
     ]
+    env.Depends(target, [
+        env.File(env.subst("${ASSETS_COMPILER}")),
+        env.File(env.subst("${FBT_SCRIPT_DIR}/flipper/assets/icon.py")),
+    ])
     return target, icons_src
 
 

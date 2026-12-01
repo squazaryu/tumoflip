@@ -156,7 +156,8 @@ class Main(App):
                 for filename in sorted(filenames):
                     fullfilename = os.path.join(dirpath, filename)
                     if filename == "frame_rate":
-                        frame_rate = int(open(fullfilename, "r").read().strip())
+                        with open(fullfilename, "r") as rate_file:
+                            frame_rate = int(rate_file.read().strip())
                         continue
                     elif not self._iconIsSupported(filename):
                         continue
