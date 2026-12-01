@@ -28,11 +28,13 @@ bool saved_struct_get_metadata(const char*p,uint8_t*m,uint8_t*v,size_t*n){
 }
 bool saved_struct_load(const char*p,void*out,size_t n,uint8_t m,uint8_t v){
  assert(!strcmp(p,"/int/.desktop_cycle")&&n==1&&m==0xDA&&v==1);
- if(!read_ok)return false;*(uint8_t*)out=stored;return true;
+ if(!read_ok){return false;}
+ *(uint8_t*)out=stored;return true;
 }
 bool saved_struct_save(const char*p,const void*in,size_t n,uint8_t m,uint8_t v){
  assert(!strcmp(p,"/int/.desktop_cycle")&&n==1&&m==0xDA&&v==1);writes++;
- if(!write_ok)return false;stored=*(const uint8_t*)in;exists=true;magic=m;version=v;bytes=n;return true;
+ if(!write_ok){return false;}
+ stored=*(const uint8_t*)in;exists=true;magic=m;version=v;bytes=n;return true;
 }
 ''' + cycle_source() + "\n" + shared + "\n" + definitions
 
