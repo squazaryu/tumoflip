@@ -1,16 +1,14 @@
 #pragma once
 #include "desktop_panel_cycle_i.h"
 #include <saved_struct.h>
+#include "desktop_panel_saved_i.h"
 
 /* Separate cosmetic setting: do not repurpose the v2 profile's reserved bytes. */
 #define DESKTOP_PANEL_CYCLE_PATH "/int/.desktop_cycle"
 
 static inline bool desktop_panel_cycle_read(uint8_t* seconds) {
-    uint8_t magic, version, value;
-    size_t size;
-    if(!saved_struct_get_metadata(DESKTOP_PANEL_CYCLE_PATH, &magic, &version, &size) ||
-       magic != 0xDA || version != 1 || size != sizeof(value) ||
-       !saved_struct_load(DESKTOP_PANEL_CYCLE_PATH, &value, sizeof(value), 0xDA, 1) ||
+    uint8_t value;
+    if(!desktop_panel_read_saved(DESKTOP_PANEL_CYCLE_PATH, &value, sizeof(value), 0xDA, 1) ||
        !desktop_panel_cycle_valid(value))
         return false;
     *seconds = value;

@@ -13,6 +13,7 @@ def fixture():
 extern uint8_t desktop_panel_cycle_load(void);
 extern bool desktop_panel_cycle_store(uint8_t);
 '''
+    shared = re.sub(r"^#(?:include|pragma)[^\n]*\n", "", (PANEL / 'desktop_panel_saved_i.h').read_text(), flags=re.M)
     return r'''
 #include <assert.h>
 #include <stdint.h>
@@ -33,7 +34,7 @@ bool saved_struct_save(const char*p,const void*in,size_t n,uint8_t m,uint8_t v){
  assert(!strcmp(p,"/int/.desktop_cycle")&&n==1&&m==0xDA&&v==1);writes++;
  if(!write_ok)return false;stored=*(const uint8_t*)in;exists=true;magic=m;version=v;bytes=n;return true;
 }
-''' + cycle_source() + "\n" + definitions
+''' + cycle_source() + "\n" + shared + "\n" + definitions
 
 
 class PanelCycleSettingsTests(unittest.TestCase):

@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <saved_struct.h>
 #include <crc32_calc.h>
+#include "desktop_panel_saved_i.h"
 
 #define DESKTOP_PANEL_LAYOUT_MAGIC   0xDB
 #define DESKTOP_PANEL_LAYOUT_VERSION 1
@@ -15,12 +16,12 @@ static inline const char* desktop_panel_layout_path(uint8_t bank) {
 
 static inline bool desktop_panel_layout_read_bank(uint8_t bank, DesktopPanelLayoutRecord* record) {
     const char* path = desktop_panel_layout_path(bank);
-    uint8_t magic, version;
-    size_t size;
-    return saved_struct_get_metadata(path, &magic, &version, &size) &&
-           magic == DESKTOP_PANEL_LAYOUT_MAGIC && version == DESKTOP_PANEL_LAYOUT_VERSION &&
-           size == sizeof(*record) &&
-           saved_struct_load(path, record, sizeof(*record), magic, version) &&
+    return desktop_panel_read_saved(
+               path,
+               record,
+               sizeof(*record),
+               DESKTOP_PANEL_LAYOUT_MAGIC,
+               DESKTOP_PANEL_LAYOUT_VERSION) &&
            record->generation && desktop_panel_layout_valid(&record->layout) &&
            record->crc == crc32_calc_buffer(0, record, offsetof(DesktopPanelLayoutRecord, crc));
 }

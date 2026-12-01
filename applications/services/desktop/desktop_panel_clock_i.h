@@ -1,7 +1,6 @@
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>
-#include <stdio.h>
 #include <string.h>
 
 typedef struct {
@@ -21,6 +20,11 @@ static inline bool desktop_panel_clock_valid(const DesktopPanelClock* clock) {
            clock->day <= days[clock->month - 1] + (clock->month == 2 && clock->year % 4 == 0);
 }
 
+static __attribute__((noinline, unused)) void desktop_panel_clock_pair(char* out, unsigned value) {
+    out[0] = '0' + value / 10;
+    out[1] = '0' + value % 10;
+}
+
 static inline void desktop_panel_clock_text(
     const DesktopPanelClock* clock,
     char time[6],
@@ -38,18 +42,25 @@ static inline void desktop_panel_clock_text(
         if(hour > 12) hour -= 12;
         if(!hour) hour = 12;
     }
-    snprintf(time, 6, "%02u:%02u", hour, (unsigned)clock->minute);
-    unsigned a = clock->day, b = clock->month, c = clock->year;
-    const char* format = "%02u.%02u.%04u";
-    if((clock->format >> 1) == 1) {
-        a = clock->month;
-        b = clock->day;
-        format = "%02u/%02u/%04u";
-    } else if((clock->format >> 1) == 2) {
-        a = clock->year;
-        b = clock->month;
-        c = clock->day;
-        format = "%04u-%02u-%02u";
+    desktop_panel_clock_pair(time, hour);
+    time[2] = ':';
+    desktop_panel_clock_pair(time + 3, clock->minute);
+    time[5] = '\0';
+    const uint8_t order = clock->format >> 1;
+    if(order == 2) {
+        date[0] = '2';
+        date[1] = '0';
+        desktop_panel_clock_pair(date + 2, clock->year % 100);
+        date[4] = date[7] = '-';
+        desktop_panel_clock_pair(date + 5, clock->month);
+        desktop_panel_clock_pair(date + 8, clock->day);
+    } else {
+        desktop_panel_clock_pair(date, order ? clock->month : clock->day);
+        date[2] = date[5] = order ? '/' : '.';
+        desktop_panel_clock_pair(date + 3, order ? clock->day : clock->month);
+        date[6] = '2';
+        date[7] = '0';
+        desktop_panel_clock_pair(date + 8, clock->year % 100);
     }
-    snprintf(date, 11, format, a, b, c);
+    date[10] = '\0';
 }

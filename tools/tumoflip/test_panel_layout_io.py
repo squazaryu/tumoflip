@@ -11,6 +11,7 @@ def fixture():
     header = ROOT / 'applications/services/desktop/desktop_panel_layout_io_i.h'
     definitions = re.sub(r'^#(?:include|pragma)[^\n]*\n', '', header.read_text(), flags=re.M) if header.exists() else ''
     crc = function((ROOT / 'lib/toolbox/crc32_calc.c').read_text(), 'uint32_t crc32_calc_buffer(')
+    shared = re.sub(r'^#(?:include|pragma)[^\n]*\n', '', (ROOT / 'applications/services/desktop/desktop_panel_saved_i.h').read_text(), flags=re.M)
     return model() + r'''
 #include <stddef.h>
 typedef struct {bool exists,read_ok;uint8_t magic,version;size_t size;uint8_t bytes[64];} Bank;
@@ -31,7 +32,7 @@ static bool saved_struct_save(const char*p,const void*in,size_t n,uint8_t m,uint
  assert(n<=sizeof(b->bytes));memcpy(b->bytes,in,n);b->exists=true;b->magic=m;b->version=v;b->size=n;return true;
 }
 static void reset(void){memset(banks,0,sizeof(banks));banks[0].read_ok=banks[1].read_ok=true;writes=0;write_ok=true;}
-''' + crc + '\n' + definitions
+''' + crc + '\n' + shared + '\n' + definitions
 
 
 class PanelLayoutIOTests(unittest.TestCase):
