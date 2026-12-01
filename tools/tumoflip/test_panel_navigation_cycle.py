@@ -22,10 +22,12 @@ extern void desktop_panel_cycle_touch(DesktopPanelCycle*,uint32_t);
 
 
 class PanelNavigationCycleTests(unittest.TestCase):
-    def test_only_status_energy_and_sd_are_on_the_desktop(self):
+    def test_default_three_pages_are_preserved_and_time_is_optional(self):
         native('#include <assert.h>\n#include "' + str(PANEL / "desktop_panel_i.h") + '"\n' + r'''
 int main(void){
- assert(DesktopPanelPageCount==3);
+ assert(DesktopPanelPageCount==4&&DesktopPanelPageTime==3);
+ DesktopPanelLayout layout=desktop_panel_layout_default();
+ assert(layout.count==3&&desktop_panel_layout_position(&layout,DesktopPanelPageTime)==UINT8_MAX);
  assert(DesktopPanelPageStatus==0&&DesktopPanelPageEnergy==1&&DesktopPanelPageStorage==2);
  uint8_t page=0;for(unsigned i=0;i<30;i++){assert(page==i%3);page=desktop_panel_page(page,1);}
  assert(desktop_panel_page(0,-1)==2&&desktop_panel_page(2,1)==0);

@@ -266,6 +266,36 @@ int main(int argc, char** argv) {
     render_locked(&c, &model, argv[1], "89-locked-clock", true, DesktopViewLockedStateLocked);
     model.offset = 56;
     render(&c, &model, argv[1], "90-clock-slide");
+    for(unsigned page = 0; page < DesktopPanelPageCount; ++page) {
+        for(unsigned count = 1; count <= DesktopPanelPageCount; ++count) {
+            for(unsigned position = 0; position < count; ++position) {
+                model = (DesktopPanelModel){
+                    .active = true,
+                    .page = position,
+                    .snapshot =
+                        {.heap_kb = 135,
+                         .sd_state = 2,
+                         .bt_on = true,
+                         .energy = {.sampled = true, .charge = 72, .health = 93, .current_ma = -34},
+                         .space = {.valid = true, .total_mib = 32768, .free_mib = 24576},
+                         .clock = {.year = 2026, .month = 12, .day = 1, .hour = 23, .minute = 9}},
+                    .layout = {.pages = {255, 255, 255, 255}, .count = count, .start = page}};
+                unsigned other = 0;
+                for(unsigned i = 0; i < count; ++i) {
+                    if(i == position)
+                        model.layout.pages[i] = page;
+                    else {
+                        if(other == page) ++other;
+                        model.layout.pages[i] = other++;
+                    }
+                }
+                assert(desktop_panel_layout_valid(&model.layout));
+                char name[48];
+                snprintf(name, sizeof(name), "91-asset-%u-%u-%u", page, position + 1, count);
+                render(&c, &model, argv[1], name);
+            }
+        }
+    }
     assert(!critical_depth && text_calls > 100);
     assert(!fclose(layout_trace));
     return 0;

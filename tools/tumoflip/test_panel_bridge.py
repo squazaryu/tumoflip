@@ -16,6 +16,9 @@ typedef struct {
 } DesktopSettingsApp;
 static unsigned layout_writes,cycle_writes;static bool write_ok=true;
 static uint8_t saved_cycle;
+enum {FuriHalRtcFlagLock=1};
+static bool locked;
+static bool furi_hal_rtc_is_flag_set(unsigned flag){assert(flag==FuriHalRtcFlagLock);return locked;}
 static bool desktop_panel_layout_load(DesktopPanelLayoutRecord*r){(void)r;return false;}
 static uint8_t desktop_panel_cycle_load(void){return saved_cycle;}
 static bool desktop_panel_layout_store(DesktopPanelLayoutRecord*r){layout_writes++;if(!write_ok)return false;r->generation++;return true;}
@@ -57,6 +60,7 @@ int main(void){
  assert(desktop_settings_panel_process(&app,"layout",(const uint8_t*)layout,strlen(layout),&close));
  assert(!layout_writes&&!memcmp(&prior,&app.layout,sizeof(prior)));
  app.layout_dirty=false;write_ok=false;
+ locked=true;assert(desktop_settings_panel_process(&app,"layout",(const uint8_t*)layout,strlen(layout),&close)&&!layout_writes);locked=false;
  assert(desktop_settings_panel_process(&app,"layout",(const uint8_t*)layout,strlen(layout),&close));
  assert(layout_writes==1&&!app.remote_applied&&!memcmp(&prior,&app.layout,sizeof(prior)));
  app.remote_mode=false;assert(desktop_settings_panel_process(&app,"close",(const uint8_t*)"1234ABCD",8,&close)&&!close);

@@ -35,7 +35,7 @@ class PanelRenderTests(unittest.TestCase):
         self.assertEqual({name: actual[name] for name in expected}, expected)
 
     def test_all_pages_and_transition_edges(self):
-        self.assertEqual(len(self.paths), 82)
+        self.assertEqual(len(self.paths), 122)
         hashes = {p.stem: hashlib.sha256(p.read_bytes()).digest() for p in self.paths}
         original = [value for name, value in hashes.items() if int(name[:2]) <= 21]
         self.assertEqual(len(original), 29)
@@ -57,6 +57,14 @@ class PanelRenderTests(unittest.TestCase):
             self.assertIn('?', text(frame))
         self.assertEqual(text('87-clock-reordered')[:2], ['Time', '1/2'])
         self.assertEqual(text('88-clock-only')[:2], ['Time', '1/1'])
+
+    def test_phone_preview_matrix_has_the_exact_native_position_counter(self):
+        for page, title in enumerate(('Status', 'Energy', 'SD card', 'Time')):
+            for count in range(1, 5):
+                for position in range(1, count + 1):
+                    frame = f'91-asset-{page}-{position}-{count}'
+                    texts = [r['detail'] for r in self.trace if r['kind'] == 'T' and r['frame'] == frame]
+                    self.assertEqual(texts[:2], [title, f'{position}/{count}'])
 
     def test_panel_footer_hints_are_removed_on_every_page(self):
         for path in self.paths:

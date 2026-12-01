@@ -2,6 +2,7 @@
 #include "desktop_settings_panel_wire.h"
 #include "../../services/desktop/desktop_panel_layout_io_i.h"
 #include "../../services/desktop/desktop_panel_cycle_io_i.h"
+#include <furi_hal_rtc.h>
 
 static const char* desktop_settings_panel_process(
     DesktopSettingsApp* app,
@@ -30,6 +31,7 @@ static const char* desktop_settings_panel_process(
         return NULL;
     }
     if(app->layout_dirty || app->cycle_dirty) return "panel_busy";
+    if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagLock)) return "panel_locked";
     if(!strcmp(command, "layout")) {
         DesktopPanelLayoutRecord desired;
         if(!desktop_settings_panel_parse_layout(data, size, app->remote_session, &desired))
