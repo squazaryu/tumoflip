@@ -6,6 +6,7 @@ App(
     requires=[
         "desktop",
         "gui",
+        "bt",
     ],
     # Profile verification peaks at 1224 + 432 bytes before storage/API callers.
     stack_size=3 * 1024,

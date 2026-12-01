@@ -10,6 +10,7 @@
 #include <gui/modules/dialog_ex.h>
 #include <dialogs/dialogs.h>
 #include <assets_icons.h>
+#include <bt/bt_service/bt.h>
 
 #include <desktop/desktop_settings.h>
 #include "../../services/desktop/desktop_panel_i.h"
@@ -42,6 +43,13 @@ typedef struct {
     DesktopPanelLayoutRecord layout;
     bool supports_layout;
     bool layout_dirty;
+    bool remote_mode;
+    bool remote_applied;
+    uint32_t remote_session;
+    Bt* panel_bt;
+    FuriPubSubSubscription* panel_subscription;
+    BtAppBridgeEvent panel_request;
+    bool panel_request_pending;
 
     Gui* gui;
     DialogsApp* dialogs;
@@ -66,8 +74,12 @@ typedef struct {
     uint32_t pin_menu_idx;
 } DesktopSettingsApp;
 
-#define DESKTOP_PANEL_REFRESH  1000
-#define DESKTOP_PANEL_KEEP_ONE 1001
+#define DESKTOP_PANEL_REFRESH      1000
+#define DESKTOP_PANEL_KEEP_ONE     1001
+#define DESKTOP_PANEL_BRIDGE_EVENT 1010
 FavoriteApp* desktop_settings_favorite(DesktopSettingsApp* app, FavoriteAppShortcut shortcut);
 bool desktop_settings_store_panel(DesktopSettingsApp* app);
 uint32_t desktop_settings_entry_for_index(DesktopSettingsApp* app, uint32_t index);
+bool desktop_settings_panel_bridge_start(DesktopSettingsApp* app);
+void desktop_settings_panel_bridge_handle(DesktopSettingsApp* app);
+void desktop_settings_panel_bridge_stop(DesktopSettingsApp* app);

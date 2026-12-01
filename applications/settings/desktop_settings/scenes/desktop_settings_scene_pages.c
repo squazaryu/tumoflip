@@ -43,6 +43,15 @@ void desktop_settings_scene_pages_on_enter(void* context) {
         scene_manager_previous_scene(app->scene_manager);
         return;
     }
+    if(app->remote_mode) {
+        popup_reset(app->popup);
+        popup_disable_timeout(app->popup);
+        popup_set_header(app->popup, "iPhone editor", 64, 12, AlignCenter, AlignTop);
+        popup_set_text(
+            app->popup, "Use phone to edit.\nBack to close.", 64, 34, AlignCenter, AlignTop);
+        view_dispatcher_switch_to_view(app->view_dispatcher, DesktopSettingsAppViewIdPopup);
+        return;
+    }
     for(uint8_t page = 0; page < DesktopPanelPageCount; ++page)
         variable_item_list_add(
             app->variable_item_list,
@@ -79,6 +88,10 @@ bool desktop_settings_scene_pages_on_event(void* context, SceneManagerEvent even
 
 void desktop_settings_scene_pages_on_exit(void* context) {
     DesktopSettingsApp* app = context;
+    if(app->remote_mode) {
+        popup_reset(app->popup);
+        return;
+    }
     scene_manager_set_scene_state(
         app->scene_manager,
         DesktopSettingsAppScenePages,

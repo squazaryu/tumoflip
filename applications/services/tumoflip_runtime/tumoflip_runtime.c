@@ -24,9 +24,14 @@
 #define TUMOFLIP_RUNTIME_FABRIC_MAX         160U
 #define TUMOFLIP_RUNTIME_SESSION_OWNER_MAX  24U
 #define TUMOFLIP_RUNTIME_PACKAGE_STATE_PATH EXT_PATH(".tumoflip/package-state.txt")
-#define TUMOFLIP_RUNTIME_CAPABILITIES                                            \
-    "runtime=1;fab=2;session=3;status=2;trace=1;twin=1;pkg=1;radio=2;sd=1;ld=1;" \
+#define TUMOFLIP_RUNTIME_CAPABILITIES                                                \
+    "runtime=1;fab=2;session=3;status=2;trace=1;twin=1;pkg=1;radio=2;sd=1;ld=1;p=1;" \
     "fabric=1;time=1;gps=1;net=1;feat=pkg,radio,trace,twin,transfer,fabric,time,gps,net"
+
+/* p=1 advertises the SD-resident Desktop Settings editor, not a new core writer. */
+_Static_assert(
+    sizeof(TUMOFLIP_RUNTIME_CAPABILITIES) - 1 <= BT_APP_BRIDGE_V2_PAYLOAD_LEN_MAX,
+    "Runtime capabilities must fit one FAB2 response");
 
 typedef struct {
     BtAppBridgeEvent event;
