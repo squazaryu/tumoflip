@@ -6,6 +6,10 @@
 #include <m-array.h>
 #include <stdint.h>
 
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC optimize("Oz")
+#endif
+
 #define SCROLL_INTERVAL 333
 
 struct VariableItem {

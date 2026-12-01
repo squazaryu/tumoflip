@@ -129,6 +129,16 @@ class Main(App):
             ICONS_TEMPLATE_C_HEADER.format(assets_filename=self.args.filename)
         )
         icons = []
+        # Encoded frames are immutable. Reuse exact bytes within this C unit,
+        # keeping every public Icon, frame sequence and animation rate distinct.
+        frame_pool = {}
+
+        def emit_frame(name, data):
+            if data in frame_pool:
+                return frame_pool[data]
+            frame_pool[data] = name
+            icons_c.write(ICONS_TEMPLATE_C_FRAME.format(name=name, data=data))
+            return name
         # Traverse icons tree, append image data to source file
         for dirpath, dirnames, filenames in os.walk(self.args.input_directory):
             self.logger.debug(f"Processing directory {dirpath}")
@@ -146,7 +156,8 @@ class Main(App):
                 for filename in sorted(filenames):
                     fullfilename = os.path.join(dirpath, filename)
                     if filename == "frame_rate":
-                        frame_rate = int(open(fullfilename, "r").read().strip())
+                        with open(fullfilename, "r") as rate_file:
+                            frame_rate = int(rate_file.read().strip())
                         continue
                     elif not self._iconIsSupported(filename):
                         continue
@@ -158,11 +169,8 @@ class Main(App):
                         height = temp_height
                     assert width == temp_width
                     assert height == temp_height
-                    frame_name = f"_{icon_name}_{frame_count}"
+                    frame_name = emit_frame(f"_{icon_name}_{frame_count}", data)
                     frame_names.append(frame_name)
-                    icons_c.write(
-                        ICONS_TEMPLATE_C_FRAME.format(name=frame_name, data=data)
-                    )
                     frame_count += 1
                 assert frame_rate > 0
                 assert frame_count > 0
@@ -184,10 +192,7 @@ class Main(App):
                     )
                     fullfilename = os.path.join(dirpath, filename)
                     width, height, data = self._icon2header(fullfilename)
-                    frame_name = f"_{icon_name}_0"
-                    icons_c.write(
-                        ICONS_TEMPLATE_C_FRAME.format(name=frame_name, data=data)
-                    )
+                    frame_name = emit_frame(f"_{icon_name}_0", data)
                     icons_c.write(
                         ICONS_TEMPLATE_C_DATA.format(
                             name=f"_{icon_name}", data=f"{{{frame_name}}}"

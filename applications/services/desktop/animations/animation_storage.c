@@ -467,7 +467,7 @@ static bool animation_storage_load_frame_bundle(
         animation_storage_free_frames(animation);
     }
     if(bundle_present && !success) {
-        FURI_LOG_W(TAG, "Frame bundle not loaded '%s'", furi_string_get_cstr(filename));
+        FURI_LOG_W(TAG, "No frames: '%s'", furi_string_get_cstr(filename));
     }
 
     storage_file_free(file);
@@ -515,7 +515,7 @@ static bool animation_storage_load_frames(
 
         if(!storage_file_open(
                file, furi_string_get_cstr(filename), FSAM_READ, FSOM_OPEN_EXISTING)) {
-            FURI_LOG_E(TAG, "Can't open file \'%s\'", furi_string_get_cstr(filename));
+            FURI_LOG_E(TAG, "Open failed: \'%s\'", furi_string_get_cstr(filename));
             break;
         }
 
@@ -549,7 +549,7 @@ static bool animation_storage_load_frames(
     if(!frames_ok) {
         FURI_LOG_E(
             TAG,
-            "Load \'%s\' failed, %ux%u, size: %llu",
+            "Load \'%s\' fail: %ux%u %lluB",
             furi_string_get_cstr(filename),
             width,
             height,
@@ -638,7 +638,7 @@ static bool animation_storage_load_bubbles(BubbleAnimation* animation, FlipperFo
 
     if(!success) {
         if(animation->frame_bubble_sequences) {
-            FURI_LOG_E(TAG, "Anim bubbles load failed");
+            FURI_LOG_E(TAG, "Bubbles load failed");
             animation_storage_free_bubbles(animation);
         }
     }
@@ -683,7 +683,7 @@ static BubbleAnimation* animation_storage_load_animation(const char* name) {
         uint32_t count = 0;
         if(!flipper_format_get_value_count(ff, "Frames order", &count)) break;
         if(count != frames) {
-            FURI_LOG_E(TAG, "Bad anim frame order");
+            FURI_LOG_E(TAG, "Bad frame order");
             break;
         }
         u32array = malloc(sizeof(uint32_t) * frames);

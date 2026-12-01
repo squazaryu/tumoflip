@@ -82,14 +82,14 @@ static void storage_cli_format(PipeSide* pipe, FuriString* path, FuriString* arg
         char answer = getchar();
         if(answer == 'y' || answer == 'Y') {
             Storage* api = furi_record_open(RECORD_STORAGE);
-            printf("Formatting, please wait...\r\n");
+            printf("Formatting...\r\n");
 
             FS_Error error = storage_sd_format(api);
 
             if(error != FSE_OK) {
                 storage_cli_print_error(error);
             } else {
-                printf("SD card was successfully formatted.\r\n");
+                printf("SD card formatted.\r\n");
             }
             furi_record_close(RECORD_STORAGE);
         } else {
@@ -222,7 +222,7 @@ static void storage_cli_write(PipeSide* pipe, FuriString* path, FuriString* args
     uint8_t* buffer = malloc(buffer_size);
 
     if(storage_file_open(file, furi_string_get_cstr(path), FSAM_WRITE, FSOM_OPEN_APPEND)) {
-        printf("Just write your text data. New line by Ctrl+Enter, exit by Ctrl+C.\r\n");
+        printf("Text: Ctrl+Enter newline; Ctrl+C exit.\r\n");
 
         uint32_t read_index = 0;
 
@@ -519,18 +519,16 @@ static void storage_cli_extract(PipeSide* pipe, FuriString* old_path, FuriString
     TarOpenMode tar_mode = tar_archive_get_mode_for_path(furi_string_get_cstr(old_path));
     do {
         if(!tar_archive_open(archive, furi_string_get_cstr(old_path), tar_mode)) {
-            printf("Failed to open archive\r\n");
+            printf("TAR open failed\r\n");
             break;
         }
         uint32_t start_tick = furi_get_tick();
         tar_archive_set_file_callback(archive, tar_extract_file_callback, NULL);
-        printf("Unpacking to %s\r\n", furi_string_get_cstr(new_path));
+        printf("Unpack to %s\r\n", furi_string_get_cstr(new_path));
         bool success = tar_archive_unpack_to(archive, furi_string_get_cstr(new_path), NULL);
         uint32_t end_tick = furi_get_tick();
         printf(
-            "Decompression %s in %lu ticks \r\n",
-            success ? "success" : "failed",
-            end_tick - start_tick);
+            "Decompress %s: %lu ticks\r\n", success ? "success" : "failed", end_tick - start_tick);
     } while(false);
 
     tar_archive_free(archive);
@@ -549,12 +547,12 @@ typedef struct {
 static const StorageCliCommand storage_cli_commands[] = {
     {
         "write_chunk",
-        "append CLI data; <args>: byte count",
+        "append data; <args>: bytes",
         &storage_cli_write_chunk,
     },
     {
         "read_chunks",
-        "print file size/data; <args>: bytes per block",
+        "size/data; <args>: bytes/block",
         &storage_cli_read_chunks,
     },
     {
@@ -579,22 +577,22 @@ static const StorageCliCommand storage_cli_commands[] = {
     },
     {
         "tree",
-        "list files/dirs recursively",
+        "recursive file/dir list",
         &storage_cli_tree,
     },
     {
         "read",
-        "print file size and text",
+        "file size and text",
         &storage_cli_read,
     },
     {
         "write",
-        "append CLI text; Ctrl+C stops",
+        "append text; Ctrl+C stops",
         &storage_cli_write,
     },
     {
         "copy",
-        "copy file; <args>: destination path",
+        "copy; <args>: destination path",
         &storage_cli_copy,
     },
     {
@@ -604,7 +602,7 @@ static const StorageCliCommand storage_cli_commands[] = {
     },
     {
         "rename",
-        "move file; <args>: destination path",
+        "move; <args>: destination path",
         &storage_cli_rename,
     },
     {
@@ -619,7 +617,7 @@ static const StorageCliCommand storage_cli_commands[] = {
     },
     {
         "extract",
-        "extract TAR to destination",
+        "extract TAR to target",
         &storage_cli_extract,
     },
     {
@@ -632,7 +630,7 @@ static const StorageCliCommand storage_cli_commands[] = {
 static void storage_cli_print_usage(void) {
     printf("Usage:\r\n");
     printf("storage <cmd> <path> <args>\r\n");
-    printf("The path must start with /int or /ext\r\n");
+    printf("Path starts with /int or /ext\r\n");
     printf("Cmd list:\r\n");
 
     for(size_t i = 0; i < COUNT_OF(storage_cli_commands); ++i) {

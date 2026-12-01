@@ -10,6 +10,8 @@ typedef enum {
     DesktopQuickSettingsIndexBrightness,
     DesktopQuickSettingsIndexVolume,
     DesktopQuickSettingsIndexVibro,
+    DesktopQuickSettingsIndexSleep,
+    DesktopQuickSettingsIndexFault,
 
     DesktopQuickSettingsIndexTotalCount
 } DesktopQuickSettingsIndex;
@@ -18,6 +20,8 @@ static const char* const desktop_quick_settings_labels[DesktopQuickSettingsIndex
     "Brightness",
     "Volume",
     "Vibro",
+    "Sleep & lock",
+    "Last fault",
 };
 
 // Rows keep the pitch and the frame of the first lock menu page, so paging sideways
@@ -109,13 +113,14 @@ static void desktop_quick_settings_draw_callback(Canvas* canvas, void* model) {
 
     canvas_set_color(canvas, ColorBlack);
     canvas_draw_icon(canvas, -57, 0 + STATUS_BAR_Y_SHIFT, &I_DoorLeft_70x55);
-    canvas_draw_icon(canvas, 116, 0 + STATUS_BAR_Y_SHIFT, &I_DoorRight_70x55);
+    elements_scrollbar_pos(
+        canvas, 122, 1 + STATUS_BAR_Y_SHIFT, 49, m->idx, DesktopQuickSettingsIndexTotalCount);
     canvas_set_font(canvas, FontSecondary);
 
     // All three controls start past the longest label so they line up in one column,
     // with the last few pixels of the row left free for the adjust arrows.
     size_t label_width = 0;
-    for(size_t i = 0; i < DesktopQuickSettingsIndexTotalCount; ++i) {
+    for(size_t i = 0; i < DesktopQuickSettingsIndexSleep; ++i) {
         label_width = MAX(
             label_width, (size_t)canvas_string_width(canvas, desktop_quick_settings_labels[i]));
     }
@@ -124,8 +129,9 @@ static void desktop_quick_settings_draw_callback(Canvas* canvas, void* model) {
             (int32_t)(QUICK_SETTINGS_CONTROL_RIGHT - QUICK_SETTINGS_CONTROL_MIN));
     const size_t control_width = QUICK_SETTINGS_CONTROL_RIGHT - control_x;
 
-    for(size_t i = 0; i < DesktopQuickSettingsIndexTotalCount; ++i) {
-        const int32_t top = 1 + (i * QUICK_SETTINGS_ROW_HEIGHT) + STATUS_BAR_Y_SHIFT;
+    const size_t first = m->idx < 3 ? 0 : 3;
+    for(size_t i = first; i < MIN(first + 3, (size_t)DesktopQuickSettingsIndexTotalCount); ++i) {
+        const int32_t top = 1 + ((i - first) * QUICK_SETTINGS_ROW_HEIGHT) + STATUS_BAR_Y_SHIFT;
 
         canvas_set_color(canvas, ColorBlack);
         canvas_set_font(canvas, FontSecondary);
@@ -137,7 +143,10 @@ static void desktop_quick_settings_draw_callback(Canvas* canvas, void* model) {
             AlignCenter,
             desktop_quick_settings_labels[i]);
 
-        if(i == DesktopQuickSettingsIndexVibro) {
+        if(i >= DesktopQuickSettingsIndexSleep) {
+            canvas_draw_icon(
+                canvas, QUICK_SETTINGS_CONTROL_RIGHT, top + 5, &I_ButtonRightSmall_3x5);
+        } else if(i == DesktopQuickSettingsIndexVibro) {
             const int32_t box_x = control_x + (control_width - QUICK_SETTINGS_CHECKBOX_SIZE) / 2;
             canvas_draw_rframe(
                 canvas,
@@ -212,7 +221,13 @@ static bool desktop_quick_settings_input_callback(InputEvent* event, void* conte
                 }
             } else if(event->key == InputKeyOk) {
                 if(event->type == InputTypeShort) {
-                    if(model->idx == DesktopQuickSettingsIndexVibro) {
+                    if(model->idx >= DesktopQuickSettingsIndexSleep) {
+                        model->editing = false;
+                        desktop_event = model->idx == DesktopQuickSettingsIndexSleep ?
+                                            DesktopQuickSettingsEventSleepInfo :
+                                            DesktopQuickSettingsEventFaultInfo;
+                        notify = true;
+                    } else if(model->idx == DesktopQuickSettingsIndexVibro) {
                         // Nothing to slide on a checkbox, so it flips on the spot and
                         // never enters the edit mode the two bars use.
                         model->vibro = !model->vibro;

@@ -34,6 +34,8 @@ static void storage_app_sd_icon_draw_callback(Canvas* canvas, void* context) {
 
 Storage* storage_app_alloc(void) {
     Storage* app = malloc(sizeof(Storage));
+    app->panel_space = (StoragePanelSpace){0};
+    app->panel_space_requested = false;
     app->message_queue = furi_message_queue_alloc(8, sizeof(StorageMessage));
     app->pubsub = furi_pubsub_alloc();
 
@@ -72,7 +74,7 @@ void storage_tick(Storage* app) {
         app->sd_gui.enabled = false;
         view_port_enabled_set(app->sd_gui.view_port, false);
 
-        FURI_LOG_I(TAG, "SD card unmount");
+        FURI_LOG_I(TAG, "SD unmount");
         StorageEvent event = {.type = StorageEventTypeCardUnmount};
         furi_pubsub_publish(app->pubsub, &event);
     }
@@ -88,19 +90,21 @@ void storage_tick(Storage* app) {
         view_port_enabled_set(app->sd_gui.view_port, true);
 
         if(app->storage[ST_EXT].status == StorageStatusOK) {
-            FURI_LOG_I(TAG, "SD card mount");
+            FURI_LOG_I(TAG, "SD mount");
             StorageEvent event = {.type = StorageEventTypeCardMount};
             furi_pubsub_publish(app->pubsub, &event);
         } else {
-            FURI_LOG_I(TAG, "SD card mount error");
+            FURI_LOG_I(TAG, "SD mount error");
             StorageEvent event = {.type = StorageEventTypeCardMountError};
             furi_pubsub_publish(app->pubsub, &event);
         }
     }
     if(app->sd_gui.icon_status != app->storage[ST_EXT].status) {
+        storage_panel_invalidate(app);
         app->sd_gui.icon_status = app->storage[ST_EXT].status;
         if(app->sd_gui.enabled) view_port_update(app->sd_gui.view_port);
     }
+    storage_panel_tick(app);
 }
 
 int32_t storage_srv(void* p) {
@@ -111,7 +115,7 @@ int32_t storage_srv(void* p) {
     furi_record_create(RECORD_FILE_HISTORY, (void*)&history_capability);
 
     if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagStorageFormatInternal)) {
-        FURI_LOG_W(TAG, "Internal format unsupported; flag cleared");
+        FURI_LOG_W(TAG, "No int format; flag cleared");
         furi_hal_rtc_reset_flag(FuriHalRtcFlagStorageFormatInternal);
     }
 

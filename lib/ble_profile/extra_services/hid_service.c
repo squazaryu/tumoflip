@@ -141,6 +141,13 @@ static const BleGattCharacteristicParams ble_svc_hid_report_template = {
     .is_variable = CHAR_VALUE_LEN_VARIABLE,
 };
 
+/* The same reservation bounds both service creation and event ownership. */
+#define BLE_SVC_HID_MAX_ATTR_RECORDS                                                \
+    (2 + /* protocol mode */                                                        \
+     (4 * BLE_SVC_HID_INPUT_REPORT_COUNT) + (3 * BLE_SVC_HID_OUTPUT_REPORT_COUNT) + \
+     (3 * BLE_SVC_HID_FEATURE_REPORT_COUNT) + 1 + 2 + 2 +                           \
+     2) /* Service + Report Map + HID Information + HID Control Point */
+
 struct BleServiceHid {
     uint16_t svc_handle;
     BleGattCharacteristicInstance chars[HidSvcGattCharacteristicCount];
@@ -151,20 +158,22 @@ struct BleServiceHid {
 };
 
 static BleEventAckStatus ble_svc_hid_event_handler(void* event, void* context) {
-    UNUSED(context);
+    BleServiceHid* hid_svc = context;
 
     BleEventAckStatus ret = BleEventNotAck;
     hci_event_pckt* event_pckt = (hci_event_pckt*)(((hci_uart_pckt*)event)->data);
     evt_blecore_aci* blecore_evt = (evt_blecore_aci*)event_pckt->data;
-    // aci_gatt_attribute_modified_event_rp0* attribute_modified;
 
     if(event_pckt->evt == HCI_VENDOR_SPECIFIC_DEBUG_EVT_CODE) {
         if(blecore_evt->ecode == ACI_GATT_ATTRIBUTE_MODIFIED_VSEVT_CODE) {
-            // Process modification events
-            ret = BleEventAckFlowEnable;
-        } else if(blecore_evt->ecode == ACI_GATT_SERVER_CONFIRMATION_VSEVT_CODE) {
-            // Process notification confirmation
-            ret = BleEventAckFlowEnable;
+            /* Do not swallow writes to another service in a combined profile. */
+            aci_gatt_attribute_modified_event_rp0* attribute_modified =
+                (aci_gatt_attribute_modified_event_rp0*)blecore_evt->data;
+            if(attribute_modified->Attr_Handle > hid_svc->svc_handle &&
+               attribute_modified->Attr_Handle <
+                   hid_svc->svc_handle + BLE_SVC_HID_MAX_ATTR_RECORDS) {
+                ret = BleEventAckFlowEnable;
+            }
         }
     }
     return ret;
@@ -173,9 +182,6 @@ static BleEventAckStatus ble_svc_hid_event_handler(void* event, void* context) {
 BleServiceHid* ble_svc_hid_start(void) {
     BleServiceHid* hid_svc = malloc(sizeof(BleServiceHid));
 
-    // Register event handler
-    hid_svc->event_handler =
-        ble_event_dispatcher_register_svc_handler(ble_svc_hid_event_handler, hid_svc);
     /**
      *  Add Human Interface Device Service
      */
@@ -183,14 +189,15 @@ BleServiceHid* ble_svc_hid_start(void) {
            UUID_TYPE_16,
            &ble_svc_hid_uuid,
            PRIMARY_SERVICE,
-           2 + /* protocol mode */
-               (4 * BLE_SVC_HID_INPUT_REPORT_COUNT) + (3 * BLE_SVC_HID_OUTPUT_REPORT_COUNT) +
-               (3 * BLE_SVC_HID_FEATURE_REPORT_COUNT) + 1 + 2 + 2 +
-               2, /* Service + Report Map + HID Information + HID Control Point */
+           BLE_SVC_HID_MAX_ATTR_RECORDS,
            &hid_svc->svc_handle)) {
         free(hid_svc);
         return NULL;
     }
+
+    /* Register only after the service exists and its handle is initialized. */
+    hid_svc->event_handler =
+        ble_event_dispatcher_register_svc_handler(ble_svc_hid_event_handler, hid_svc);
 
     // Maintain previously defined characteristic order
     ble_gatt_characteristic_init(

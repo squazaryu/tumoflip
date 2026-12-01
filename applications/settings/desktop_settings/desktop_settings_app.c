@@ -14,6 +14,9 @@
 
 #include "desktop_settings_app.h"
 #include "../../services/desktop/desktop_panel_io_i.h"
+#include "../../services/desktop/desktop_panel_cycle_io_i.h"
+#include "../../services/desktop/desktop_panel_layout_io_i.h"
+#include "desktop_settings_panel_wire.h"
 #include "scenes/desktop_settings_scene.h"
 
 FavoriteApp* desktop_settings_favorite(DesktopSettingsApp* app, FavoriteAppShortcut shortcut) {
@@ -24,15 +27,28 @@ FavoriteApp* desktop_settings_favorite(DesktopSettingsApp* app, FavoriteAppShort
 }
 
 bool desktop_settings_store_panel(DesktopSettingsApp* app) {
-    if(!app->panel_dirty) return true;
-    if(!desktop_panel_store(&app->panel)) return false;
-    app->panel_dirty = false;
+    if(app->panel_dirty) {
+        if(!desktop_panel_store(&app->panel)) return false;
+        app->panel_dirty = false;
+    }
+    if(app->cycle_dirty) {
+        if(!desktop_panel_cycle_store(app->cycle_seconds)) return false;
+        app->cycle_dirty = false;
+    }
+    if(app->layout_dirty) {
+        if(!app->supports_layout || !desktop_panel_layout_store(&app->layout)) return false;
+        app->layout_dirty = false;
+    }
     return true;
 }
 
 static bool desktop_settings_custom_event_callback(void* context, uint32_t event) {
     furi_assert(context);
     DesktopSettingsApp* app = context;
+    if(event == DESKTOP_PANEL_BRIDGE_EVENT) {
+        desktop_settings_panel_bridge_handle(app);
+        return true;
+    }
     return scene_manager_handle_custom_event(app->scene_manager, event);
 }
 
@@ -161,22 +177,40 @@ void desktop_settings_app_free(DesktopSettingsApp* app) {
 }
 
 extern int32_t desktop_settings_app(void* p) {
-    UNUSED(p);
-
     DesktopSettingsApp* app = desktop_settings_app_alloc();
     Desktop* desktop = furi_record_open(RECORD_DESKTOP);
 
     desktop_api_get_settings(desktop, &app->settings);
     desktop_panel_defaults(&app->panel, &app->settings);
     app->supports_panel = furi_record_exists(RECORD_DESKTOP_PANEL);
+    app->supports_cycle = app->supports_panel && furi_record_exists(RECORD_DESKTOP_PANEL_CYCLE);
+    app->supports_layout = false;
+    if(app->supports_panel) {
+        const uint32_t* capability = furi_record_open(RECORD_DESKTOP_PANEL);
+        app->supports_layout = *capability >= DESKTOP_PANEL_LAYOUT_CAPABILITY;
+        furi_record_close(RECORD_DESKTOP_PANEL);
+    }
+    app->layout = (DesktopPanelLayoutRecord){.layout = desktop_panel_layout_default()};
+    if(app->supports_layout) desktop_panel_layout_load(&app->layout);
+    app->layout_dirty = false;
+    app->remote_session = 0;
+    app->remote_mode = app->supports_layout &&
+                       desktop_settings_panel_session(p, &app->remote_session);
+    app->remote_applied = false;
+    app->cycle_seconds = app->supports_cycle ? desktop_panel_cycle_load() : 0;
+    app->cycle_dirty = false;
     if(app->supports_panel) desktop_panel_load(&app->panel);
     app->shortcut_profile = app->panel.mode;
     app->panel_dirty = false;
     app->menu_idx = 0;
 
-    scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneStart);
+    desktop_settings_panel_bridge_start(app);
+    scene_manager_next_scene(
+        app->scene_manager,
+        app->remote_mode ? DesktopSettingsAppScenePages : DesktopSettingsAppSceneStart);
 
     view_dispatcher_run(app->view_dispatcher);
+    desktop_settings_panel_bridge_stop(app);
 
     while(!desktop_settings_store_panel(app)) {
         DialogMessage* message = dialog_message_alloc();
@@ -194,7 +228,7 @@ extern int32_t desktop_settings_app(void* p) {
         if(result != DialogMessageButtonLeft) break;
     }
 
-    desktop_api_set_settings(desktop, &app->settings);
+    if(!app->remote_mode || app->remote_applied) desktop_api_set_settings(desktop, &app->settings);
     furi_record_close(RECORD_DESKTOP);
 
     desktop_settings_app_free(app);

@@ -5,6 +5,7 @@
 #include "storage_glue.h"
 #include "storage_sd_api.h"
 #include "filesystem_api_internal.h"
+#include "storage_panel_i.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -26,6 +27,8 @@ struct Storage {
     StorageData storage[STORAGE_COUNT];
     StorageSDGui sd_gui;
     FuriPubSub* pubsub;
+    StoragePanelSpace panel_space;
+    bool panel_space_requested;
 };
 
 #ifdef __cplusplus

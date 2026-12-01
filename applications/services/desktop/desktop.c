@@ -46,6 +46,7 @@ static void desktop_storage_callback(const void* message, void* context) {
         FURI_CRITICAL_ENTER();
         desktop->panel_sd_state = event->type == StorageEventTypeCardMount ? 2 :
                                   event->type == StorageEventTypeCardUnmount ? 1 : 0;
+        desktop->panel_space_queried = false;
         FURI_CRITICAL_EXIT();
     }
     if(event->type == StorageEventTypeCardMount) {
@@ -197,6 +198,11 @@ static void desktop_input_event_callback(const void* value, void* context) {
     furi_assert(context);
     const InputEvent* event = value;
     Desktop* desktop = context;
+    {
+        FURI_CRITICAL_ENTER();
+        desktop_panel_cycle_touch(&desktop->panel_cycle, furi_get_tick());
+        FURI_CRITICAL_EXIT();
+    }
     if(event->type == InputTypePress) {
         desktop_start_auto_lock_timer(desktop);
     }
@@ -560,7 +566,7 @@ int32_t desktop_srv(void* p) {
     if(!furi_hal_crypto_enclave_verify(&keys_total, &keys_valid)) {
         FURI_LOG_E(
             TAG,
-            "Secure Enclave failed: total %hhu, valid %hhu",
+            "Enclave fail: total %hhu valid %hhu",
             keys_total,
             keys_valid);
 

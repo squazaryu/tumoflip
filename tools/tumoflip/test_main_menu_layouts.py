@@ -793,6 +793,8 @@ class RuntimeNavigationAndQuickSettingsTest(unittest.TestCase):
                 DesktopQuickSettingsEventVibroChanged,
                 DesktopQuickSettingsEventSave,
                 DesktopQuickSettingsEventClose,
+                DesktopQuickSettingsEventSleepInfo,
+                DesktopQuickSettingsEventFaultInfo,
             }} DesktopEvent;
 
             {index_enum.group(0)}
@@ -889,7 +891,7 @@ class RuntimeNavigationAndQuickSettingsTest(unittest.TestCase):
 
                 /* Selection wraps and repeat navigation follows the same path. */
                 assert(send(&fixture, InputKeyUp, InputTypeShort));
-                assert(fixture.view.model.idx == DesktopQuickSettingsIndexVibro);
+                assert(fixture.view.model.idx == DesktopQuickSettingsIndexFault);
                 assert(send(&fixture, InputKeyDown, InputTypeRepeat));
                 assert(fixture.view.model.idx == DesktopQuickSettingsIndexBrightness);
                 assert(!send(&fixture, InputKeyDown, InputTypePress));
@@ -925,7 +927,8 @@ class RuntimeNavigationAndQuickSettingsTest(unittest.TestCase):
                 assert(!send(&fixture, InputKeyBack, InputTypeShort));
 
                 /* Vibro is an immediate checkbox action and never enters edit mode. */
-                assert(send(&fixture, InputKeyUp, InputTypeShort));
+                assert(send(&fixture, InputKeyDown, InputTypeShort));
+                assert(send(&fixture, InputKeyDown, InputTypeShort));
                 assert(fixture.view.model.idx == DesktopQuickSettingsIndexVibro);
                 assert(send(&fixture, InputKeyOk, InputTypeShort));
                 assert(fixture.view.model.vibro);
@@ -995,7 +998,7 @@ class RuntimeNavigationAndQuickSettingsTest(unittest.TestCase):
             self.quick_scene, "desktop_scene_quick_settings_on_exit"
         )
 
-        self.assertIn("DESKTOP_QUICK_SETTINGS_CLEAN", save)
+        self.assertIn("DESKTOP_QUICK_SETTINGS_DIRTY", save)
         self.assertIn("notification_message_save_settings", save)
         self.assertEqual(
             self.quick_scene.count("notification_message_save_settings"),

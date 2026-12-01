@@ -3,6 +3,7 @@
 #include "desktop_panel_i.h"
 #include <saved_struct.h>
 #include <crc32_calc.h>
+#include "desktop_panel_saved_i.h"
 
 #define DESKTOP_PANEL_BANK0   "/int/.desktop_cards2.0"
 #define DESKTOP_PANEL_BANK1   "/int/.desktop_cards2.1"
@@ -20,12 +21,8 @@ static inline const char* desktop_panel_bank_path(uint8_t bank) {
 
 static inline bool desktop_panel_read_bank(uint8_t bank, DesktopPanelRecord* record) {
     const char* path = desktop_panel_bank_path(bank);
-    uint8_t magic, version;
-    size_t size;
-    return saved_struct_get_metadata(path, &magic, &version, &size) &&
-           magic == DESKTOP_PANEL_MAGIC && version == DESKTOP_PANEL_VERSION &&
-           size == sizeof(*record) &&
-           saved_struct_load(path, record, sizeof(*record), magic, version) &&
+    return desktop_panel_read_saved(
+               path, record, sizeof(*record), DESKTOP_PANEL_MAGIC, DESKTOP_PANEL_VERSION) &&
            record->settings.generation && desktop_panel_valid(&record->settings) &&
            record->crc == crc32_calc_buffer(0, &record->settings, sizeof(record->settings));
 }

@@ -25,6 +25,7 @@ typedef struct {
  AnimationManager* animation_manager;View panel_view;PanelModel panel_model;
  FuriTimer* panel_motion_timer;bool panel_attached,panel_stalled,panel_safe_boot,panel_ready;
  bool panel_timer_armed,app_running,locked,panel_awake;
+ DesktopPanelCycle panel_cycle;
 } Desktop;
 enum {GuiLayerFullscreen,GuiLayerWindow,DesktopSceneMain=5,DesktopSceneLocked,DesktopScenePinInput};
 #define furi_check assert
@@ -45,6 +46,7 @@ void view_request_update(View*v){assert(!depth&&v);}
 void furi_timer_stop(FuriTimer*t){assert(!depth&&t);stops++;}
 void furi_timer_flush(void){assert(!depth);flushes++;}
 static void desktop_panel_refresh(Desktop*d){assert(!depth&&d);refreshes++;}
+static void desktop_panel_cycle_tick(Desktop*d){assert(!depth);if(!d->panel_model.active||d->locked)d->panel_cycle.armed=false;}
 bool desktop_panel_display_on(Desktop*d){return d->panel_awake;}
 bool desktop_panel_wanted(Desktop*);
 void desktop_panel_pause(Desktop*);

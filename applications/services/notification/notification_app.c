@@ -536,7 +536,7 @@ static void notification_process_notification_message(
                         app->current_night_shift * 1.0f);
                 // --- NIGHT SHIFT END ---
             } else {
-                FURI_LOG_E(TAG, "Incorrect BacklightEnforceAuto usage");
+                FURI_LOG_E(TAG, "BacklightEnforceAuto misuse");
             }
             break;
         case NotificationMessageTypeLedRed:
@@ -730,7 +730,7 @@ static bool notification_load_settings(NotificationApp* app) {
     File* file = storage_file_alloc(furi_record_open(RECORD_STORAGE));
     const size_t settings_size = sizeof(NotificationSettings);
 
-    FURI_LOG_I(TAG, "Loading \"%s\"", NOTIFICATION_SETTINGS_PATH);
+    FURI_LOG_I(TAG, "Load %s", NOTIFICATION_SETTINGS_PATH);
     bool fs_result =
         storage_file_open(file, NOTIFICATION_SETTINGS_PATH, FSAM_READ, FSOM_OPEN_EXISTING);
 
@@ -744,8 +744,7 @@ static bool notification_load_settings(NotificationApp* app) {
 
     if(fs_result) {
         if(settings.version != NOTIFICATION_SETTINGS_VERSION) {
-            FURI_LOG_E(
-                TAG, "version(%d != %d) mismatch", settings.version, NOTIFICATION_SETTINGS_VERSION);
+            FURI_LOG_E(TAG, "Version %d != %d", settings.version, NOTIFICATION_SETTINGS_VERSION);
         } else {
             furi_kernel_lock();
             memcpy(&app->settings, &settings, settings_size);
@@ -770,7 +769,7 @@ static bool notification_save_settings(NotificationApp* app) {
     File* file = storage_file_alloc(furi_record_open(RECORD_STORAGE));
     const size_t settings_size = sizeof(NotificationSettings);
 
-    FURI_LOG_I(TAG, "Saving \"%s\"", NOTIFICATION_SETTINGS_PATH);
+    FURI_LOG_I(TAG, "Save %s", NOTIFICATION_SETTINGS_PATH);
 
     furi_kernel_lock();
     memcpy(&settings, &app->settings, settings_size);
