@@ -2,12 +2,14 @@
 #include "desktop_panel.h"
 #include "desktop_panel_io_i.h"
 #include "desktop_panel_cycle_io_i.h"
+#include "desktop_panel_layout_io_i.h"
 #include "desktop_panel_metrics_i.h"
 #include "scenes/desktop_scene.h"
 #include "views/desktop_view_panel.h"
 #include <gui/gui_i.h>
 #include <furi_hal.h>
 #include <core/memmgr.h>
+#include <locale/locale.h>
 #include <power/power_service/power_snapshot_i.h>
 
 static bool desktop_panel_display_on(Desktop* desktop) {
@@ -49,6 +51,21 @@ static void desktop_panel_refresh(Desktop* desktop) {
         if(request) {
             desktop->panel_space_at = now;
             desktop->panel_space_queried = true;
+        }
+    } else if(desktop->panel_model.page == DesktopPanelPageTime) {
+        DateTime date;
+        furi_hal_rtc_get_datetime(&date);
+        if(datetime_validate_datetime(&date)) {
+            const uint8_t order = locale_get_date_format();
+            snapshot.clock = (DesktopPanelClock){
+                .year = date.year,
+                .month = date.month,
+                .day = date.day,
+                .hour = date.hour,
+                .minute = date.minute,
+                .format = (locale_get_time_format() == LocaleTimeFormat12h) |
+                          ((order <= LocaleDateFormatYMD ? order : 0) << 1),
+            };
         }
     }
     bool changed;
@@ -104,7 +121,7 @@ static void desktop_panel_move_impl(Desktop* desktop, int8_t direction, bool aut
             return;
         }
     }
-    model->page = desktop_panel_page(model->page, direction);
+    model->page = desktop_panel_layout_move(&model->layout, model->page, direction);
     model->began = now;
     model->direction = model->motion ? direction : 0;
     model->offset = desktop_panel_offset(now, now, model->direction, true);
@@ -231,10 +248,19 @@ void desktop_panel_reload(Desktop* desktop) {
     desktop_panel_load(&desktop->panel_settings);
     desktop->panel_cycle_seconds = desktop_panel_cycle_load();
     desktop->panel_cycle.armed = false;
+    DesktopPanelLayoutRecord record = {.layout = desktop_panel_layout_default()};
+    desktop_panel_layout_load(&record);
+    FURI_CRITICAL_ENTER();
+    desktop->panel_model.layout = record.layout;
+    if(!desktop->panel_ready ||
+       desktop_panel_layout_position(&record.layout, desktop->panel_model.page) == UINT8_MAX)
+        desktop->panel_model.page = record.layout.start;
+    FURI_CRITICAL_EXIT();
 }
 
 void desktop_panel_init(Desktop* desktop) {
     memset(&desktop->panel_model, 0, sizeof(desktop->panel_model));
+    desktop->panel_model.layout = desktop_panel_layout_default();
     memset(&desktop->panel_settings, 0, sizeof(desktop->panel_settings));
     desktop->panel_settings.motion = 1;
     desktop->panel_attached = desktop->panel_stalled = desktop->panel_timer_armed = false;
@@ -254,7 +280,7 @@ void desktop_panel_init(Desktop* desktop) {
     view_set_input_callback(&desktop->panel_view, desktop_panel_input);
     desktop->panel_motion_timer =
         furi_timer_alloc(desktop_panel_motion_tick, FuriTimerTypePeriodic, desktop);
-    static const uint32_t capability = 2;
+    static const uint32_t capability = DESKTOP_PANEL_LAYOUT_CAPABILITY;
     furi_record_create(RECORD_DESKTOP_PANEL, (void*)&capability);
     static const uint32_t cycle_capability = 1;
     furi_record_create(RECORD_DESKTOP_PANEL_CYCLE, (void*)&cycle_capability);

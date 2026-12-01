@@ -25,7 +25,7 @@ int main(void) {
 int main(void) {
     DesktopPanelSnapshot s={0};
     assert(sizeof(s)==sizeof(s.heap_kb)+sizeof(s.sd_state)+sizeof(s.bt_on)+
-           sizeof(s.reserved)+sizeof(s.energy)+sizeof(s.space));
+           sizeof(s.reserved)+sizeof(s.energy)+sizeof(s.space)+sizeof(s.clock));
     return 0;
 }
 ''')

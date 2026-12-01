@@ -7,6 +7,8 @@
 #include <string.h>
 #include "../storage/storage_panel_i.h"
 #include "desktop_panel_cycle_i.h"
+#include "desktop_panel_layout_i.h"
+#include "desktop_panel_clock_i.h"
 
 /* Presence denotes the feature, not a specific firmware tag or SDK minor. */
 #define RECORD_DESKTOP_PANEL "tumoflip_desktop_panel_v2"
@@ -15,13 +17,6 @@ typedef enum {
     DesktopModeWallpaper,
     DesktopModeDashboard
 } DesktopMode;
-
-enum {
-    DesktopPanelPageStatus,
-    DesktopPanelPageEnergy,
-    DesktopPanelPageStorage,
-    DesktopPanelPageCount
-};
 
 typedef struct {
     int16_t current_ma;
@@ -45,11 +40,13 @@ typedef struct {
     bool bt_on;
     StoragePanelSpace space;
     DesktopPanelEnergy energy;
+    DesktopPanelClock clock;
     uint8_t reserved[2]; /* No implicit bytes in snapshot comparisons. */
 } DesktopPanelSnapshot;
 
 typedef struct {
     DesktopPanelSnapshot snapshot;
+    DesktopPanelLayout layout;
     uint32_t began;
     int16_t offset;
     int8_t direction;
@@ -96,10 +93,9 @@ static inline bool desktop_panel_valid(const DesktopPanelSettings* panel) {
 }
 
 static inline uint8_t desktop_panel_page(uint8_t page, int8_t direction) {
-    if(page >= DesktopPanelPageCount) return 0;
-    if(direction > 0) return (page + 1) % DesktopPanelPageCount;
-    if(direction < 0) return (page + DesktopPanelPageCount - 1) % DesktopPanelPageCount;
-    return page;
+    /* Default carousel retained for older private callers. */
+    const DesktopPanelLayout layout = desktop_panel_layout_default();
+    return desktop_panel_layout_move(&layout, page, direction);
 }
 
 /* One clipped incoming page; no screen-sized framebuffer allocation. */

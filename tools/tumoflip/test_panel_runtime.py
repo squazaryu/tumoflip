@@ -48,6 +48,7 @@ static PowerInfo power_cache;static StoragePanelSpace space_cache;
 static unsigned power_reads,power_opens,space_reads,space_requests;
 #ifdef DESKTOP_PANEL_LAYOUT_CAPABILITY
 #include "DATETIME_HEADER"
+enum {LocaleTimeFormat12h=1,LocaleDateFormatYMD=2};
 static bool have_layout;
 static DesktopPanelLayoutRecord stored_layout;
 static unsigned layout_reads,clock_reads;
@@ -204,7 +205,7 @@ int main(void){
  assert(!d.panel_ready&&!d.panel_model.active&&!timer.armed&&!starts&&!loads&&!events);
  assert(d.panel_safe_boot&&d.panel_settings.mode==DesktopModeWallpaper);
  assert(d.panel_motion_timer==&timer&&timer.context==&d&&timer.callback);
- assert(capability&&*(const uint32_t*)capability==2);
+ assert(capability&&*(const uint32_t*)capability==DESKTOP_PANEL_LAYOUT_CAPABILITY);
  assert(cycle_capability&&*(const uint32_t*)cycle_capability==1&&!d.panel_cycle_seconds);
  assert(d.panel_view.model==&d.panel_model&&d.panel_view.context==&d);
  memset(&d.settings,0,sizeof(d.settings));strcpy(d.settings.favorite_apps[FavoriteAppLeftLong].name_or_path,"Classic");
