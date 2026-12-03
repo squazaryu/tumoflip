@@ -24,6 +24,8 @@ def build_identity(version: str, sha: str, ref: str) -> tuple[str, str]:
         raise ValueError("CI requires a single literal firmware identity")
     prefix, _, _, _ = parse_dist_suffix(version)
     if prefix == "t-dev":
+        if ref == f"release-{version}":
+            return version, ref
         return sha[:8], ref
     serial = parse_stable_serial(version)
     return version, f"v1.0.{serial}"
