@@ -121,11 +121,8 @@ void cli_command_help(PipeSide* pipe, FuriString* args, void* context) {
         if(i % columns == columns - 1) printf("\r\n");
     }
 
-    if(shell->ext_config)
-        printf(
-            ANSI_RESET
-            "\r\nIf you added a new external command and can't see it above, run `reload_ext_cmds`");
-    printf(ANSI_RESET "\r\nFind out more: https://docs.flipper.net/development/cli");
+    if(shell->ext_config) printf(ANSI_RESET "\r\nMissing a new command? Run `reload_ext_cmds`");
+    printf(ANSI_RESET "\r\nDocs: https://docs.flipper.net/development/cli");
 
     cli_registry_unlock(registry);
 }
@@ -172,7 +169,7 @@ void cli_shell_execute_command(CliShell* cli_shell, FuriString* command) {
         // find handler
         if(!cli_registry_get_command(cli_shell->registry, command_name, &command_data)) {
             printf(
-                ANSI_FG_RED "could not find command `%s`, try `help`" ANSI_RESET,
+                ANSI_FG_RED "unknown command `%s`; try `help`" ANSI_RESET,
                 furi_string_get_cstr(command_name));
             break;
         }
@@ -193,7 +190,7 @@ void cli_shell_execute_command(CliShell* cli_shell, FuriString* command) {
             furi_string_free(path);
 
             if(error != PluginManagerErrorNone) {
-                printf(ANSI_FG_RED "failed to load external command" ANSI_RESET);
+                printf(ANSI_FG_RED "external command load failed" ANSI_RESET);
                 break;
             }
 
@@ -213,8 +210,7 @@ void cli_shell_execute_command(CliShell* cli_shell, FuriString* command) {
         if(!(command_data.flags & CliCommandFlagParallelSafe)) {
             loader_locked = loader_lock(loader);
             if(!loader_locked) {
-                printf(ANSI_FG_RED
-                       "this command cannot be run while an application is open" ANSI_RESET);
+                printf(ANSI_FG_RED "close the app before running this command" ANSI_RESET);
                 break;
             }
         }

@@ -15,6 +15,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+/* Size-first code generation only for these GUI primitives. No algorithm, API,
+ * floating-point or resident-library LTO changes. Pinned GCC12 supports Oz. */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC optimize("Oz")
+#endif
+
 typedef struct {
     int32_t x;
     int32_t y;

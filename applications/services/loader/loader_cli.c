@@ -42,7 +42,7 @@ static void loader_cli_info(Loader* loader) {
     if(!loader_get_application_name(loader, app_name)) {
         printf("No application is running\r\n");
     } else {
-        printf("Application \"%s\" is running\r\n", furi_string_get_cstr(app_name));
+        printf("App \"%s\" running\r\n", furi_string_get_cstr(app_name));
     }
 
     furi_string_free(app_name);
@@ -105,7 +105,7 @@ static void loader_cli_close(Loader* loader) {
     } else if(!loader_signal(loader, FuriSignalExit, NULL)) {
         printf("Application \"%s\" has to be closed manually\r\n", furi_string_get_cstr(app_name));
     } else {
-        printf("Application \"%s\" was closed\r\n", furi_string_get_cstr(app_name));
+        printf("App \"%s\" closed\r\n", furi_string_get_cstr(app_name));
     }
 
     furi_string_free(app_name);
@@ -126,10 +126,7 @@ static void loader_cli_signal(FuriString* args, Loader* loader) {
     } else {
         const bool is_handled = loader_signal(loader, signal, (void*)arg);
         printf(
-            "Signal %lu with argument 0x%p was %s\r\n",
-            signal,
-            (void*)arg,
-            is_handled ? "handled" : "ignored");
+            "Signal %lu, arg 0x%p: %s\r\n", signal, (void*)arg, is_handled ? "handled" : "ignored");
     }
 }
 

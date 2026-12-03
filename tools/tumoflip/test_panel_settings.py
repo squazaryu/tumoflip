@@ -20,10 +20,16 @@ def production():
 typedef struct {
  DesktopSettings settings;DesktopPanelSettings panel;
  DesktopMode shortcut_profile;bool panel_dirty,supports_panel;uint8_t menu_idx;void*view_dispatcher;
+ bool supports_cycle,cycle_dirty;uint8_t cycle_seconds;
+ DesktopPanelLayoutRecord layout;bool supports_layout,layout_dirty;
 } DesktopSettingsApp;
 typedef struct {DesktopSettingsApp*context;uint8_t index;const char*text;} VariableItem;
 static unsigned stores,events;static bool save_ok;
+static unsigned cycle_stores;static bool cycle_save_ok;
+static unsigned layout_stores;static bool layout_save_ok;
 bool desktop_panel_store(DesktopPanelSettings*p){assert(p);stores++;return save_ok;}
+bool desktop_panel_cycle_store(uint8_t seconds){assert(desktop_panel_cycle_valid(seconds));cycle_stores++;return cycle_save_ok;}
+bool desktop_panel_layout_store(DesktopPanelLayoutRecord*r){assert(desktop_panel_layout_valid(&r->layout));layout_stores++;return layout_save_ok;}
 DesktopSettingsApp* variable_item_get_context(VariableItem*i){return i->context;}
 uint8_t variable_item_get_current_value_index(VariableItem*i){return i->index;}
 void variable_item_set_current_value_text(VariableItem*i,const char*s){i->text=s;}
@@ -32,7 +38,8 @@ void view_dispatcher_send_custom_event(void*d,unsigned event){(void)d;assert(eve
 '''.replace("PANEL_HEADER", str(ROOT / "applications/services/desktop/desktop_panel_i.h"))
     enum = SCENE.read_text()
     body += enum[enum.index("typedef enum {"):enum.index("} DesktopSettingsEntry;") + len("} DesktopSettingsEntry;")]
-    for declaration in ("static const char* const desktop_mode_text[]", "static const char* const desktop_motion_text[]"):
+    for declaration in ("static const char* const desktop_mode_text[]", "static const char* const desktop_motion_text[]",
+                        "static const char* const desktop_cycle_text[]"):
         if declaration in text:
             start = text.index(declaration)
             body += text[start:text.index(";", start) + 1]
@@ -43,6 +50,7 @@ void view_dispatcher_send_custom_event(void*d,unsigned event){(void)d;assert(eve
         "static void desktop_settings_scene_start_mode_changed(": "void desktop_settings_scene_start_mode_changed(VariableItem*);",
         "static void desktop_settings_scene_start_shortcut_set_changed(": "void desktop_settings_scene_start_shortcut_set_changed(VariableItem*);",
         "static void desktop_settings_scene_start_panel_motion_changed(": "void desktop_settings_scene_start_panel_motion_changed(VariableItem*);",
+        "static void desktop_settings_scene_start_panel_cycle_changed(": "void desktop_settings_scene_start_panel_cycle_changed(VariableItem*);",
     }
     for signature, missing in targets.items():
         body += "\n" + (function(text, signature).replace("static void", "void", 1) if signature in text else missing)
@@ -50,6 +58,35 @@ void view_dispatcher_send_custom_event(void*d,unsigned event){(void)d;assert(eve
 
 
 class PanelSettingsTests(unittest.TestCase):
+    def test_layout_is_saved_only_with_capability_and_confirmed_readback(self):
+        native(production() + r'''
+int main(void){
+ DesktopSettingsApp app={.layout={.layout=desktop_panel_layout_default()},.layout_dirty=true};
+ assert(!desktop_settings_store_panel(&app)&&!layout_stores&&app.layout_dirty);
+ app.supports_layout=true;assert(!desktop_settings_store_panel(&app)&&layout_stores==1&&app.layout_dirty);
+ layout_save_ok=true;assert(desktop_settings_store_panel(&app)&&layout_stores==2&&!app.layout_dirty);
+ assert(desktop_settings_store_panel(&app)&&layout_stores==2);return 0;
+}
+''')
+    def test_cycle_is_capability_gated_and_only_confirmed_writes_clear_dirty(self):
+        native(production() + r'''
+int main(void){
+ DesktopSettingsApp app={0};VariableItem item={.context=&app,.index=1};
+ desktop_settings_scene_start_panel_cycle_changed(&item);
+ assert(!app.cycle_dirty&&!app.cycle_seconds&&!cycle_stores);
+ app.supports_panel=true;app.supports_cycle=true;
+ item.index=DESKTOP_PANEL_CYCLE_COUNT;desktop_settings_scene_start_panel_cycle_changed(&item);
+ assert(!app.cycle_dirty);
+ item.index=1;desktop_settings_scene_start_panel_cycle_changed(&item);
+ assert(app.cycle_dirty&&app.cycle_seconds==5&&!strcmp(item.text,"5s"));
+ assert(!desktop_settings_store_panel(&app)&&app.cycle_dirty&&cycle_stores==1&&!stores);
+ cycle_save_ok=true;assert(desktop_settings_store_panel(&app)&&!app.cycle_dirty&&cycle_stores==2);
+ assert(desktop_settings_store_panel(&app)&&cycle_stores==2);
+ item.index=0;desktop_settings_scene_start_panel_cycle_changed(&item);
+ assert(app.cycle_seconds==0&&app.cycle_dirty&&!strcmp(item.text,"Off"));return 0;
+}
+''')
+
     def test_capability_profiles_and_old_menu_mapping(self):
         native(production() + r'''
 int main(void){
@@ -57,9 +94,13 @@ int main(void){
  for(unsigned i=0;i<FavoriteAppNumber;i++)app.settings.favorite_apps[i].name_or_path[0]='C';
  desktop_panel_defaults(&app.panel,&app.settings);app.shortcut_profile=DesktopModeDashboard;
  assert(desktop_settings_favorite(&app,FavoriteAppLeftLong)==&app.settings.favorite_apps[FavoriteAppLeftLong]);
- for(unsigned i=0;i<14;i++)assert(desktop_settings_entry_for_index(&app,i)==(i?i+3:i));
+ for(unsigned i=0;i<14;i++)assert(desktop_settings_entry_for_index(&app,i)==(i?i+5:i));
  app.supports_panel=true;
- for(unsigned i=0;i<17;i++)assert(desktop_settings_entry_for_index(&app,i)==i);
+ for(unsigned i=0;i<17;i++)assert(desktop_settings_entry_for_index(&app,i)==i+2*(i>=4));
+ app.supports_cycle=true;
+ for(unsigned i=0;i<18;i++)assert(desktop_settings_entry_for_index(&app,i)==i+(i>=5));
+ app.supports_layout=true;
+ for(unsigned i=0;i<19;i++)assert(desktop_settings_entry_for_index(&app,i)==i);
  assert(desktop_settings_favorite(&app,FavoriteAppLeftLong)==&app.panel.held[0]);
  assert(!desktop_settings_favorite(&app,FavoriteAppLeftShort));
  assert(!desktop_settings_favorite(&app,FavoriteAppNumber));

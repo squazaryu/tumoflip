@@ -104,6 +104,8 @@ class GuiRedrawTests(NativeRegression):
             "ViewPortOrientation view_port_get_orientation(",
             "void view_port_update(", "void view_port_draw("))
         replacements = {}
+        replacements['/* STORAGE_PANEL_TYPES */'] = '#include "' + str(
+            ROOT / 'applications/services/storage/storage_panel_i.h') + '"'
         for module, functions in (
             ("variable_item_list", ["static void variable_item_list_scroll_timer_callback(",
                 "void variable_item_list_locked_timer_callback(", "VariableItemList* variable_item_list_alloc(",

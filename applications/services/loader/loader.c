@@ -130,7 +130,8 @@ static void loader_show_gui_error(
 
     if(status.diagnostic.code == LoaderDiagnosticStorage) {
         dialog_message_set_header(message, "SD unavailable", 64, 3, AlignCenter, AlignTop);
-        dialog_message_set_text(message, "Check or insert SD card\nThen retry opening the app", 64, 32, AlignCenter, AlignCenter);
+        dialog_message_set_text(
+            message, "Check/insert SD card,\nthen retry.", 64, 32, AlignCenter, AlignCenter);
         dialog_message_show(dialogs, message);
     } else if(status.value == LoaderStatusErrorUnknownApp &&
        loader_find_external_application_by_name(name) != NULL) {
@@ -140,7 +141,7 @@ static void loader_show_gui_error(
         Storage* storage = furi_record_open(RECORD_STORAGE);
         if(storage_sd_status(storage) == FSE_OK) {
             header = "Update needed";
-            text = "Update firmware\nto run this app";
+            text = "Update firmware\nfor this app";
         } else {
             header = "SD card needed";
             text = "Install SD card\nto run this app";
@@ -176,10 +177,13 @@ static void loader_show_gui_error(
             break;*/
         case LoaderStatusErrorOutOfMemory: {
             char detail[96];
-            snprintf(detail, sizeof(detail), "Need block: %lu B\nLargest: %lu B\nFree RAM: %lu B",
-                     (unsigned long)status.diagnostic.required,
-                     (unsigned long)status.diagnostic.max_block,
-                     (unsigned long)status.diagnostic.free_heap);
+            snprintf(
+                detail,
+                sizeof(detail),
+                "Need: %lu B\nMax block: %lu B\nFree: %lu B",
+                (unsigned long)status.diagnostic.required,
+                (unsigned long)status.diagnostic.max_block,
+                (unsigned long)status.diagnostic.free_heap);
             dialog_message_set_header(
                 message, status.diagnostic.code == LoaderDiagnosticFragmented ?
                              "RAM fragmented" : "Not enough RAM",
@@ -620,7 +624,7 @@ static LoaderMessageLoaderStatusResult loader_start_external_app(
                     snprintf(
                         text,
                         sizeof(text),
-                        "APP:%i %c FW:%i\nThis app might not work\nContinue anyways?",
+                        "APP:%i %c FW:%i\nApp may not work.\nContinue?",
                         manifest->base.api_version.major,
                         app_newer ? '>' : '<',
                         firmware_api_interface->api_version_major);
@@ -702,7 +706,7 @@ static LoaderMessageLoaderStatusResult loader_start_external_app(
 
         /* This flag is set by the debugger - to break on app start */
         if(furi_hal_debug_is_gdb_session_active()) {
-            FURI_LOG_W(TAG, "Triggering BP for debugger");
+            FURI_LOG_W(TAG, "Debugger breakpoint");
             /* After hitting this, you can set breakpoints in your .fap's code
              * Note that you have to toggle breakpoints that were set before */
             __asm volatile("bkpt 0");
@@ -947,7 +951,7 @@ static void loader_do_app_closed(Loader* loader) {
 
     furi_string_free(loader->app.launch_path);
 
-    FURI_LOG_I(TAG, "App stopped. Free heap: %zu", memmgr_get_free_heap());
+    FURI_LOG_I(TAG, "App exit; free heap %zu", memmgr_get_free_heap());
 
     LoaderEvent event;
     event.type = LoaderEventTypeApplicationStopped;

@@ -304,7 +304,7 @@ static bool archive_extract_current_file(TarArchive* archive, const char* dst_pa
             if(storage_file_open(out_file, dst_path, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
                 break;
             }
-            FURI_LOG_W(TAG, "Open '%s' failed; retries %d", dst_path, n_tries);
+            FURI_LOG_W(TAG, "Open %s failed; retries %d", dst_path, n_tries);
             storage_file_close(out_file);
             furi_delay_ms(FILE_OPEN_RETRY_DELAY);
         }
@@ -344,7 +344,7 @@ static int archive_extract_foreach_cb(mtar_t* tar, const mtar_header_t* header, 
     }
 
     if(skip_entry) {
-        FURI_LOG_W(TAG, "filter: skipping entry \"%s\"", header->name);
+        FURI_LOG_W(TAG, "Filter skip '%s'", header->name);
         return 0;
     }
 
@@ -365,7 +365,7 @@ static int archive_extract_foreach_cb(mtar_t* tar, const mtar_header_t* header, 
     }
 
     if(header->type != MTAR_TREG) {
-        FURI_LOG_W(TAG, "not extracting unsupported type \"%s\"", header->name);
+        FURI_LOG_W(TAG, "Unsupported '%s'", header->name);
         return 0;
     }
 
@@ -398,7 +398,7 @@ bool tar_archive_unpack_to(
         .converter = converter,
     };
 
-    FURI_LOG_I(TAG, "Restoring '%s'", destination);
+    FURI_LOG_I(TAG, "Restore '%s'", destination);
 
     return mtar_foreach(&archive->tar, archive_extract_foreach_cb, &param) == MTAR_ESUCCESS;
 }
@@ -418,7 +418,7 @@ bool tar_archive_add_file(
             if(storage_file_open(src_file, fs_file_path, FSAM_READ, FSOM_OPEN_EXISTING)) {
                 break;
             }
-            FURI_LOG_W(TAG, "Open '%s' failed; retries %d", fs_file_path, n_tries);
+            FURI_LOG_W(TAG, "Open %s failed; retries %d", fs_file_path, n_tries);
             storage_file_close(src_file);
             furi_delay_ms(FILE_OPEN_RETRY_DELAY);
         }
@@ -452,7 +452,7 @@ bool tar_archive_add_dir(TarArchive* archive, const char* fs_full_path, const ch
     File* directory = storage_file_alloc(archive->storage);
     FileInfo file_info;
 
-    FURI_LOG_I(TAG, "Backing up '%s', '%s'", fs_full_path, path_prefix);
+    FURI_LOG_I(TAG, "Backup '%s' '%s'", fs_full_path, path_prefix);
     char* name = malloc(MAX_NAME_LEN);
     bool success = false;
 

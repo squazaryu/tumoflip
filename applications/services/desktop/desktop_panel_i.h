@@ -5,6 +5,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
+#include "../storage/storage_panel_i.h"
+#include "desktop_panel_cycle_i.h"
+#include "desktop_panel_layout_i.h"
+#include "desktop_panel_clock_i.h"
 
 /* Presence denotes the feature, not a specific firmware tag or SDK minor. */
 #define RECORD_DESKTOP_PANEL "tumoflip_desktop_panel_v2"
@@ -13,6 +17,14 @@ typedef enum {
     DesktopModeWallpaper,
     DesktopModeDashboard
 } DesktopMode;
+
+typedef struct {
+    int16_t current_ma;
+    uint8_t charge;
+    uint8_t health;
+    bool charging;
+    bool sampled;
+} DesktopPanelEnergy;
 
 typedef struct {
     uint32_t generation;
@@ -24,21 +36,21 @@ typedef struct {
 
 typedef struct {
     uint16_t heap_kb;
-    uint16_t sleep_holds;
-    uint16_t auto_lock_s;
     uint8_t sd_state; /* 0 unknown/error, 1 unmounted, 2 ready. */
     bool bt_on;
-    bool fault_valid;
-    uint32_t fault_commit;
-    char fault_name[18];
+    StoragePanelSpace space;
+    DesktopPanelEnergy energy;
+    DesktopPanelClock clock;
+    uint8_t reserved[2]; /* No implicit bytes in snapshot comparisons. */
 } DesktopPanelSnapshot;
 
 typedef struct {
     DesktopPanelSnapshot snapshot;
+    DesktopPanelLayout layout;
     uint32_t began;
     int16_t offset;
     int8_t direction;
-    uint8_t page;
+    uint8_t page; /* Visible position, not the persisted page ID. */
     bool active;
     bool motion;
 } DesktopPanelModel;
@@ -81,10 +93,9 @@ static inline bool desktop_panel_valid(const DesktopPanelSettings* panel) {
 }
 
 static inline uint8_t desktop_panel_page(uint8_t page, int8_t direction) {
-    if(page >= 3) return 0;
-    if(direction > 0) return (page + 1) % 3;
-    if(direction < 0) return (page + 2) % 3;
-    return page;
+    /* Default carousel retained for older private callers. */
+    const DesktopPanelLayout layout = desktop_panel_layout_default();
+    return desktop_panel_layout_move(&layout, page, direction);
 }
 
 /* One clipped incoming page; no screen-sized framebuffer allocation. */

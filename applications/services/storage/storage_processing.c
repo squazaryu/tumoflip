@@ -72,8 +72,7 @@ static FS_Error storage_get_data(Storage* app, FuriString* path, StorageData** s
         // Any storage phase-out: redirect "/any" to "/ext"
         if(type == ST_ANY) {
             FURI_LOG_W(
-                TAG,
-                STORAGE_ANY_PATH_PREFIX " is deprecated, use " STORAGE_EXT_PATH_PREFIX " instead");
+                TAG, STORAGE_ANY_PATH_PREFIX " deprecated; use " STORAGE_EXT_PATH_PREFIX "");
             furi_string_replace_at(
                 path, 0, strlen(STORAGE_EXT_PATH_PREFIX), STORAGE_EXT_PATH_PREFIX);
             type = ST_EXT;
@@ -722,12 +721,15 @@ void storage_process_message_internal(Storage* app, StorageMessage* message) {
 
     // SD operations
     case StorageCommandSDFormat:
+        storage_panel_invalidate(app);
         message->return_data->error_value = storage_process_sd_format(app);
         break;
     case StorageCommandSDUnmount:
+        storage_panel_invalidate(app);
         message->return_data->error_value = storage_process_sd_unmount(app);
         break;
     case StorageCommandSDMount:
+        storage_panel_invalidate(app);
         message->return_data->error_value = storage_process_sd_mount(app);
         break;
     case StorageCommandSDInfo:

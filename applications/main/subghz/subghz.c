@@ -23,7 +23,7 @@ static void
                furi_string_get_cstr(subghz->sidecar_path),
                "subghz",
                &result->value.location)) {
-            FURI_LOG_W(TAG, "Could not write optional location sidecar");
+            FURI_LOG_W(TAG, "Sidecar write failed");
         }
     }
 }

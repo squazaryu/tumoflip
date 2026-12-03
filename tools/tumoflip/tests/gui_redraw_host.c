@@ -99,7 +99,12 @@ typedef struct { void (*tick)(StorageData*); } StorageApi;
 struct StorageData { StorageStatus status; StorageApi api; };
 typedef struct { int type; } StorageEvent;
 typedef struct { ViewPort* view_port; bool enabled; StorageStatus icon_status; } StorageSDGui;
-typedef struct { void* message_queue; StorageData storage[STORAGE_COUNT]; StorageSDGui sd_gui; void* pubsub; } Storage;
+/* STORAGE_PANEL_TYPES */
+typedef struct Storage { void* message_queue; StorageData storage[STORAGE_COUNT]; StorageSDGui sd_gui; void* pubsub;
+    StoragePanelSpace panel_space;bool panel_space_requested; } Storage;
+static unsigned capacity_ticks,capacity_invalidations;
+void storage_panel_invalidate(Storage*s){assert(s);s->panel_space.valid=false;capacity_invalidations++;}
+void storage_panel_tick(Storage*s){assert(s);capacity_ticks++;}
 static int ICON_SD_MOUNTED_VALUE = 11;
 #define ICON_SD_MOUNTED (&ICON_SD_MOUNTED_VALUE)
 static int initial_status;
@@ -210,6 +215,7 @@ static void storage_case(void) {
     assert(s->sd_gui.icon_status == initial_status);
     free_port(s->sd_gui.view_port); free(s);
     initial_status = StorageStatusOK; s = storage_app_alloc();
+    assert(!s->panel_space.valid&&!s->panel_space_requested);
     s->storage[ST_INT].api.tick = data_tick;
     s->sd_gui.view_port->was_drawn = true;
     s->storage[ST_EXT].status = StorageStatusErrorInternal;
@@ -223,6 +229,7 @@ static void storage_case(void) {
     storage_tick(s); assert(error_events == 1);
     s->storage[ST_EXT].status = StorageStatusNotReady; storage_tick(s);
     s->storage[ST_EXT].status = StorageStatusOK; storage_tick(s); assert(mount_events == 1);
+    assert(capacity_ticks==6&&capacity_invalidations==6&&!s->panel_space.valid);
     free_port(s->sd_gui.view_port); free(s);
 }
 int main(int argc, char** argv) {

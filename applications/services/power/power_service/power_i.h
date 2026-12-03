@@ -68,8 +68,11 @@ typedef struct {
         PowerBootMode boot_mode;
         PowerInfo* power_info;
         bool* bool_param;
+        bool bool_value;
         PowerSettings* settings;
         const PowerSettings* csettings;
     };
     FuriApiLock lock;
 } PowerMessage;
+
+void power_api_request(Power* power, PowerMessage* message, bool wait);

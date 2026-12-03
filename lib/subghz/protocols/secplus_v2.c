@@ -73,6 +73,11 @@
  */
 #define SECPLUS_V2_PAIR_TIMEOUT 358
 
+/* Multi-protocol remotes precede each half with a carrier burst, then a short
+ * low pulse. Start Manchester in Mid0 so that pulse reaches Start0 normally. */
+#define SECPLUS_V2_LEAD_IN_BURST       4
+#define SECPLUS_V2_LEAD_IN_BURST_DELTA 2
+
 /* Manchester emits at most two entries per bit, and each of the two packets adds a
  * finish entry, a trailing gap and, for a keypad, the two lead in entries. The 86 bit
  * frame is the longest:
@@ -1085,6 +1090,21 @@ static bool subghz_protocol_secplus_v2_check_packet(SubGhzProtocolDecoderSecPlus
     return false;
 }
 
+static bool subghz_protocol_secplus_v2_is_lead_in_burst(bool level, uint32_t duration) {
+    return level &&
+           (DURATION_DIFF(
+                duration, subghz_protocol_secplus_v2_const.te_short * SECPLUS_V2_LEAD_IN_BURST) <
+            subghz_protocol_secplus_v2_const.te_delta * SECPLUS_V2_LEAD_IN_BURST_DELTA);
+}
+
+static void subghz_protocol_secplus_v2_manchester_reset(
+    SubGhzProtocolDecoderSecPlus_v2* instance,
+    bool lead_in_burst) {
+    /* Reset -> LongHigh reaches Mid0; a subsequent ShortLow reaches Start0.
+     * No decoded data is requested by these transitions. */
+    instance->manchester_saved_state = lead_in_burst ? ManchesterStateMid0 : ManchesterStateStart0;
+}
+
 void subghz_protocol_decoder_secplus_v2_feed(void* context, bool level, uint32_t duration) {
     furi_assert(context);
     SubGhzProtocolDecoderSecPlus_v2* instance = context;
@@ -1092,35 +1112,29 @@ void subghz_protocol_decoder_secplus_v2_feed(void* context, bool level, uint32_t
     ManchesterEvent event = ManchesterEventReset;
     switch(instance->decoder.parser_step) {
     case SecPlus_v2DecoderStepReset:
-        if((!level) &&
-           ((DURATION_DIFF(
-                 duration, subghz_protocol_secplus_v2_const.te_long * SECPLUS_V2_SYNC_62) <
-             subghz_protocol_secplus_v2_const.te_delta * SECPLUS_V2_SYNC_62_DELTA) ||
-            (DURATION_DIFF(
-                 duration, subghz_protocol_secplus_v2_const.te_long * SECPLUS_V2_SYNC_86) <
-             subghz_protocol_secplus_v2_const.te_delta * SECPLUS_V2_SYNC_86_DELTA))) {
-            //Found header Security+ 2.0
-            instance->decoder.parser_step = SecPlus_v2DecoderStepDecoderData;
-            instance->decoder.decode_data = 0;
-            instance->decoder.decode_count_bit = 0;
-            instance->secplus_packet_1 = 0;
-            instance->secplus_packet_1_count_bit = 0;
-            manchester_advance(
-                instance->manchester_saved_state,
-                ManchesterEventReset,
-                &instance->manchester_saved_state,
-                NULL);
-            manchester_advance(
-                instance->manchester_saved_state,
-                ManchesterEventLongHigh,
-                &instance->manchester_saved_state,
-                NULL);
-            manchester_advance(
-                instance->manchester_saved_state,
-                ManchesterEventShortLow,
-                &instance->manchester_saved_state,
-                NULL);
+        if(!level) {
+            instance->decoder.te_last = duration;
+            if(!((DURATION_DIFF(
+                      duration, subghz_protocol_secplus_v2_const.te_long * SECPLUS_V2_SYNC_62) <
+                  subghz_protocol_secplus_v2_const.te_delta * SECPLUS_V2_SYNC_62_DELTA) ||
+                 (DURATION_DIFF(
+                      duration, subghz_protocol_secplus_v2_const.te_long * SECPLUS_V2_SYNC_86) <
+                  subghz_protocol_secplus_v2_const.te_delta * SECPLUS_V2_SYNC_86_DELTA)))
+                break;
+        } else {
+            const uint32_t gap = instance->decoder.te_last;
+            instance->decoder.te_last = 0;
+            if(gap < (subghz_protocol_secplus_v2_const.te_long * 2UL +
+                      subghz_protocol_secplus_v2_const.te_delta) ||
+               !subghz_protocol_secplus_v2_is_lead_in_burst(level, duration))
+                break;
         }
+        instance->decoder.parser_step = SecPlus_v2DecoderStepDecoderData;
+        instance->decoder.decode_data = 0;
+        instance->decoder.decode_count_bit = 0;
+        instance->secplus_packet_1 = 0;
+        instance->secplus_packet_1_count_bit = 0;
+        subghz_protocol_secplus_v2_manchester_reset(instance, level);
         break;
     case SecPlus_v2DecoderStepDecoderData:
         if(!level) {
@@ -1143,6 +1157,7 @@ void subghz_protocol_decoder_secplus_v2_feed(void* context, bool level, uint32_t
                         if(instance->base.callback)
                             instance->base.callback(&instance->base, instance->base.context);
                         instance->decoder.parser_step = SecPlus_v2DecoderStepReset;
+                        instance->decoder.te_last = duration;
                     }
                 }
                 if((instance->secplus_packet_1_count_bit == SECPLUS_V2_86_COUNT_BIT) &&
@@ -1156,23 +1171,10 @@ void subghz_protocol_decoder_secplus_v2_feed(void* context, bool level, uint32_t
                 }
                 instance->decoder.decode_data = 0;
                 instance->decoder.decode_count_bit = 0;
-                manchester_advance(
-                    instance->manchester_saved_state,
-                    ManchesterEventReset,
-                    &instance->manchester_saved_state,
-                    NULL);
-                manchester_advance(
-                    instance->manchester_saved_state,
-                    ManchesterEventLongHigh,
-                    &instance->manchester_saved_state,
-                    NULL);
-                manchester_advance(
-                    instance->manchester_saved_state,
-                    ManchesterEventShortLow,
-                    &instance->manchester_saved_state,
-                    NULL);
+                subghz_protocol_secplus_v2_manchester_reset(instance, false);
             } else {
                 instance->decoder.parser_step = SecPlus_v2DecoderStepReset;
+                instance->decoder.te_last = duration;
             }
         } else {
             if(DURATION_DIFF(duration, subghz_protocol_secplus_v2_const.te_short) <
@@ -1182,8 +1184,13 @@ void subghz_protocol_decoder_secplus_v2_feed(void* context, bool level, uint32_t
                 DURATION_DIFF(duration, subghz_protocol_secplus_v2_const.te_long) <
                 subghz_protocol_secplus_v2_const.te_delta) {
                 event = ManchesterEventLongHigh;
+            } else if(
+                (instance->decoder.decode_count_bit == 0) &&
+                subghz_protocol_secplus_v2_is_lead_in_burst(level, duration)) {
+                subghz_protocol_secplus_v2_manchester_reset(instance, true);
             } else {
                 instance->decoder.parser_step = SecPlus_v2DecoderStepReset;
+                instance->decoder.te_last = 0;
             }
         }
         if(event != ManchesterEventReset) {

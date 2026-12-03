@@ -193,7 +193,7 @@ FURI_NORETURN void __furi_crash_implementation(void) {
 #ifdef FURI_NDEBUG
     if(debug) {
 #endif
-        furi_log_puts("\r\nSystem halted. Connect debugger for more info\r\n");
+        furi_log_puts("\r\nSystem halted. Attach debugger.\r\n");
         furi_log_puts("\033[0m\r\n");
         furi_hal_debug_enable();
 
@@ -226,7 +226,7 @@ FURI_NORETURN void __furi_halt_implementation(void) {
     furi_log_puts("\r\n\033[0;31m[HALT]");
     __furi_print_name(isr);
     furi_log_puts(__furi_check_message);
-    furi_log_puts("\r\nSystem halted. Bye-bye!\r\n");
+    furi_log_puts("\r\nSystem halted.\r\n");
     furi_log_puts("\033[0m\r\n");
 
     // Check if debug enabled by DAP
