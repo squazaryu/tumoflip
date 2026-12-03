@@ -195,7 +195,7 @@ rollback rules, checksums, and catalog baseline policy.
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
 | **Stable** | `t-flppr-fw-012` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-011-006` | Earlier published test snapshot; rollback/testing only | [Dev release](https://github.com/squazaryu/tumoflip/releases/tag/t-dev-011-006) |
+| **Dev** | `t-dev-012-001` | Maintenance test build from Stable012 | [Dev notes](docs/releases/t-dev-012-001.md) |
 
 Stable 012 adds configurable native Status/Energy/SD/Time panels, optional
 auto-switching, quick-settings diagnostics and a confirmed iPhone panel editor.
@@ -285,7 +285,7 @@ Download the update package from the
 the normal qFlipper or Flipper SD-card update flow. The selected build artifact is:
 
 ```text
-flipper-z-f7-update-t-flppr-fw-012.tgz
+flipper-z-f7-update-t-dev-012-001.tgz
 ```
 
 ## Compatibility notes
