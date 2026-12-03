@@ -52,7 +52,7 @@ static bool tumoflip_device_services_write_sidecar(void* storage,const char* pat
  writes++;return save_ok;
 }
 #define TAG "SubGhzApp"
-#define FURI_LOG_W(tag,message) do{assert(!strcmp(tag,"SubGhzApp"));assert(strstr(message,"sidecar"));warnings++;}while(0)
+#define FURI_LOG_W(tag,message) do{assert(!strcmp(tag,"SubGhzApp"));assert(strstr(message,"sidecar")||strstr(message,"Sidecar"));warnings++;}while(0)
 ''' + body + r'''
 int main(void){
  FuriString path={"fixture"};SubGhz s={(void*)1,&path};
