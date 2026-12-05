@@ -18,6 +18,44 @@ def function(source, signature):
 
 
 class AllocationBounds(unittest.TestCase):
+    def test_real_heap_header_size_helper(self):
+        source = (ROOT / 'furi/core/memmgr_heap.c').read_text()
+        helper = function(source, 'size_t memmgr_heap_get_block_size(')
+        harness = r'''
+#include <stdint.h>
+#include <stddef.h>
+#include <assert.h>
+typedef struct BlockLink { struct BlockLink* pxNextFreeBlock; size_t xBlockSize; } BlockLink_t;
+static const size_t xHeapStructSize=sizeof(BlockLink_t);
+#define heapBLOCK_ALLOCATED_BITMASK ((size_t)1 << (sizeof(size_t)*8-1))
+#define heapBLOCK_IS_ALLOCATED(p) ((p)->xBlockSize & heapBLOCK_ALLOCATED_BITMASK)
+#define heapPROTECT_BLOCK_POINTER(p) (p)
+#define heapSUBTRACT_WILL_UNDERFLOW(a,b) ((a)<(b))
+#define heapVALIDATE_BLOCK_POINTER(p) ((void)(p))
+#define configASSERT(p) ((void)0)
+''' + helper + r'''
+int main(void) {
+    struct { BlockLink_t header; unsigned char data[16]; } block;
+    block.header.pxNextFreeBlock=NULL;
+    block.header.xBlockSize=(sizeof(BlockLink_t)+16)|heapBLOCK_ALLOCATED_BITMASK;
+    assert(memmgr_heap_get_block_size(NULL)==0);
+    assert(memmgr_heap_get_block_size(block.data)==16);
+    block.header.xBlockSize=sizeof(BlockLink_t)+16;
+    assert(memmgr_heap_get_block_size(block.data)==0);
+    block.header.xBlockSize=heapBLOCK_ALLOCATED_BITMASK|1;
+    assert(memmgr_heap_get_block_size(block.data)==0);
+    block.header.xBlockSize=(sizeof(BlockLink_t)+16)|heapBLOCK_ALLOCATED_BITMASK;
+    block.header.pxNextFreeBlock=&block.header;
+    assert(memmgr_heap_get_block_size(block.data)==0);
+}
+'''
+        with tempfile.TemporaryDirectory(prefix='tumo-heap-header-') as folder:
+            work = Path(folder)
+            (work / 'test.c').write_text(harness)
+            subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
+                            str(work / 'test.c'), '-o', str(work / 'test')], check=True)
+            subprocess.run([str(work / 'test')], check=True)
+
     def test_real_wrappers(self):
         source = (ROOT / 'furi/core/memmgr.c').read_text()
         wrappers = '\n'.join(function(source, signature) for signature in [
