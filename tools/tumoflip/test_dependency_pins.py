@@ -20,7 +20,7 @@ class DependencyPinTests(unittest.TestCase):
     def test_documentation_resolves_patched_parser_versions(self):
         lock = (PACKAGES / "fz-sdk/pnpm-lock.yaml").read_text()
         for package, minimum in (("brace-expansion", (5, 0, 12)),
-                                 ("markdown-it", (14, 3, 3)), ("minimatch", (11, 0, 7))):
+                                 ("markdown-it", (14, 3, 3)), ("minimatch", (11, 0, 10))):
             with self.subTest(package=package):
                 resolved = versions(lock, package)
                 self.assertTrue(resolved, f"no resolved {package} found")
