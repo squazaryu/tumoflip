@@ -19,7 +19,7 @@ void bt_settings_load(BtSettings* bt_settings) {
         BT_SETTINGS_PATH, bt_settings, sizeof(BtSettings), BT_SETTINGS_MAGIC, BT_SETTINGS_VERSION);
 
     if(!load_success) {
-        FURI_LOG_W(TAG, "Err: load settings, using defaults");
+        FURI_LOG_W(TAG, "Load fail; defaults");
 
         bt_settings->enabled = false;
         bt_settings->app_bridge_enabled = false;

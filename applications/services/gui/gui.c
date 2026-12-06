@@ -287,7 +287,7 @@ static void gui_input(Gui* gui, InputEvent* input_event) {
     } else if(!(gui->ongoing_input & key_bit)) {
         FURI_LOG_D(
             TAG,
-            "Drop unmatched input: key %s type %s seq %p",
+            "non-complementary input, discarding key: %s type: %s, sequence: %p",
             input_get_key_name(input_event->key),
             input_get_type_name(input_event->type),
             (void*)input_event->sequence);
