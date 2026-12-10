@@ -13,6 +13,7 @@
 #include <notification/notification_messages.h>
 
 #include <gui/modules/submenu.h>
+#include <gui/modules/variable_item_list.h>
 #include <gui/modules/dialog_ex.h>
 #include <gui/modules/popup.h>
 #include <gui/modules/loading.h>
@@ -36,6 +37,7 @@
 #include "helpers/nfc_supported_cards.h"
 #include "helpers/felica_auth.h"
 #include "helpers/slix_unlock.h"
+#include "helpers/nfc_trace.h"
 #include "plugins/location_sidecar/nfc_location_sidecar_plugin.h"
 
 #include <flipper_application/plugins/composite_resolver.h>
@@ -185,6 +187,15 @@ typedef struct {
     NfcMfUltralightCWriteDictState dict_state; /**< Which dict is open for write-phase auth. */
 } NfcMfUltralightCWriteContext;
 
+/**
+ * @brief UL-C key recovery scene state, defined in the mf_ultralight protocol-support plugin.
+ *
+ * Opaque here on purpose: only that plugin's scene touches it, and the app has no reason to
+ * carry the attack's layout around.
+ */
+typedef struct MfUltralightCRecoveryContext MfUltralightCRecoveryContext;
+typedef struct MfUltralightCRestoreContext MfUltralightCRestoreContext;
+
 struct NfcApp {
     DialogsApp* dialogs;
     Storage* storage;
@@ -204,6 +215,7 @@ struct NfcApp {
 
     // Common Views
     Submenu* submenu;
+    VariableItemList* variable_item_list;
     DialogEx* dialog_ex;
     Popup* popup;
     Loading* loading;
@@ -219,6 +231,8 @@ struct NfcApp {
     NfcPoller* poller;
     NfcScanner* scanner;
     NfcListener* listener;
+    NfcTrace* trace;
+    NfcTraceMode trace_mode;
 
     FelicaAuthenticationContext* felica_auth;
     MfUltralightAuth* mf_ul_auth;
@@ -228,6 +242,15 @@ struct NfcApp {
     NfcMfUltralightAesDictContext mf_ultralight_aes_dict_context;
     NfcMfPlusDictAttackContext mf_plus_dict_context;
     NfcMfUltralightCWriteContext mf_ultralight_c_write_context;
+    /**
+     * @brief UL-C key recovery, live only while that scene is on screen.
+     *
+     * Heap-allocated by the scene rather than inlined here: it carries a 40-nonce sample buffer
+     * that has no business being resident for the life of the app, or on a scene stack.
+     */
+    MfUltralightCRecoveryContext* mf_ultralight_c_recovery_context;
+    /** @brief UL-C key restore, live only while that scene is on screen. */
+    MfUltralightCRestoreContext* mf_ultralight_c_restore_context;
     Mfkey32Logger* mfkey32_logger;
     NfcKeyDictType key_dict_type; /**< Which user key dictionary the key scenes act on. */
     MfClassicKeyCache* mfc_key_cache;
@@ -248,6 +271,7 @@ struct NfcApp {
 
 typedef enum {
     NfcViewMenu,
+    NfcViewVarItemList,
     NfcViewDialogEx,
     NfcViewPopup,
     NfcViewLoading,
