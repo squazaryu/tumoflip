@@ -253,7 +253,8 @@ static bool keys_dict_add_key_str(KeysDict* instance, FuriString* key) {
     uint32_t actual_pos = stream_tell(instance->stream);
 
     if(stream_seek(instance->stream, 0, StreamOffsetFromEnd) &&
-       stream_insert_string(instance->stream, key)) {
+       stream_insert_string(instance->stream, key) &&
+       buffered_file_stream_sync(instance->stream)) {
         instance->total_keys++;
         key_added = true;
     }

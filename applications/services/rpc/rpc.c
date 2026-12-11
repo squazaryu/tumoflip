@@ -317,7 +317,7 @@ static int32_t rpc_session_worker(void* context) {
                  * Who are responsible to handle RPC session lifecycle.
                  * Companion receives 2 messages: ERROR_DECODE and session_closed.
                  */
-                FURI_LOG_E(TAG, "Decode failed, error: \'%.128s\'", PB_GET_ERROR(&istream));
+                FURI_LOG_E(TAG, "Decode: %.128s", PB_GET_ERROR(&istream));
                 session->decode_error = true;
                 rpc_send_and_release_empty(session, 0, PB_CommandStatus_ERROR_DECODE);
                 furi_mutex_acquire(session->callbacks_mutex, FuriWaitForever);
@@ -328,11 +328,11 @@ static int32_t rpc_session_worker(void* context) {
 
                 if(session->owner == RpcOwnerBle) {
                     // Disconnect BLE session
-                    FURI_LOG_E("RPC", "BLE session closed due to a decode error");
+                    FURI_LOG_E("RPC", "BLE decode error");
                     Bt* bt = furi_record_open(RECORD_BT);
                     bt_profile_restore_default(bt);
                     furi_record_close(RECORD_BT);
-                    FURI_LOG_E("RPC", "Finished disconnecting the BLE session");
+                    FURI_LOG_E("RPC", "BLE disconnected");
                 }
             }
         }

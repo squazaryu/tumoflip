@@ -71,7 +71,7 @@ static bool bt_keys_storage_load_keys_and_pairings(
 
     size_t ble_data_size = data_size - sizeof(GapRootSecurityKeys);
     if(ble_data_size > instance->nvm_sram_buff_size) {
-        FURI_LOG_E(TAG, "BLE data exceeds SRAM buffer");
+        FURI_LOG_E(TAG, "BLE data > SRAM");
         return false;
     }
 
@@ -203,7 +203,7 @@ bool bt_keys_storage_is_changed(BtKeysStorage* instance) {
         }
 
         if(!bt_keys_storage_validate_file(file_path, &payload_size, &file_version)) {
-            FURI_LOG_W(TAG, "Invalid or corrupted file");
+            FURI_LOG_W(TAG, "File invalid");
             is_changed = true;
             break;
         }
@@ -274,7 +274,7 @@ bool bt_keys_storage_load(BtKeysStorage* instance) {
     size_t payload_size;
     uint8_t file_version;
     if(!bt_keys_storage_validate_file(file_path, &payload_size, &file_version)) {
-        FURI_LOG_E(TAG, "Invalid or corrupted file");
+        FURI_LOG_E(TAG, "File invalid");
         return false;
     }
 
