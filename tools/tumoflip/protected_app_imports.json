@@ -2,7 +2,7 @@
   "schema": 1,
   "implementation": {
     "repository": "squazaryu/tumoflip",
-    "commit": "90c636a0c9d1bbce13b9bdfe5ebf83878454fd93"
+    "commit": "0aecec2eee3cf7a53b47135b7b497794d74725b7"
   },
   "imports": [
     {
@@ -16,10 +16,10 @@
     {
       "appId": "esp32_wifi_marauder",
       "localSourcePath": "applications_user/esp32_wifi_marauder",
-      "implementationCommit": "31edc73900e9c1b2df05012970d98ecdaef66fa2",
+      "implementationCommit": "0aecec2eee3cf7a53b47135b7b497794d74725b7",
       "upstreamRepository": "https://github.com/0xchocolate/flipperzero-wifi-marauder.git",
       "upstreamRef": "refs/heads/feature_wifi_marauder_app",
-      "upstreamCommit": "b39a2cb6c8ec13670ee0268fb803f747a1757482"
+      "upstreamCommit": "13e93181f0d515fcb858cdec555cedc5364c45ea"
     },
     {
       "appId": "esp_flasher",
@@ -32,26 +32,26 @@
     {
       "appId": "proto_pirate",
       "localSourcePath": "applications_user/protopirate",
-      "implementationCommit": "59427d618c58ad71d2c7a3259cbcccbd60fa0e0b",
+      "implementationCommit": "0aecec2eee3cf7a53b47135b7b497794d74725b7",
       "upstreamRepository": "https://protopirate.net/ProtoPirate/ProtoPirate.git",
       "upstreamRef": "refs/heads/main",
-      "upstreamCommit": "4b039064a02d95c9bc23d390caacee1d40efe790"
+      "upstreamCommit": "dc3446b99f0174302c3d83c73b2dce0868024d39"
     },
     {
       "appId": "subghz_bruteforcer",
       "localSourcePath": "applications_user/subghz_bruteforcer",
-      "implementationCommit": "22af76478aff0f6d0f203731fd49f2af5c3c3bc2",
+      "implementationCommit": "0aecec2eee3cf7a53b47135b7b497794d74725b7",
       "upstreamRepository": "https://github.com/DarkFlippers/flipperzero-subbrute.git",
       "upstreamRef": "refs/heads/master",
-      "upstreamCommit": "b199dcef9181a220cb665a84f893d1d6a6608099"
+      "upstreamCommit": "f05b7d0368d34ba2c154a34d930f99345a9c7e18"
     },
     {
       "appId": "subghz_wardriving",
       "localSourcePath": "applications_user/subghz_wardriving",
-      "implementationCommit": "660b0edd50ffc88d667adc2696f79479e75c59d2",
+      "implementationCommit": "0aecec2eee3cf7a53b47135b7b497794d74725b7",
       "upstreamRepository": "https://github.com/xMasterX/all-the-plugins.git",
       "upstreamRef": "release-source",
-      "upstreamCommit": "0b71d9f34fec8ae3ba763b8de27ef15d1d604c5b"
+      "upstreamCommit": "c6bb57f874a2f871209beea0382b765702f44ffe"
     },
     {
       "appId": "quac",
