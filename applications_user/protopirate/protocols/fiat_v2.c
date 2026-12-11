@@ -4,25 +4,25 @@
 
 #define TAG "FiatProtocolV2"
 
-#define FIAT_V2_TE_SHORT          210U
-#define FIAT_V2_TE_LONG           420U
-#define FIAT_V2_TE_DELTA          100U
-#define FIAT_V2_BOUNDARY_MIN_US   900U
-#define FIAT_V2_WIRE_BITS         112U
-#define FIAT_V2_WIRE_BYTES        14U
-#define FIAT_V2_WIRE_CELLS        (FIAT_V2_WIRE_BITS * 2U)
-#define FIAT_V2_LOGICAL_BITS      112U
-#define FIAT_V2_MARKER0           0x00U
-#define FIAT_V2_MARKER1           0x01U
-#define FIAT_V2_BTN_SHIFT         6U
-#define FIAT_V2_BUTTON_LOCK       0x2U
-#define FIAT_V2_BUTTON_UNLOCK     0x3U
-#define FIAT_V2_BUTTON_TRUNK      0x1U
-#define FIAT_V2_CNT_SHIFT         3U
-#define FIAT_V2_FCA_TYPE_NIBBLE   0xD0U
-#define FIAT_V2_RAW_FIELD         "Raw"
-#define FIAT_V2_HOP_FIELD         "Hop"
-#define FIAT_V2_BTN_FIELD         "Btn"
+#define FIAT_V2_TE_SHORT        210U
+#define FIAT_V2_TE_LONG         420U
+#define FIAT_V2_TE_DELTA        100U
+#define FIAT_V2_BOUNDARY_MIN_US 900U
+#define FIAT_V2_WIRE_BITS       112U
+#define FIAT_V2_WIRE_BYTES      14U
+#define FIAT_V2_WIRE_CELLS      (FIAT_V2_WIRE_BITS * 2U)
+#define FIAT_V2_LOGICAL_BITS    112U
+#define FIAT_V2_MARKER0         0x00U
+#define FIAT_V2_MARKER1         0x01U
+#define FIAT_V2_BTN_SHIFT       6U
+#define FIAT_V2_BUTTON_LOCK     0x2U
+#define FIAT_V2_BUTTON_UNLOCK   0x3U
+#define FIAT_V2_BUTTON_TRUNK    0x1U
+#define FIAT_V2_CNT_SHIFT       3U
+#define FIAT_V2_FCA_TYPE_NIBBLE 0xD0U
+#define FIAT_V2_RAW_FIELD       "Raw"
+#define FIAT_V2_HOP_FIELD       "Hop"
+#define FIAT_V2_BTN_FIELD       "Btn"
 
 static const SubGhzBlockConst subghz_protocol_fiat_v2_const = {
     .te_short = FIAT_V2_TE_SHORT,
@@ -53,10 +53,8 @@ struct SubGhzProtocolDecoderFiatV2 {
     uint8_t button;
 };
 
-static bool fiat_v2_feed_data_pulse(
-    SubGhzProtocolDecoderFiatV2* instance,
-    bool level,
-    uint32_t duration);
+static bool
+    fiat_v2_feed_data_pulse(SubGhzProtocolDecoderFiatV2* instance, bool level, uint32_t duration);
 static bool fiat_v2_frame_valid(const uint8_t raw[FIAT_V2_WIRE_BYTES]);
 
 const SubGhzProtocolDecoder subghz_protocol_fiat_v2_decoder = {
@@ -125,8 +123,8 @@ static const char* fiat_v2_button_name(uint8_t button) {
 }
 
 static uint32_t fiat_v2_uid(const uint8_t raw[FIAT_V2_WIRE_BYTES]) {
-    return ((uint32_t)raw[2] << 24U) | ((uint32_t)raw[3] << 16U) |
-           ((uint32_t)raw[4] << 8U) | raw[5];
+    return ((uint32_t)raw[2] << 24U) | ((uint32_t)raw[3] << 16U) | ((uint32_t)raw[4] << 8U) |
+           raw[5];
 }
 
 static bool fiat_v2_is_fca(const uint8_t raw[FIAT_V2_WIRE_BYTES]) {
@@ -137,8 +135,8 @@ static uint32_t fiat_v2_hop(const uint8_t raw[FIAT_V2_WIRE_BYTES]) {
         return ((uint32_t)raw[10] << 24U) | ((uint32_t)raw[11] << 16U) |
                ((uint32_t)raw[12] << 8U) | raw[13];
     }
-    return ((uint32_t)raw[9] << 24U) | ((uint32_t)raw[10] << 16U) |
-           ((uint32_t)raw[11] << 8U) | raw[12];
+    return ((uint32_t)raw[9] << 24U) | ((uint32_t)raw[10] << 16U) | ((uint32_t)raw[11] << 8U) |
+           raw[12];
 }
 
 static uint32_t fiat_v2_counter(const uint8_t raw[FIAT_V2_WIRE_BYTES]) {
@@ -146,11 +144,10 @@ static uint32_t fiat_v2_counter(const uint8_t raw[FIAT_V2_WIRE_BYTES]) {
         const uint32_t raw_cnt = ((uint32_t)raw[8] << 6U) | (uint32_t)(raw[9] >> 2U);
         return (~raw_cnt) & 0x3FFFU;
     }
-    const uint32_t raw_cnt =
-        ((uint32_t)(raw[7] & 0x3FU) << 5U) | (uint32_t)(raw[8] >> FIAT_V2_CNT_SHIFT);
+    const uint32_t raw_cnt = ((uint32_t)(raw[7] & 0x3FU) << 5U) |
+                             (uint32_t)(raw[8] >> FIAT_V2_CNT_SHIFT);
     return (~raw_cnt) & 0x7FFU;
 }
-
 
 static bool fiat_v2_frame_valid(const uint8_t raw[FIAT_V2_WIRE_BYTES]) {
     if(raw[0] != FIAT_V2_MARKER0 || raw[1] != FIAT_V2_MARKER1) {
@@ -182,9 +179,8 @@ static void fiat_v2_decode_fields(SubGhzProtocolDecoderFiatV2* instance) {
     instance->decoder.decode_count_bit = instance->generic.data_count_bit;
 }
 
-static bool fiat_v2_commit(
-    SubGhzProtocolDecoderFiatV2* instance,
-    const uint8_t raw[FIAT_V2_WIRE_BYTES]) {
+static bool
+    fiat_v2_commit(SubGhzProtocolDecoderFiatV2* instance, const uint8_t raw[FIAT_V2_WIRE_BYTES]) {
     if(!fiat_v2_frame_valid(raw)) {
         return false;
     }
@@ -254,10 +250,8 @@ static void fiat_v2_push_cell(SubGhzProtocolDecoderFiatV2* instance, bool level)
     fiat_v2_try_decode(instance);
 }
 
-static bool fiat_v2_feed_data_pulse(
-    SubGhzProtocolDecoderFiatV2* instance,
-    bool level,
-    uint32_t duration) {
+static bool
+    fiat_v2_feed_data_pulse(SubGhzProtocolDecoderFiatV2* instance, bool level, uint32_t duration) {
     if(fiat_v2_duration_is_short(duration)) {
         fiat_v2_push_cell(instance, level);
         return true;
@@ -279,7 +273,6 @@ static bool fiat_v2_feed_data_pulse(
 void* subghz_protocol_decoder_fiat_v2_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
     SubGhzProtocolDecoderFiatV2* instance = calloc(1, sizeof(SubGhzProtocolDecoderFiatV2));
-    furi_check(instance);
     instance->base.protocol = &fiat_v2_protocol;
     instance->generic.protocol_name = instance->base.protocol->name;
     subghz_protocol_decoder_fiat_v2_reset(instance);
@@ -287,7 +280,6 @@ void* subghz_protocol_decoder_fiat_v2_alloc(SubGhzEnvironment* environment) {
 }
 
 void subghz_protocol_decoder_fiat_v2_reset(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderFiatV2* instance = context;
 
     memset(instance->raw_data, 0, sizeof(instance->raw_data));
@@ -308,7 +300,6 @@ void subghz_protocol_decoder_fiat_v2_reset(void* context) {
 }
 
 void subghz_protocol_decoder_fiat_v2_feed(void* context, bool level, uint32_t duration) {
-    furi_check(context);
     SubGhzProtocolDecoderFiatV2* instance = context;
 
     switch(instance->decoder.parser_step) {
@@ -329,7 +320,6 @@ void subghz_protocol_decoder_fiat_v2_feed(void* context, bool level, uint32_t du
 }
 
 uint8_t subghz_protocol_decoder_fiat_v2_get_hash_data(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderFiatV2* instance = context;
     SubGhzBlockDecoder decoder = {
         .decode_data = instance->generic.data,
@@ -339,16 +329,10 @@ uint8_t subghz_protocol_decoder_fiat_v2_get_hash_data(void* context) {
            instance->button;
 }
 
-static bool fiat_v2_write_u32(FlipperFormat* format, const char* key, uint32_t value) {
-    return flipper_format_rewind(format) &&
-           flipper_format_insert_or_update_uint32(format, key, &value, 1U);
-}
-
 SubGhzProtocolStatus subghz_protocol_decoder_fiat_v2_serialize(
     void* context,
     FlipperFormat* flipper_format,
     SubGhzRadioPreset* preset) {
-    furi_check(context);
     SubGhzProtocolDecoderFiatV2* instance = context;
 
     SubGhzProtocolStatus ret =
@@ -357,12 +341,16 @@ SubGhzProtocolStatus subghz_protocol_decoder_fiat_v2_serialize(
         return ret;
     }
 
-    if(!fiat_v2_write_u32(flipper_format, FF_SERIAL, instance->generic.serial) ||
-       !fiat_v2_write_u32(flipper_format, FF_CNT, instance->generic.cnt) ||
-       !fiat_v2_write_u32(flipper_format, FIAT_V2_HOP_FIELD, instance->hop) ||
-       !fiat_v2_write_u32(flipper_format, FIAT_V2_BTN_FIELD, instance->button) ||
-       !flipper_format_rewind(flipper_format) ||
-       !flipper_format_insert_or_update_hex(
+    flipper_format_rewind(flipper_format);
+    flipper_format_delete_key(flipper_format, FIAT_V2_RAW_FIELD);
+
+    pp_flipper_update_or_insert_u32(flipper_format, FF_SERIAL, instance->generic.serial);
+    pp_flipper_update_or_insert_u32(flipper_format, FF_BTN, instance->generic.btn);
+    pp_flipper_update_or_insert_u32(flipper_format, FF_CNT, instance->generic.cnt);
+    pp_flipper_update_or_insert_u32(flipper_format, FIAT_V2_HOP_FIELD, instance->hop);
+    pp_flipper_update_or_insert_u32(flipper_format, FIAT_V2_BTN_FIELD, instance->button);
+
+    if(!flipper_format_insert_or_update_hex(
            flipper_format, FIAT_V2_RAW_FIELD, instance->raw_data, FIAT_V2_WIRE_BYTES)) {
         return SubGhzProtocolStatusErrorParserOthers;
     }
@@ -371,33 +359,31 @@ SubGhzProtocolStatus subghz_protocol_decoder_fiat_v2_serialize(
 
 SubGhzProtocolStatus
     subghz_protocol_decoder_fiat_v2_deserialize(void* context, FlipperFormat* flipper_format) {
-    furi_check(context);
     SubGhzProtocolDecoderFiatV2* instance = context;
 
-    SubGhzBlockGeneric candidate = instance->generic;
     SubGhzProtocolStatus ret = subghz_block_generic_deserialize_check_count_bit(
-        &candidate, flipper_format, subghz_protocol_fiat_v2_const.min_count_bit_for_found);
+        &instance->generic, flipper_format, subghz_protocol_fiat_v2_const.min_count_bit_for_found);
     if(ret != SubGhzProtocolStatusOk) {
         return ret;
     }
-    if(candidate.data_count_bit != FIAT_V2_LOGICAL_BITS) {
+    if(instance->generic.data_count_bit != FIAT_V2_LOGICAL_BITS) {
         return SubGhzProtocolStatusErrorValueBitCount;
     }
 
-    uint8_t raw[FIAT_V2_WIRE_BYTES];
-    if(!flipper_format_rewind(flipper_format) ||
-       !flipper_format_read_hex(flipper_format, FIAT_V2_RAW_FIELD, raw, sizeof(raw)) ||
-       !fiat_v2_frame_valid(raw)) {
-        return SubGhzProtocolStatusErrorParserOthers;
+    flipper_format_rewind(flipper_format);
+    if(flipper_format_read_hex(
+           flipper_format, FIAT_V2_RAW_FIELD, instance->raw_data, FIAT_V2_WIRE_BYTES)) {
+        if(!fiat_v2_frame_valid(instance->raw_data)) {
+            return SubGhzProtocolStatusErrorParserOthers;
+        }
+        fiat_v2_decode_fields(instance);
+        return SubGhzProtocolStatusOk;
     }
-    instance->generic = candidate;
-    memcpy(instance->raw_data, raw, sizeof(raw));
-    fiat_v2_decode_fields(instance);
-    return SubGhzProtocolStatusOk;
+
+    return SubGhzProtocolStatusErrorParserOthers;
 }
 
 void subghz_protocol_decoder_fiat_v2_get_string(void* context, FuriString* output) {
-    furi_check(context);
     SubGhzProtocolDecoderFiatV2* instance = context;
 
     furi_string_cat_printf(

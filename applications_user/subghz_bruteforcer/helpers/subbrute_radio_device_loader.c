@@ -26,7 +26,20 @@
 static bool subbrute_radio_device_loader_power_on(
     SubGhzRadioBroker* broker,
     const SubGhzRadioBrokerLease* lease) {
-    return subghz_radio_broker_external_power_on(broker, lease);
+    if(subghz_radio_broker_external_power_on(broker, lease)) {
+        return true;
+    }
+
+    // The broker retries OTG enable. Keep the 4.3 diagnostics for the case
+    // where the external radio still cannot be powered.
+    if(furi_hal_power_get_usb_voltage() < 4.5f) {
+        FURI_LOG_E(
+            TAG,
+            "Error power otg enable. BQ2589 check otg fault = %d",
+            furi_hal_power_check_otg_fault() ? 1 : 0);
+    }
+
+    return false;
 }
 
 /**

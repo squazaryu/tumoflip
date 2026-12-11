@@ -240,9 +240,10 @@ void subbrute_main_view_draw_is_ordinary_selected(Canvas* canvas, SubBruteMainVi
                                              ->types[model->selected_type]
                                              .attacks[position];
                 uint8_t current_repeat_count = model->repeat_values[attack];
-                uint8_t min_repeat_count = subbrute_protocol_repeats_count(attack);
+                uint8_t default_repeat_count = subbrute_protocol_repeats_count(attack);
 
-                if(current_repeat_count > min_repeat_count) {
+                // Show only when changed from protocol default
+                if(current_repeat_count != default_repeat_count) {
 #ifdef FW_ORIGIN_Official
                     canvas_set_font(canvas, FontSecondary);
 #else
@@ -250,8 +251,9 @@ void subbrute_main_view_draw_is_ordinary_selected(Canvas* canvas, SubBruteMainVi
 #endif
                     char buffer[10] = {0};
                     snprintf(buffer, sizeof(buffer), "x%d", current_repeat_count);
-                    uint8_t temp_x_offset_repeats =
-                        current_repeat_count <= SUBBRUTE_PROTOCOL_MAX_REPEATS ? 15 : 18;
+                    uint8_t temp_x_offset_repeats = current_repeat_count < 10  ? 15 :
+                                                    current_repeat_count < 100 ? 18 :
+                                                                                 22;
 
                     canvas_draw_str_aligned(
                         canvas,
@@ -307,8 +309,7 @@ bool subbrute_main_view_input_file_protocol(InputEvent* event, SubBruteMainView*
 
         updated = true;
     } else if(event->key == InputKeyOk) {
-      instance->callback(SubBruteCustomEventTypeIndexSelected,
-                         instance->context);
+        instance->callback(SubBruteCustomEventTypeIndexSelected, instance->context);
 
         updated = true;
     }
@@ -348,7 +349,6 @@ bool subbrute_main_view_input_ordinary_protocol(
     InputEvent* event,
     SubBruteMainView* instance,
     bool is_short) {
-
     uint8_t total = 0;
     if(instance->menu_level == SubBruteMenuLevelBrand) {
         total = SubBruteBrandCount;

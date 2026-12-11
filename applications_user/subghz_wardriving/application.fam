@@ -11,7 +11,8 @@ App(
     fap_icon_assets="ex_icons",
     sources=[
         "*.c",
-        "!subghz_wardriving_gps.c",
+        "!helpers/subghz_wardriving_gps.c",
+        "!helpers/subghz_wardriving_gps_rpc.c",
         "!minmea.c",
         "!ubox.c",
     ],

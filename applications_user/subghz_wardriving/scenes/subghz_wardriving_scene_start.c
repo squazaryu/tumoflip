@@ -15,7 +15,8 @@ void subghz_scene_start_on_enter(void* context) {
         subghz->state_notifications = SubGhzNotificationStateIDLE;
     }
 
-    subghz_wardriving_txrx_stop(subghz->txrx);
+    // Nothing on this screen decodes: hand the RX pipeline's heap back so
+    // whatever comes next (file browser, an active RPC session) can use it.
     subghz_wardriving_txrx_rx_pipeline_release(subghz->txrx);
 
     submenu_add_item(

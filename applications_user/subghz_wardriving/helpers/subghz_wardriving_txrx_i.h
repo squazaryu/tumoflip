@@ -4,9 +4,10 @@
 #include <subghz_radio_broker/subghz_radio_broker.h>
 
 struct SubGhzWarDrivingTxRx {
+    SubGhzWarDrivingWorker* worker;
+
     SubGhzRadioBroker* radio_broker;
     SubGhzRadioBrokerLease radio_lease;
-    SubGhzWorker* worker;
 
     SubGhzEnvironment* environment;
     SubGhzReceiver* receiver;
@@ -29,8 +30,11 @@ struct SubGhzWarDrivingTxRx {
 
     SubGhzTxRxNeedSaveCallback need_save_callback;
     void* need_save_context;
+    //TX of own fff_data, only that one may be saved back to file after TX
+    bool tx_from_internal_fff;
 
-    // Configuration survives release/recreation of the RX pipeline.
+    // Kept here so the lazily (re)allocated receiver can be restored to the
+    // filter/callback the app last asked for.
     SubGhzProtocolFlag filter;
     SubGhzReceiverCallback rx_callback;
     void* rx_callback_context;
