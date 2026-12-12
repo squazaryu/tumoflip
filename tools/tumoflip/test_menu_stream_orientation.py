@@ -14,9 +14,9 @@ import tempfile
 import unittest
 
 try:
-    from .test_main_menu_layouts import function_definition
+    from .test_main_menu_layouts import function_definition, menu_style_enum_c
 except ImportError:
-    from test_main_menu_layouts import function_definition
+    from test_main_menu_layouts import function_definition, menu_style_enum_c
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,10 +64,7 @@ typedef enum {
     CanvasOrientationHorizontal, CanvasOrientationHorizontalFlip,
     CanvasOrientationVertical, CanvasOrientationVerticalFlip,
 } CanvasOrientation;
-typedef enum {
-    MenuStyleList, MenuStyleWii, MenuStyleDsi, MenuStyleVertical,
-    MenuStyleWiiVertical, MenuStyleWiiClassic, MenuStyleCount,
-} MenuStyle;
+@MENU_STYLE_ENUM@
 enum { FontSecondary, ColorWhite, ColorBlack, AlignCenter, AlignBottom, AlignLeft };
 typedef struct {
     void (*callback)(uint8_t*, size_t, CanvasOrientation, void*);
@@ -130,6 +127,7 @@ static void menu_draw_list(Canvas* c, MenuModel* m) { (void)m; paint(c); }
 static void menu_draw_signal_matrix(Canvas* c, MenuModel* m) { (void)m; paint(c); }
 static void menu_draw_signal_rail(Canvas* c, MenuModel* m) { (void)m; paint(c); }
 static void menu_draw_wii_classic(Canvas* c, MenuModel* m) { (void)m; paint(c); }
+@UNLEASHED_DRAW_STUBS@
 static void u8g2_SendBuffer(int* fb) { (void)fb; }
 static void canvas_lock(Canvas* c) { (void)c; }
 static void canvas_unlock(Canvas* c) { (void)c; }
@@ -191,7 +189,16 @@ int main(void) {
     printf("orientation frames checked: %zu\n", receiver.frames);
     return 0;
 }
-""".replace("@FUNCTIONS@", functions)
+"""
+        stubs = "\n".join(
+            f"static void menu_draw_unleashed_{name}(Canvas* c, MenuModel* m) "
+            "{ (void)m; paint(c); }"
+            for name in ("ps4", "dsi", "c64", "compact", "coverflow", "grid", "macintosh", "3d")
+            if f"menu_draw_unleashed_{name}(" in functions
+        )
+        harness = (harness.replace("@MENU_STYLE_ENUM@", menu_style_enum_c())
+                   .replace("@UNLEASHED_DRAW_STUBS@", stubs)
+                   .replace("@FUNCTIONS@", functions))
         compiler = shutil.which("cc")
         self.assertIsNotNone(compiler, "host C compiler is required")
         with tempfile.TemporaryDirectory(prefix="menu-stream-orientation-") as temp:

@@ -27,6 +27,7 @@ import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MENU_SOURCE = REPO_ROOT / "applications/services/gui/modules/menu.c"
+UNLEASHED_RENDERERS = MENU_SOURCE.with_name("menu_unleashed_layouts_i.h")
 MENU_STYLE_HEADER = REPO_ROOT / "applications/services/gui/modules/menu_style.h"
 MENU_STYLE_SOURCE = REPO_ROOT / "applications/services/gui/modules/menu_style.c"
 DESKTOP_LOCK_MENU_SOURCE = (
@@ -54,6 +55,14 @@ VISIBLE_STYLE_NAMES = (
     "Side List",
     "Side Grid",
     "Wii",
+    "PS4",
+    "DSi",
+    "C64",
+    "Compact",
+    "CoverFlow",
+    "Grid",
+    "Macintosh",
+    "3D",
 )
 
 EXPECTED_DRAW_FUNCTIONS = (
@@ -63,11 +72,26 @@ EXPECTED_DRAW_FUNCTIONS = (
     "menu_draw_vertical",
     "menu_draw_wii_vertical",
     "menu_draw_wii_classic",
+    "menu_draw_unleashed_ps4",
+    "menu_draw_unleashed_dsi",
+    "menu_draw_unleashed_c64",
+    "menu_draw_unleashed_compact",
+    "menu_draw_unleashed_coverflow",
+    "menu_draw_unleashed_grid",
+    "menu_draw_unleashed_macintosh",
+    "menu_draw_unleashed_3d",
 )
 
 
 def source(path: Path) -> str:
     return path.read_text(encoding="utf-8")
+
+
+
+def menu_style_enum_c() -> str:
+    values = parse_enum_values(source(MENU_STYLE_HEADER))
+    entries = ", ".join(f"{name} = {value}" for name, value in values.items())
+    return f"typedef enum {{ {entries} }} MenuStyle;"
 
 
 def _matching_brace(contents: str, opening: int) -> int:
@@ -209,14 +233,23 @@ class MainMenuLayoutTest(unittest.TestCase):
         cls.menu = source(MENU_SOURCE)
         cls.style_header = source(MENU_STYLE_HEADER)
         cls.style_source = source(MENU_STYLE_SOURCE)
-        cls.functions = local_function_definitions(cls.menu)
+        renderer_source = source(UNLEASHED_RENDERERS) if UNLEASHED_RENDERERS.is_file() else ""
+        cls.functions = local_function_definitions(cls.menu + "\n" + renderer_source)
 
     def test_legacy_style_ids_and_one_byte_storage_remain_compatible(self) -> None:
         enum_values = parse_enum_values(self.style_header)
         for name, expected_id in LEGACY_STYLE_IDS.items():
             self.assertEqual(enum_values.get(name), expected_id)
         self.assertEqual(enum_values.get("MenuStyleWiiClassic"), 5)
-        self.assertEqual(enum_values.get("MenuStyleCount"), 6)
+        self.assertEqual(enum_values.get("MenuStylePs4"), 6)
+        self.assertEqual(enum_values.get("MenuStyleDsiOriginal"), 7)
+        self.assertEqual(enum_values.get("MenuStyleC64"), 8)
+        self.assertEqual(enum_values.get("MenuStyleCompact"), 9)
+        self.assertEqual(enum_values.get("MenuStyleCoverFlow"), 10)
+        self.assertEqual(enum_values.get("MenuStyleGrid"), 11)
+        self.assertEqual(enum_values.get("MenuStyleMacintosh"), 12)
+        self.assertEqual(enum_values.get("MenuStyle3d"), 13)
+        self.assertEqual(enum_values.get("MenuStyleCount"), 14)
         for contents in (self.style_header, self.style_source):
             self.assertIn("uint8_t style;", contents)
             self.assertIn("settings.style < MenuStyleCount", contents)
@@ -483,15 +516,7 @@ class MainMenuLayoutTest(unittest.TestCase):
             #include <stddef.h>
             #include <stdio.h>
 
-            typedef enum {{
-                MenuStyleList = 0,
-                MenuStyleWii = 1,
-                MenuStyleDsi = 2,
-                MenuStyleVertical = 3,
-                MenuStyleWiiVertical = 4,
-                MenuStyleWiiClassic = 5,
-                MenuStyleCount = 6,
-            }} MenuStyle;
+            {menu_style_enum_c()}
 
             typedef enum {{
                 InputKeyUp,
@@ -600,7 +625,7 @@ class MainMenuLayoutTest(unittest.TestCase):
                     InputKeyBack,
                 }};
 
-                for(size_t style = 0U; style < MenuStyleCount; style++) {{
+                for(size_t style = 0U; style <= MenuStyleWiiClassic; style++) {{
                     /*
                      * 0/1/2 exercise empty and degenerate menus; the complete
                      * 0..40 range also includes odd, partial-page, exact-page,
@@ -674,6 +699,51 @@ class MainMenuLayoutTest(unittest.TestCase):
                     }}
                 }}
 
+                /* Expected transitions from the Unleashed layout contracts. */
+                assert(menu_next_position(MenuStylePs4, InputKeyLeft, 0, 4) == 3);
+                assert(menu_next_position(MenuStylePs4, InputKeyUp, 2, 4) == 2);
+                assert(menu_next_position(MenuStyleDsiOriginal, InputKeyRight, 4, 5) == 0);
+                assert(menu_next_position(MenuStyleDsiOriginal, InputKeyDown, 1, 5) == 1);
+                assert(menu_next_position(MenuStyleCoverFlow, InputKeyLeft, 0, 8) == 7);
+                assert(menu_next_position(MenuStyleCoverFlow, InputKeyUp, 3, 8) == 3);
+                assert(menu_next_position(MenuStyle3d, InputKeyUp, 0, 7) == 6);
+                assert(menu_next_position(MenuStyle3d, InputKeyDown, 6, 7) == 0);
+                assert(menu_next_position(MenuStyle3d, InputKeyLeft, 3, 7) == 2);
+                assert(menu_next_position(MenuStyle3d, InputKeyRight, 3, 7) == 4);
+                assert(menu_next_position(MenuStyleC64, InputKeyLeft, 4, 7) == 6);
+                assert(menu_next_position(MenuStyleC64, InputKeyRight, 6, 7) == 1);
+                assert(menu_next_position(MenuStyleC64, InputKeyLeft, 4, 5) == 4);
+                assert(menu_next_position(MenuStyleC64, InputKeyDown, 9, 12) == 10);
+                assert(menu_next_position(MenuStyleC64, InputKeyUp, 0, 12) == 11);
+                assert(menu_next_position(MenuStyleCompact, InputKeyRight, 7, 10) == 9);
+                assert(menu_next_position(MenuStyleCompact, InputKeyLeft, 9, 10) == 1);
+                assert(menu_next_position(MenuStyleCompact, InputKeyRight, 7, 8) == 7);
+                assert(menu_next_position(MenuStyleCompact, InputKeyDown, 15, 17) == 16);
+                assert(menu_next_position(MenuStyleCompact, InputKeyUp, 0, 17) == 16);
+                assert(menu_next_position(MenuStyleGrid, InputKeyUp, 0, 18) == 10);
+                assert(menu_next_position(MenuStyleGrid, InputKeyDown, 10, 18) == 0);
+                assert(menu_next_position(MenuStyleGrid, InputKeyDown, 7, 18) == 12);
+                assert(menu_next_position(MenuStyleGrid, InputKeyDown, 12, 18) == 2);
+                assert(menu_next_position(MenuStyleGrid, InputKeyDown, 17, 18) == 17);
+                assert(menu_next_position(MenuStyleGrid, InputKeyRight, 17, 18) == 0);
+                assert(menu_next_position(MenuStyleMacintosh, InputKeyUp, 0, 8) == 6);
+                assert(menu_next_position(MenuStyleMacintosh, InputKeyUp, 1, 8) == 7);
+                assert(menu_next_position(MenuStyleMacintosh, InputKeyDown, 7, 8) == 1);
+                assert(menu_next_position(MenuStyleMacintosh, InputKeyDown, 5, 8) == 2);
+                assert(menu_next_position(MenuStyleMacintosh, InputKeyRight, 2, 8) == 3);
+                for(size_t style = MenuStylePs4; style < MenuStyleCount; ++style) {{
+                    for(size_t count = 0; count <= 45; ++count) {{
+                        for(size_t pos = 0; pos <= count; ++pos) {{
+                            for(size_t k = 0; k < sizeof(keys) / sizeof(keys[0]); ++k) {{
+                                const size_t next = menu_next_position(
+                                    (MenuStyle)style, keys[k], pos, count);
+                                assert(count ? next < count : !next);
+                                if(count && (keys[k] == InputKeyOk || keys[k] == InputKeyBack))
+                                    assert(next == pos % count);
+                            }}
+                        }}
+                    }}
+                }}
                 return 0;
             }}
             """
@@ -1087,15 +1157,7 @@ class RuntimeNavigationAndQuickSettingsTest(unittest.TestCase):
             #include <stdint.h>
             #include <string.h>
 
-            typedef enum {{
-                MenuStyleList = 0,
-                MenuStyleWii = 1,
-                MenuStyleDsi = 2,
-                MenuStyleVertical = 3,
-                MenuStyleWiiVertical = 4,
-                MenuStyleWiiClassic = 5,
-                MenuStyleCount = 6,
-            }} MenuStyle;
+            {menu_style_enum_c()}
 
             typedef enum {{
                 InputKeyUp,
