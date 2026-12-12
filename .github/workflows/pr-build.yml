@@ -246,6 +246,16 @@ jobs:
       - name: Validate normal updater physical C2 reserve and native resources
         run: toolchain/x86_64-linux/bin/python3 tools/tumoflip/validate_release.py --min-c2-gap 4096 --write-manifest
 
+      - name: Verify RAW Edit in the built F7 package
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_python=toolchain/x86_64-linux/bin/python3
+          version="$("$build_python" -c 'import json; print(json.load(open("build/f7-firmware-C/firmware.json"))["firmware_version"])')"
+          TUMOFLIP_PACKAGES_ZIP="dist/f7-C/f7-update-${version}/tumoflip-packages.zip" \
+            PYTHONPATH=.:tools/tumoflip "$build_python" -m unittest \
+            tools.tumoflip.test_saved_raw_edit_launch.SavedRawEditLaunchTests.test_built_package_contains_raw_edit_1_10_and_scene_matches
+
       - name: Validate selective Unleashed 095 adaptations
         run: python3 -m unittest tools.tumoflip.test_unleashed095_ir tools.tumoflip.test_unleashed095_save tools.tumoflip.test_unleashed095_rename tools.tumoflip.test_unleashed095_browser tools.tumoflip.test_proteco
 
@@ -301,8 +311,10 @@ jobs:
           toolchain/x86_64-linux/bin/python3 -m tools.tumoflip.render_nice_raw /tmp/nice-raw-native-ui
           toolchain/x86_64-linux/bin/python3 -m tools.tumoflip.render_manual_native /tmp/manual-native-ui
 
+      # Keep release-branch reviews validation-only. Ship installable assets
+      # through the separate release decision after device acceptance.
       - name: Upload firmware artifact
-        if: success()
+        if: success() && (github.event_name != 'pull_request' || !startsWith(github.base_ref, 'release/'))
         uses: actions/upload-artifact@v7
         with:
           name: tumoflip-fw-${{ steps.vars.outputs.dist }}

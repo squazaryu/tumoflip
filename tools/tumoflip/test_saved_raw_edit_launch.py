@@ -1,8 +1,13 @@
 """Verify the saved RAW handoff with synthetic files and no radio or real SD."""
 
-from pathlib import Path
+from io import BytesIO
+from pathlib import Path, PurePosixPath
+import json
+import os
 import re
+import struct
 import unittest
+import zipfile
 
 from tools.tumoflip.test_hotplug_assets import function
 from tools.tumoflip.test_nfc_completion_equality import native as run_c
@@ -11,6 +16,41 @@ from tools.tumoflip.test_nfc_completion_equality import native as run_c
 ROOT = Path(__file__).resolve().parents[2]
 SCENE = ROOT / "applications/main/subghz/scenes/subghz_scene_more_raw.c"
 EDITOR = ROOT / "applications_user/subghz_raw_edit/subghz_raw_edit.c"
+
+RAW_EDITOR_ARCHIVE_PATH = "apps/ARF Tools/subghz_raw_edit.fap"
+
+
+def _built_package_zip() -> Path | None:
+    configured = os.environ.get("TUMOFLIP_PACKAGES_ZIP")
+    if configured:
+        archive = Path(configured)
+        if not archive.is_file():
+            raise FileNotFoundError(f"TUMOFLIP_PACKAGES_ZIP does not exist: {archive}")
+        return archive
+
+    firmware_json = ROOT / "build/f7-firmware-C/firmware.json"
+    if not firmware_json.is_file():
+        return None
+    firmware = json.loads(firmware_json.read_text(encoding="utf-8"))
+    version = firmware["firmware_version"]
+    archive = ROOT / "dist/f7-C" / f"f7-update-{version}" / "tumoflip-packages.zip"
+    return archive if archive.is_file() else None
+
+
+def _fap_metadata(fap: bytes) -> tuple[int, str]:
+    from elftools.elf.elffile import ELFFile
+
+    elf = ELFFile(BytesIO(fap))
+    meta = elf.get_section_by_name(".fapmeta")
+    if elf.elfclass != 32 or not elf.little_endian or meta is None:
+        raise ValueError("RAW Edit must be a 32-bit little-endian ELF with .fapmeta")
+    manifest = meta.data()
+    magic, schema, _, _, target, _, version = struct.unpack_from("<IIHHHHI", manifest)
+    if (magic, schema, target) != (0x52474448, 1, 7):
+        raise ValueError("Wrong RAW Edit application manifest or F7 target")
+    name = manifest[20:52].split(b"\0", 1)[0].decode("ascii")
+    return version, name
+
 
 SCENE_FIXTURE = r'''
 #include <assert.h>
@@ -219,16 +259,17 @@ int main(void){
     char capture[80];strcpy(capture,capture_path);
     char previous[]="old";
     SubGhz s={.file_path=capture,.file_path_tmp=previous};
-    for(unsigned variant=0;variant<9;variant++){
+    for(unsigned variant=0;variant<10;variant++){
         key_state=variant==1?SubGhzRxKeyStateRAWMore:SubGhzRxKeyStateRAWLoad;
         present=variant!=2;plugin=variant==3;
         status=variant==4?FlipperApplicationPreloadStatusApiTooNew:FlipperApplicationPreloadStatusSuccess;
-        manifest.app_version=(1u<<16)|(variant==5?8u:9u);
+        manifest.app_version=(1u<<16)|(variant==0?10u:(variant==5?8u:9u));
         free_heap=variant==6?0:32768;max_block=variant==7?0:32768;
         strcpy(capture,variant==8?"/ext/Backup/Light.sub":capture_path);
         labels=0;subghz_scene_more_raw_on_enter(&s);
         assert(labels==(variant==0?63u:31u)&&!open_records&&!allocated);
     }
+    manifest.app_version=(1u<<16)|10u;
     strcpy(capture,capture_path);
     SceneManagerEvent edit={.type=SceneManagerEventTypeCustom,.event=5};
     restore=false;capture_exists=false;
@@ -245,6 +286,30 @@ int main(void){
     return 0;
 }
 ''')
+
+    def test_built_package_contains_raw_edit_1_10_and_scene_matches(self):
+        archive_path = _built_package_zip()
+        if archive_path is None:
+            self.skipTest("F7 package not built; set TUMOFLIP_PACKAGES_ZIP to require it")
+        with zipfile.ZipFile(archive_path) as archive:
+            matches = [
+                name
+                for name in archive.namelist()
+                if PurePosixPath(name).name == "subghz_raw_edit.fap"
+            ]
+            self.assertEqual(matches, [RAW_EDITOR_ARCHIVE_PATH])
+            app_version, app_name = _fap_metadata(archive.read(RAW_EDITOR_ARCHIVE_PATH))
+
+        self.assertEqual(app_version, 0x0001000A)
+        self.assertEqual(app_name, "Sub-GHz RAW Edit")
+
+        source = SCENE.read_text(encoding="utf-8")
+        match = re.search(
+            r"#define RAW_EDIT_VERSION \(\(1U << 16\) \| (\d+)U\)",
+            source,
+        )
+        self.assertIsNotNone(match)
+        self.assertEqual(int(match.group(1)), 10)
 
     def test_argument_dispatch_rejects_non_capture_paths_without_a_browser_fallback(self):
         source = EDITOR.read_text()
