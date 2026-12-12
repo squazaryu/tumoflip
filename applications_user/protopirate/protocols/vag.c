@@ -154,6 +154,7 @@ typedef struct SubGhzProtocolDecoderVAG {
     uint32_t serial;
     uint32_t cnt;
     uint8_t btn;
+    uint8_t btn_flags; // Receive diagnostics only.
     uint8_t check_byte;
     uint8_t key_idx;
     bool decrypted;
@@ -234,6 +235,7 @@ static void vag_fill_from_decrypted(
     instance->cnt = (uint32_t)dec[4] | ((uint32_t)dec[5] << 8) | ((uint32_t)dec[6] << 16);
 
     instance->btn = (dec[7] >> 4) & 0xF;
+    instance->btn_flags = dec[7] & 0x0F;
     instance->check_byte = dispatch_byte;
     instance->decrypted = true;
 }
@@ -261,6 +263,7 @@ static void vag_parse_data(SubGhzProtocolDecoderVAG* instance) {
     instance->serial = 0;
     instance->cnt = 0;
     instance->btn = 0;
+    instance->btn_flags = 0;
 
     uint8_t dispatch_byte = (uint8_t)(instance->key2_low & 0xFF);
     uint8_t key2_high = (uint8_t)((instance->key2_low >> 8) & 0xFF);
@@ -333,6 +336,7 @@ static void vag_parse_data(SubGhzProtocolDecoderVAG* instance) {
                     instance->cnt = (uint32_t)block_copy[4] | ((uint32_t)block_copy[5] << 8) |
                                     ((uint32_t)block_copy[6] << 16);
                     instance->btn = block_copy[7];
+                    instance->btn_flags = block_copy[7] & 0x0F;
                     instance->check_byte = dispatch_byte;
                     instance->key_idx = key_idx;
                     instance->decrypted = true;
@@ -495,6 +499,7 @@ static void vag_parse_data(SubGhzProtocolDecoderVAG* instance) {
     instance->serial = 0;
     instance->cnt = 0;
     instance->btn = 0;
+    instance->btn_flags = 0;
     instance->check_byte = 0;
     FURI_LOG_W(TAG, "VAG decryption failed for type %d", instance->vag_type);
 }
@@ -576,6 +581,7 @@ void subghz_protocol_decoder_vag_reset(void* context) {
     instance->serial = 0;
     instance->cnt = 0;
     instance->btn = 0;
+    instance->btn_flags = 0;
     instance->check_byte = 0;
     instance->key_idx = 0xFF;
 }
@@ -898,6 +904,10 @@ SubGhzProtocolStatus subghz_protocol_decoder_vag_serialize(
         FURI_LOG_I(TAG, "Wrote Type: %d", instance->vag_type);
 
         if(instance->decrypted) {
+            uint32_t flags = instance->btn_flags;
+            if(!flipper_format_write_uint32(flipper_format, "BtnFlags", &flags, 1)) {
+                return SubGhzProtocolStatusErrorParserOthers;
+            }
             pp_serialize_fields(
                 flipper_format,
                 PP_FIELD_SERIAL | PP_FIELD_BTN | PP_FIELD_CNT,
@@ -1503,7 +1513,8 @@ void subghz_protocol_decoder_vag_get_string(void* context, FuriString* output) {
             "%s %dbit\r\n"
             "Key1:%08lX%08lX\r\n"
             "Key2:%04X Btn:%0X - %s\r\n"
-            "Ser:%08lX Cnt:%06lX\r\n",
+            "Ser:%08lX Cnt:%06lX\r\n"
+            "Flags:0x%X",
             vehicle_name,
             instance->data_count_bit,
             (unsigned long)(key1 >> 32),
@@ -1512,7 +1523,8 @@ void subghz_protocol_decoder_vag_get_string(void* context, FuriString* output) {
             instance->btn,
             vag_button_name(instance->btn),
             (unsigned long)instance->serial,
-            (unsigned long)instance->cnt);
+            (unsigned long)instance->cnt,
+            (unsigned int)instance->btn_flags);
     } else {
         furi_string_cat_printf(
             output,
