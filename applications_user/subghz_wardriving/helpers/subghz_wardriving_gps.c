@@ -205,15 +205,19 @@ static void subghz_gps_init(
     subghz_gps->pins = pins;
     ubox_rx_init(&subghz_gps->ubox);
 
+    //Acquire the UART before starting the worker or exposing the handle. If the
+    //line is busy, fail closed and let the plugin caller clean up instead of
+    //furi_check aborting the whole FAP.
+    subghz_gps->serial_handle = furi_hal_serial_control_acquire(
+        pins == SubGhzGpsPinsLpuart ? FuriHalSerialIdLpuart : FuriHalSerialIdUsart);
+    if(!subghz_gps->serial_handle) return;
+
     subghz_gps->rx_stream = furi_stream_buffer_alloc(RX_BUF_SIZE, 1);
 
     subghz_gps->thread =
         furi_thread_alloc_ex("SubGhzGPSWorker", 1024, subghz_gps_uart_worker, subghz_gps);
     furi_thread_start(subghz_gps->thread);
 
-    subghz_gps->serial_handle = furi_hal_serial_control_acquire(
-        pins == SubGhzGpsPinsLpuart ? FuriHalSerialIdLpuart : FuriHalSerialIdUsart);
-    furi_check(subghz_gps->serial_handle);
     furi_hal_serial_init(subghz_gps->serial_handle, baudrate);
 
     furi_hal_serial_async_rx_start(

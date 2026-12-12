@@ -84,8 +84,30 @@ static bool flipper_format_insert_or_update_uint32(
     field(ff, key, false)->value = *data;
     return true;
 }
-static void pp_flipper_update_or_insert_u32(FlipperFormat* ff, const char* key, uint32_t value) {
-    (void)flipper_format_insert_or_update_uint32(ff, key, &value, 1);
+static bool flipper_format_update_uint32(
+    FlipperFormat* ff,
+    const char* key,
+    const uint32_t* data,
+    uint16_t count) {
+    assert(count == 1);
+    (void)count;
+    if (failed(ff, key)) return false;
+    for (unsigned i = 0; i < ff->count; i++) {
+        if (!strcmp(ff->fields[i].key, key)) {
+            ff->fields[i].value = *data;
+            return true;
+        }
+    }
+    return false;
+}
+static bool pp_flipper_update_or_insert_u32(
+    FlipperFormat* ff,
+    const char* key,
+    uint32_t value) {
+    if (!flipper_format_rewind(ff)) return false;
+    if (flipper_format_update_uint32(ff, key, &value, 1)) return true;
+    if (!flipper_format_rewind(ff)) return false;
+    return flipper_format_insert_or_update_uint32(ff, key, &value, 1);
 }
 static bool flipper_format_insert_or_update_hex(
     FlipperFormat* ff,
@@ -125,6 +147,15 @@ static SubGhzProtocolStatus subghz_block_generic_deserialize_check_count_bit(
     generic->data_count_bit = ff->bits;
     generic->data = ff->data;
     return ff->bits >= minimum ? SubGhzProtocolStatusOk : SubGhzProtocolStatusErrorValueBitCount;
+}
+
+static void flipper_format_delete_key(FlipperFormat* ff, const char* key) {
+    for (unsigned i = 0; i < ff->count; i++) {
+        if (!strcmp(ff->fields[i].key, key)) {
+            ff->fields[i] = ff->fields[--ff->count];
+            return;
+        }
+    }
 }
 
 /* PRODUCTION */

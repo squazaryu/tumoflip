@@ -46,7 +46,7 @@ int main(void){WifiMarauderApp app={true,NULL,"wardrive",NULL};InputEvent e={Inp
 typedef enum{NO_ARGS,INPUT_ARGS,TOGGLE_ARGS}InputArgs;
 typedef enum{FOCUS_CONSOLE_START,FOCUS_CONSOLE_END,FOCUS_CONSOLE_TOGGLE}FocusConsole;
 enum{NO_TIP,SHOW_STOPSCAN_TIP};
-''' + table + '\n#define NUM_MENU_ITEMS ' + count + r'''
+''' + f'#define NUM_MENU_ITEMS {count}\n' + table + r'''
 int main(void){
  assert(sizeof(items)/sizeof(items[0])==NUM_MENU_ITEMS);
  bool recon=false,protocol=false,remote=false,track=false;

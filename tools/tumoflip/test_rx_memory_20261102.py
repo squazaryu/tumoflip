@@ -165,7 +165,7 @@ int main(void) {
     def test_wardriving_checks_fragmentation_and_raw_peak_not_only_total_heap(self):
         text=(ROOT/'applications_user/subghz_wardriving/subghz_wardriving_history.c').read_text()
         helper=''
-        signature='static bool subghz_wardriving_history_has_room('
+        signature='static bool subghz_wardriving_history_has_room_for('
         if signature in text:helper=function(text,signature)
         constants='\n'.join(re.findall(r'^#define SUBGHZ_HISTORY_.*$',text,re.M))
         native(r'''
@@ -177,11 +177,11 @@ enum{SubGhzProtocolTypeStatic,SubGhzProtocolTypeBinRAW};
 static size_t heap,largest;
 static size_t memmgr_get_free_heap(void){return heap;}
 static size_t __attribute__((unused)) memmgr_heap_get_max_free_block(void){return largest;}
-static bool subghz_wardriving_history_has_room(uint8_t);
+static bool subghz_wardriving_history_has_room_for(uint8_t type, size_t slack);
 ''' + constants + '\n' + helper + r'''
-int main(void){heap=50000;largest=20000;assert(subghz_wardriving_history_has_room(SubGhzProtocolTypeStatic));assert(subghz_wardriving_history_has_room(SubGhzProtocolTypeBinRAW));
- heap=4000;assert(!subghz_wardriving_history_has_room(SubGhzProtocolTypeStatic));heap=10000;assert(!subghz_wardriving_history_has_room(SubGhzProtocolTypeBinRAW));
- heap=50000;largest=1000;assert(!subghz_wardriving_history_has_room(SubGhzProtocolTypeStatic));largest=5000;assert(!subghz_wardriving_history_has_room(SubGhzProtocolTypeBinRAW));return 0;}
+int main(void){heap=50000;largest=20000;assert(subghz_wardriving_history_has_room_for(SubGhzProtocolTypeStatic,0));assert(subghz_wardriving_history_has_room_for(SubGhzProtocolTypeBinRAW,0));
+ heap=4000;assert(!subghz_wardriving_history_has_room_for(SubGhzProtocolTypeStatic,0));heap=10000;assert(!subghz_wardriving_history_has_room_for(SubGhzProtocolTypeBinRAW,0));
+ heap=50000;largest=1000;assert(!subghz_wardriving_history_has_room_for(SubGhzProtocolTypeStatic,0));largest=5000;assert(!subghz_wardriving_history_has_room_for(SubGhzProtocolTypeBinRAW,0));return 0;}
 ''')
 
 

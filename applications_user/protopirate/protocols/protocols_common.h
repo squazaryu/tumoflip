@@ -30,7 +30,7 @@ bool pp_preset_name_is_custom_marker(const char* preset_name);
 const char* pp_get_short_preset_name(const char* preset_name);
 bool pp_parse_hex_u64_strict(const char* str, uint64_t* out_key);
 bool pp_flipper_read_hex_u64(FlipperFormat* flipper_format, const char* key, uint64_t* out_key);
-void pp_flipper_update_or_insert_u32(
+bool pp_flipper_update_or_insert_u32(
     FlipperFormat* flipper_format,
     const char* key,
     uint32_t value);

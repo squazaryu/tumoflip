@@ -78,15 +78,14 @@ bool pp_flipper_read_hex_u64(FlipperFormat* flipper_format, const char* key, uin
     return ok;
 }
 
-void pp_flipper_update_or_insert_u32(
+bool pp_flipper_update_or_insert_u32(
     FlipperFormat* flipper_format,
     const char* key,
     uint32_t value) {
-    flipper_format_rewind(flipper_format);
-    if(!flipper_format_update_uint32(flipper_format, key, &value, 1)) {
-        flipper_format_rewind(flipper_format);
-        flipper_format_insert_or_update_uint32(flipper_format, key, &value, 1);
-    }
+    if(!flipper_format_rewind(flipper_format)) return false;
+    if(flipper_format_update_uint32(flipper_format, key, &value, 1)) return true;
+    if(!flipper_format_rewind(flipper_format)) return false;
+    return flipper_format_insert_or_update_uint32(flipper_format, key, &value, 1);
 }
 
 SubGhzProtocolStatus pp_verify_protocol_name(FlipperFormat* ff, const char* expected_name) {

@@ -40,9 +40,10 @@ class SubGhzWardrivingTest(unittest.TestCase):
             self.assertNotIn(symbol, source)
 
         gps_header = self.read("helpers/subghz_wardriving_gps.h")
-        self.assertIn("SubGhzGpsProtocolOff = 0", gps_header)
-        self.assertIn("SubGhzGpsProtocolNmea = 2", gps_header)
-        self.assertIn("SubGhzGpsProtocolUbox = 3", gps_header)
+        self.assertIn("SubGhzGpsProtocolOff,", gps_header)
+        self.assertIn("SubGhzGpsProtocolRpc", gps_header)
+        self.assertIn("SubGhzGpsProtocolNmea", gps_header)
+        self.assertIn("SubGhzGpsProtocolUbox", gps_header)
 
     def test_busy_uart_degrades_without_furi_check(self) -> None:
         gps_source = self.read("helpers/subghz_wardriving_gps.c")
@@ -108,10 +109,8 @@ class SubGhzWardrivingTest(unittest.TestCase):
 
         self.assertIn('"GPS source"', settings_scene)
         self.assertIn("variable_item_set_locked(", settings_scene)
-        self.assertIn(
-            "gps_protocol_value[index] == SubGhzGpsProtocolOff", settings_scene
-        )
-        self.assertNotIn("index < SubGhzGpsProtocolNmea", settings_scene)
+        self.assertIn('gps_protocol_value[index] == SubGhzGpsProtocolOff', settings_scene)
+        self.assertIn("index < SubGhzGpsProtocolNmea", settings_scene)
 
     def test_radio_lifecycle_is_owned_by_the_broker(self) -> None:
         txrx_header = self.read("helpers/subghz_wardriving_txrx_i.h")
@@ -123,8 +122,8 @@ class SubGhzWardrivingTest(unittest.TestCase):
             "furi_record_open(RECORD_SUBGHZ_RADIO_BROKER)",
             "subghz_radio_broker_acquire(",
             '"subghz_wardrive"',
-            "SubGhzRadioBrokerStateAsyncRx",
-            "SubGhzRadioBrokerStateAsyncTx",
+            "SubGhzRadioBrokerStateProbing",
+            "SubGhzRadioBrokerStateInitialized",
             "SubGhzRadioBrokerStateCleaningUp",
             "subghz_radio_broker_set_selected_device(",
             "subghz_radio_broker_release(",

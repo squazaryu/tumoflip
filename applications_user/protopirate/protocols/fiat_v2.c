@@ -344,11 +344,13 @@ SubGhzProtocolStatus subghz_protocol_decoder_fiat_v2_serialize(
     flipper_format_rewind(flipper_format);
     flipper_format_delete_key(flipper_format, FIAT_V2_RAW_FIELD);
 
-    pp_flipper_update_or_insert_u32(flipper_format, FF_SERIAL, instance->generic.serial);
-    pp_flipper_update_or_insert_u32(flipper_format, FF_BTN, instance->generic.btn);
-    pp_flipper_update_or_insert_u32(flipper_format, FF_CNT, instance->generic.cnt);
-    pp_flipper_update_or_insert_u32(flipper_format, FIAT_V2_HOP_FIELD, instance->hop);
-    pp_flipper_update_or_insert_u32(flipper_format, FIAT_V2_BTN_FIELD, instance->button);
+    if (!pp_flipper_update_or_insert_u32(flipper_format, FF_SERIAL, instance->generic.serial) ||
+        !pp_flipper_update_or_insert_u32(flipper_format, FF_BTN, instance->generic.btn) ||
+        !pp_flipper_update_or_insert_u32(flipper_format, FF_CNT, instance->generic.cnt) ||
+        !pp_flipper_update_or_insert_u32(flipper_format, FIAT_V2_HOP_FIELD, instance->hop) ||
+        !pp_flipper_update_or_insert_u32(flipper_format, FIAT_V2_BTN_FIELD, instance->button)) {
+        return SubGhzProtocolStatusErrorParserOthers;
+    }
 
     if(!flipper_format_insert_or_update_hex(
            flipper_format, FIAT_V2_RAW_FIELD, instance->raw_data, FIAT_V2_WIRE_BYTES)) {
@@ -361,22 +363,24 @@ SubGhzProtocolStatus
     subghz_protocol_decoder_fiat_v2_deserialize(void* context, FlipperFormat* flipper_format) {
     SubGhzProtocolDecoderFiatV2* instance = context;
 
+    SubGhzProtocolDecoderFiatV2 parsed = *instance;
     SubGhzProtocolStatus ret = subghz_block_generic_deserialize_check_count_bit(
-        &instance->generic, flipper_format, subghz_protocol_fiat_v2_const.min_count_bit_for_found);
+        &parsed.generic, flipper_format, subghz_protocol_fiat_v2_const.min_count_bit_for_found);
     if(ret != SubGhzProtocolStatusOk) {
         return ret;
     }
-    if(instance->generic.data_count_bit != FIAT_V2_LOGICAL_BITS) {
+    if(parsed.generic.data_count_bit != FIAT_V2_LOGICAL_BITS) {
         return SubGhzProtocolStatusErrorValueBitCount;
     }
 
     flipper_format_rewind(flipper_format);
     if(flipper_format_read_hex(
-           flipper_format, FIAT_V2_RAW_FIELD, instance->raw_data, FIAT_V2_WIRE_BYTES)) {
-        if(!fiat_v2_frame_valid(instance->raw_data)) {
+           flipper_format, FIAT_V2_RAW_FIELD, parsed.raw_data, FIAT_V2_WIRE_BYTES)) {
+        if(!fiat_v2_frame_valid(parsed.raw_data)) {
             return SubGhzProtocolStatusErrorParserOthers;
         }
-        fiat_v2_decode_fields(instance);
+        fiat_v2_decode_fields(&parsed);
+        *instance = parsed;
         return SubGhzProtocolStatusOk;
     }
 

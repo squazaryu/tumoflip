@@ -184,10 +184,17 @@ SubGhzGPS* subghz_gps_plugin_init(
             uint32_t baudrate,
             SubGhzGpsPins pins) = app_descriptor->entry_point;
 
-        SubGhzGPS* subghz_gps = malloc(sizeof(SubGhzGPS));
+        SubGhzGPS* subghz_gps = calloc(1, sizeof(SubGhzGPS));
         subghz_gps->plugin_app = plugin_app;
         subghz_gps->baudrate = baudrate;
         subghz_gps_init(subghz_gps, protocol, baudrate, pins);
+        if(!subghz_gps->serial_handle) {
+            subghz_gps->deinit(subghz_gps);
+            free(subghz_gps);
+            flipper_application_free(plugin_app);
+            furi_record_close(RECORD_STORAGE);
+            return NULL;
+        }
         return subghz_gps;
 
     } while(false);

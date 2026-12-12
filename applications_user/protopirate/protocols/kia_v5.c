@@ -634,8 +634,14 @@ SubGhzProtocolStatus kia_protocol_decoder_v5_serialize(
 SubGhzProtocolStatus
     kia_protocol_decoder_v5_deserialize(void* context, FlipperFormat* flipper_format) {
     SubGhzProtocolDecoderKiaV5* instance = context;
-    return subghz_block_generic_deserialize_check_count_bit(
+    SubGhzProtocolStatus ret = subghz_block_generic_deserialize_check_count_bit(
         &instance->generic, flipper_format, kia_protocol_v5_const.min_count_bit_for_found);
+    if(ret == SubGhzProtocolStatusOk &&
+       instance->generic.data_count_bit != 64U &&
+       instance->generic.data_count_bit != 67U) {
+        ret = SubGhzProtocolStatusErrorParserBitCount;
+    }
+    return ret;
 }
 
 void kia_protocol_decoder_v5_get_string(void* context, FuriString* output) {

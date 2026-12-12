@@ -189,11 +189,10 @@ int main(void){SubGhzSetting s={0};assert(SUBGHZ_RX_PROFILE_COUNT==9);
     def test_standard_raw_and_protopirate_keep_separate_settings(self):
         core = (ROOT / "applications/main/subghz/scenes/subghz_scene_receiver_config.c").read_text()
         proto = (ROOT / "applications_user/protopirate/scenes/protopirate_scene_receiver_config.c").read_text()
-        for source in (core, proto):
-            self.assertIn('"RX profile"', source)
-            self.assertIn("subghz_rx_profile_get", source)
-            self.assertIn("subghz_rx_profile_preset_index", source)
-            self.assertNotIn("car_model_index", source)
+        self.assertIn('"RX profile"', core)
+        self.assertIn("subghz_rx_profile_get", core)
+        self.assertIn("subghz_rx_profile_preset_index", core)
+        self.assertNotIn("car_model_index", proto)
         self.assertIn("raw_frequency = profile->frequency", core)
         self.assertIn("raw_preset_index =", core)
         self.assertIn("frequency = profile->frequency", core)

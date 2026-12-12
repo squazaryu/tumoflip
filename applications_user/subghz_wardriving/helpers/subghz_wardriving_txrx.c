@@ -216,6 +216,7 @@ void subghz_wardriving_txrx_free(SubGhzWarDrivingTxRx* instance) {
     furi_assert(instance);
 
     subghz_wardriving_txrx_stop(instance);
+    subghz_wardriving_txrx_rx_pipeline_release(instance);
     subghz_wardriving_txrx_tx_block_wanted = 0;
     subghz_wardriving_txrx_tx_block_drop();
 
@@ -229,9 +230,6 @@ void subghz_wardriving_txrx_free(SubGhzWarDrivingTxRx* instance) {
     subghz_radio_broker_release(instance->radio_broker, &instance->radio_lease);
     furi_record_close(RECORD_SUBGHZ_RADIO_BROKER);
 
-    if(instance->worker) subghz_wardriving_worker_free(instance->worker);
-    if(instance->receiver) subghz_receiver_free(instance->receiver);
-    if(instance->environment) subghz_environment_free(instance->environment);
     flipper_format_free(instance->fff_data);
     furi_string_free(instance->preset->name);
     subghz_setting_free(instance->setting);
@@ -559,11 +557,11 @@ void subghz_wardriving_txrx_rx_start(SubGhzWarDrivingTxRx* instance) {
     // A send that ended on a tight heap can leave the block untaken. Everything it used is
     // back by now, so this is the moment to try again rather than go without it all session
     subghz_wardriving_txrx_tx_block_take(subghz_wardriving_txrx_tx_block_wanted);
-    subghz_wardriving_txrx_begin(
-        instance,
-        subghz_setting_get_preset_data_by_name(
-            subghz_wardriving_txrx_get_setting(instance),
-            furi_string_get_cstr(instance->preset->name)));
+    uint8_t* preset_data = subghz_setting_get_preset_data_by_name(
+        subghz_wardriving_txrx_get_setting(instance),
+        furi_string_get_cstr(instance->preset->name));
+    if(!preset_data) return;
+    subghz_wardriving_txrx_begin(instance, preset_data);
     subghz_wardriving_txrx_rx(instance, instance->preset->frequency);
 }
 

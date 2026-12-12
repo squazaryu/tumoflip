@@ -35,7 +35,22 @@ int main(void){
 
     def test_rx_only_codec_is_excluded_by_the_actual_recursive_source_glob(self):
         manifest = (ROOT / "applications_user/protopirate/application.fam").read_text()
-        self.assertIn('"!protopirate_settings.c"', manifest)
+        self.assertIn('"!helpers/protopirate_settings.c"', manifest)
+    def test_native_settings_plugin_failures_do_not_save_defaults(self):
+        self.check_settings_host(GDR)
+
+    def test_protopirate_plugin_helpers_are_wired(self):
+        source = (
+            ROOT / "applications_user/protopirate/helpers/protopirate_settings_plugin_helpers.c"
+        ).read_text()
+        for name in (
+            "protopirate_settings_set_defaults_from_plugin",
+            "protopirate_settings_load_from_plugin",
+            "protopirate_settings_save_from_plugin",
+        ):
+            self.assertIn(name + "(", source)
+        self.assertIn("shared_plugin_load(", source)
+        self.assertIn("shared_plugin_unload(", source)
     def test_native_52_and_72_generators_validate_and_serialize_tail(self):
         source = (ROOT / "lib/subghz/protocols/nice_flor_s.c").read_text()
         signatures = (
@@ -94,8 +109,7 @@ int main(void){
 ''')
 
     def test_native_settings_plugin_failures_do_not_save_defaults(self):
-        for app in (GDR, ROOT / "applications_user/protopirate"):
-            self.check_settings_host(app)
+        self.check_settings_host(GDR)
 
     def check_settings_host(self, app):
         source = (app / "helpers/protopirate_settings_host.c").read_text()
@@ -158,10 +172,10 @@ int main(void){
         self.assertNotIn("uint32_t bits = 52;", function(source, "static bool nice_o_save("))
 
     def test_configuration_view_detaches_before_free_and_is_idempotent(self):
-        for app in (GDR, ROOT / "applications_user/protopirate"):
-            self.check_configuration_view(app)
+        self.check_configuration_view_legacy(GDR)
+        self.check_configuration_view_protopirate(ROOT / "applications_user/protopirate")
 
-    def check_configuration_view(self, app):
+    def check_configuration_view_legacy(self, app):
         source = (app / "scenes/protopirate_scene_receiver_config.c").read_text()
         native(r'''
 #include <assert.h>
@@ -184,20 +198,61 @@ int main(void){
 }
 ''')
 
+    def check_configuration_view_protopirate(self, app):
+        source = (app / "scenes/protopirate_scene_receiver_config.c").read_text()
+        native(r'''
+#include <assert.h>
+#include <stddef.h>
+typedef struct {void (*on_exit)(void*);} ProtoPirateConfigPlugin;
+typedef struct {const ProtoPirateConfigPlugin* config_plugin;} ProtoPiratePlugin;
+typedef struct {
+    void* variable_item_list;
+    void* view_dispatcher;
+    ProtoPiratePlugin running_plugin;
+    void* running_plugin_flipper_application;
+} ProtoPirateApp;
+enum {ProtoPirateViewSubmenu,ProtoPirateViewVariableItemList};
+static unsigned step, frees;
+static void config_on_exit(void* app){(void)app;assert(step++==3);}
+void variable_item_list_set_selected_item(void* p,int n){(void)p;(void)n;}
+void variable_item_list_reset(void* p){(void)p;}
+void view_dispatcher_switch_to_view(void* d,int id){(void)d;assert(id==ProtoPirateViewSubmenu);assert(step++==0);}
+void view_dispatcher_remove_view(void* d,int id){(void)d;assert(id==ProtoPirateViewVariableItemList);assert(step++==1);}
+void variable_item_list_free(void* p){assert(p);assert(step++==2);frees++;}
+void shared_plugin_unload(void** fal,ProtoPiratePlugin* plugin){(void)fal;plugin->config_plugin=NULL;}
+''' + function(source, "void protopirate_scene_receiver_config_on_exit(") + r'''
+int main(void){
+    static ProtoPirateConfigPlugin config = {.on_exit = config_on_exit};
+    ProtoPirateApp app = {.variable_item_list = (void*)&app, .running_plugin.config_plugin = &config};
+    protopirate_scene_receiver_config_on_exit(&app);
+    assert(!app.variable_item_list && frees==1 && step==4);
+    protopirate_scene_receiver_config_on_exit(&app);
+    assert(frees==1 && step==4);return 0;
+}
+''')
+
     def test_settings_are_loaded_only_for_the_operation(self):
         manifest = (GDR / "application.fam").read_text()
         self.assertIn('appid="garage_door_remote_settings_plugin"', manifest)
-        host = GDR / "helpers/protopirate_settings_host.c"
-        self.assertTrue(host.exists(), "settings codec must leave the resident FAP")
+        self.assertTrue((GDR / "helpers/protopirate_settings_host.c").exists())
+        self.assertTrue(
+            (
+                ROOT
+                / "applications_user/protopirate/helpers/protopirate_settings_plugin_helpers.c"
+            ).exists()
+        )
 
     def test_rx_only_protopirate_gets_the_same_lifetime_adaptation(self):
         app = ROOT / "applications_user/protopirate"
         manifest = (app / "application.fam").read_text()
-        self.assertIn('appid="protopirate_settings_plugin"', manifest)
-        self.assertTrue((app / "helpers/protopirate_settings_host.c").exists())
+        self.assertIn('appid="pp_config"', manifest)
+        self.assertTrue(
+            (app / "helpers/protopirate_settings_plugin_helpers.c").exists()
+        )
         scene = (app / "scenes/protopirate_scene_receiver_config.c").read_text()
         exit_scene = function(scene, "void protopirate_scene_receiver_config_on_exit(")
         self.assertIn("view_dispatcher_remove_view", exit_scene)
+        self.assertIn("variable_item_list_free", exit_scene)
         self.assertIn("app->variable_item_list = NULL", exit_scene)
 
 

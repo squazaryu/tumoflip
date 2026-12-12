@@ -44,8 +44,11 @@ void protopirate_scene_receiver_config_on_exit(void* context) {
     ProtoPirateApp* app = context;
 
     //Remove the View, and switch back to main menu view so the app wont close.
+    if(!app->variable_item_list) return;
     view_dispatcher_switch_to_view(app->view_dispatcher, ProtoPirateViewSubmenu);
     view_dispatcher_remove_view(app->view_dispatcher, ProtoPirateViewVariableItemList);
+    variable_item_list_free(app->variable_item_list);
+    app->variable_item_list = NULL;
 
     //Let the plugin clean up properly.
     app->running_plugin.config_plugin->on_exit(app);
