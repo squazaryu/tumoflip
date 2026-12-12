@@ -102,12 +102,12 @@
       "upstreamCommit": "95e629eff960c71754d0a2768a54883df066a588"
     },
     {
-      "appId": "subghz_raw_edit",
-      "localSourcePath": "applications_user/subghz_raw_edit",
-      "implementationCommit": "35554da4aff2bf4a2ed1b6b151a3c96e642af5e7",
-      "upstreamRepository": "https://github.com/Lechnio/SubGHz-RAW-Edit.git",
-      "upstreamRef": "refs/heads/main",
-      "upstreamCommit": "d60ee2a34fa87b89c99f1ba9056737765f9f921f"
+      "appId": "usb_cdrom",
+      "localSourcePath": "applications_user/usb_cdrom",
+      "implementationCommit": "f27b3cf7878d29ee53c285d8998d4bb307a2183a",
+      "upstreamRepository": "https://github.com/xMasterX/all-the-plugins.git",
+      "upstreamRef": "release-source",
+      "upstreamCommit": "ac2138f0502039cf215b4bdbb7d12e7a9fe9d2b3"
     },
     {
       "appId": "nearby_files",
