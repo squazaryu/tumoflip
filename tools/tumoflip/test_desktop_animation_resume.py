@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "scripts"))
+sys.path[:0] = [str(REPO_ROOT), str(REPO_ROOT / "scripts")]
 
 from flipper.assets.dolphin import (  # noqa: E402
     FRAME_BUNDLE_FILENAME,
@@ -17,9 +17,75 @@ from flipper.assets.dolphin import (  # noqa: E402
     FRAME_BUNDLE_VERSION,
     _write_frame_bundle,
 )
+from tools.tumoflip.test_hotplug_assets import function, run_c  # noqa: E402
 
 
 class DesktopAnimationResumeTest(unittest.TestCase):
+    def test_sd_levelup_sequences_are_ineligible_for_wallpaper_rotation(self) -> None:
+        source = (
+            REPO_ROOT / "applications/services/desktop/animations/animation_manager.c"
+        ).read_text(encoding="utf-8")
+        production = function(
+            source,
+            "static bool animation_manager_is_idle_candidate(\n"
+            "    const DesktopProfile* profile,\n"
+            "    const StorageAnimationManifestInfo* info,\n"
+            "    const DolphinStats* stats) {",
+        )
+        definitions = "\n".join(
+            line
+            for line in source.splitlines()
+            if line.startswith(("#define LEVELUP", "#define BAD_BATTERY", "#define NO_SD"))
+        )
+        run_c(
+            r"""
+#include <assert.h>
+#include <stdbool.h>
+#include <string.h>
+typedef struct { const char* name; } StorageAnimationManifestInfo;
+typedef struct { bool matches_manifest; } DolphinStats;
+typedef struct { bool active; const char* selected; } DesktopProfile;
+static bool desktop_profile_is_active(const DesktopProfile* profile) {
+    return profile->active;
+}
+static bool desktop_profile_contains(const DesktopProfile* profile, const char* name) {
+    return !profile->selected || strcmp(profile->selected, name) == 0;
+}
+static bool animation_manager_is_valid_idle_animation(
+    const StorageAnimationManifestInfo* info, const DolphinStats* stats) {
+    assert(info->name);
+    return stats->matches_manifest;
+}
+"""
+            + definitions
+            + "\n"
+            + production
+            + r"""
+int main(void) {
+    const char* reserved[] = {"Levelup1_128x64", "Levelup2_128x64"};
+    const DesktopProfile all = { .active = true };
+    const DolphinStats eligible = { .matches_manifest = true };
+    const DolphinStats ineligible = {0};
+    for (unsigned i = 0; i < sizeof(reserved) / sizeof(reserved[0]); ++i) {
+        const StorageAnimationManifestInfo levelup = { .name = reserved[i] };
+        const DesktopProfile explicit = { .active = true, .selected = reserved[i] };
+        assert(!animation_manager_is_idle_candidate(NULL, &levelup, &eligible));
+        assert(!animation_manager_is_idle_candidate(&all, &levelup, &eligible));
+        assert(!animation_manager_is_idle_candidate(&explicit, &levelup, &eligible));
+    }
+    const StorageAnimationManifestInfo wallpaper = { .name = "Levelup1_128x64_Custom" };
+    const DesktopProfile explicit = { .active = true, .selected = wallpaper.name };
+    assert(animation_manager_is_idle_candidate(NULL, &wallpaper, &eligible));
+    assert(!animation_manager_is_idle_candidate(NULL, &wallpaper, &ineligible));
+    assert(animation_manager_is_idle_candidate(&all, &wallpaper, &ineligible));
+    assert(animation_manager_is_idle_candidate(&explicit, &wallpaper, &ineligible));
+    const StorageAnimationManifestInfo no_sd = { .name = NO_SD_ANIMATION_NAME };
+    assert(!animation_manager_is_idle_candidate(&all, &no_sd, &ineligible));
+    return 0;
+}
+"""
+        )
+
     def test_freeze_keeps_a_bounded_preview_from_the_visible_frame(self) -> None:
         source = (
             REPO_ROOT

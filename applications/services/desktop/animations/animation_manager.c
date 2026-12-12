@@ -77,17 +77,11 @@ static void animation_manager_replace_current_animation(
     StorageAnimation* storage_animation);
 static void animation_manager_start_new_idle(AnimationManager* animation_manager);
 static bool animation_manager_check_blocking(AnimationManager* animation_manager);
-static bool animation_manager_is_valid_idle_animation(
-    const StorageAnimationManifestInfo* info,
-    const DolphinStats* stats);
 static bool animation_manager_is_idle_candidate(
-    const AnimationManager* animation_manager,
+    const DesktopProfile* profile,
     const StorageAnimationManifestInfo* info,
     const DolphinStats* stats);
 static bool animation_manager_reload_profile(AnimationManager* animation_manager);
-static bool animation_manager_profile_allows(
-    const AnimationManager* animation_manager,
-    const char* animation_name);
 static uint32_t animation_manager_get_idle_duration(
     const AnimationManager* animation_manager,
     const BubbleAnimation* animation);
@@ -208,7 +202,8 @@ void animation_manager_check_blocking_process(AnimationManager* animation_manage
 
             const StorageAnimationManifestInfo* manifest_info =
                 animation_storage_get_meta(animation_manager->current_animation);
-            if(!animation_manager_is_idle_candidate(animation_manager, manifest_info, &stats)) {
+            if(!animation_manager_is_idle_candidate(
+                   animation_manager->desktop_profile, manifest_info, &stats)) {
                 animation_manager_start_new_idle(animation_manager);
             }
         }
@@ -445,26 +440,22 @@ static bool animation_manager_is_valid_idle_animation(
     return result;
 }
 
-static bool animation_manager_profile_allows(
-    const AnimationManager* animation_manager,
-    const char* animation_name) {
-    furi_assert(animation_manager);
-    furi_assert(animation_name);
-
-    return !desktop_profile_is_active(animation_manager->desktop_profile) ||
-           desktop_profile_contains(animation_manager->desktop_profile, animation_name);
-}
-
 static bool animation_manager_is_idle_candidate(
-    const AnimationManager* animation_manager,
+    const DesktopProfile* profile,
     const StorageAnimationManifestInfo* info,
     const DolphinStats* stats) {
-    if(!animation_manager_profile_allows(animation_manager, info->name)) return false;
+    // Unleashed dev moved these one-shot level-up animations from flash to SD.
+    if(strcmp(info->name, LEVELUP1_ANIMATION_NAME) == 0 ||
+       strcmp(info->name, LEVELUP2_ANIMATION_NAME) == 0) {
+        return false;
+    }
 
-    if(desktop_profile_is_active(animation_manager->desktop_profile) &&
-       strcmp(info->name, BAD_BATTERY_ANIMATION_NAME) != 0 &&
-       strcmp(info->name, NO_SD_ANIMATION_NAME) != 0) {
-        return true;
+    if(profile && desktop_profile_is_active(profile)) {
+        if(!desktop_profile_contains(profile, info->name)) return false;
+        if(strcmp(info->name, BAD_BATTERY_ANIMATION_NAME) != 0 &&
+           strcmp(info->name, NO_SD_ANIMATION_NAME) != 0) {
+            return true;
+        }
     }
 
     return animation_manager_is_valid_idle_animation(info, stats);
@@ -536,18 +527,14 @@ static uint32_t animation_manager_filter_animation_list(
     const DolphinStats* stats,
     bool use_profile) {
     uint32_t whole_weight = 0;
+    const DesktopProfile* profile = use_profile ? animation_manager->desktop_profile : NULL;
 
     StorageAnimationList_it_t it;
     for(StorageAnimationList_it(it, *animation_list); !StorageAnimationList_end_p(it);) {
         StorageAnimation* storage_animation = *StorageAnimationList_ref(it);
         const StorageAnimationManifestInfo* manifest_info =
             animation_storage_get_meta(storage_animation);
-        const bool valid =
-            use_profile ?
-                animation_manager_is_idle_candidate(animation_manager, manifest_info, stats) :
-                animation_manager_is_valid_idle_animation(manifest_info, stats);
-
-        if(valid) {
+        if(animation_manager_is_idle_candidate(profile, manifest_info, stats)) {
             whole_weight += manifest_info->weight ? manifest_info->weight : 1U;
             StorageAnimationList_next(it);
         } else {
@@ -816,8 +803,8 @@ void animation_manager_load_and_continue_animation(AnimationManager* animation_m
             furi_record_close(RECORD_DOLPHIN);
             const StorageAnimationManifestInfo* manifest_info =
                 animation_storage_get_meta(restore_animation);
-            const bool valid =
-                animation_manager_is_idle_candidate(animation_manager, manifest_info, &stats);
+            const bool valid = animation_manager_is_idle_candidate(
+                animation_manager->desktop_profile, manifest_info, &stats);
             if(valid) {
                 const BubbleAnimation* animation =
                     animation_storage_get_bubble_animation(restore_animation);
