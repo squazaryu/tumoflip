@@ -4,8 +4,9 @@
 #include <loader/firmware_api/firmware_api.h>
 
 // Keep the installed FW Packages path and require the direct-launch contract.
-#define RAW_EDIT_PATH    EXT_PATH("apps/ARF Tools/subghz_raw_edit.fap")
-#define RAW_EDIT_VERSION ((1U << 16) | 9U)
+#define RAW_EDIT_PATH         EXT_PATH("apps/ARF Tools/subghz_raw_edit.fap")
+#define RAW_EDIT_VERSION_1_9  ((1U << 16) | 9U)
+#define RAW_EDIT_VERSION_1_10 ((1U << 16) | 10U)
 
 enum SubmenuIndex {
     SubmenuIndexAutoDecode,
@@ -33,11 +34,12 @@ static bool subghz_scene_more_raw_can_edit(SubGhz* subghz) {
     bool available = false;
     if(storage_file_exists(storage, RAW_EDIT_PATH)) {
         FlipperApplication* app = flipper_application_alloc(storage, firmware_api_interface);
-        available =
-            flipper_application_preload_manifest(app, RAW_EDIT_PATH) ==
-                FlipperApplicationPreloadStatusSuccess &&
-            !flipper_application_is_plugin(app) &&
-            flipper_application_get_manifest(app)->app_version == RAW_EDIT_VERSION;
+        if(flipper_application_preload_manifest(app, RAW_EDIT_PATH) ==
+               FlipperApplicationPreloadStatusSuccess &&
+           !flipper_application_is_plugin(app)) {
+            const uint32_t version = flipper_application_get_manifest(app)->app_version;
+            available = version == RAW_EDIT_VERSION_1_9 || version == RAW_EDIT_VERSION_1_10;
+        }
         flipper_application_free(app);
     }
     furi_record_close(RECORD_STORAGE);
