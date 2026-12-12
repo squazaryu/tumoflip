@@ -8,6 +8,7 @@ import re
 import struct
 import unittest
 import zipfile
+from typing import Optional
 
 from tools.tumoflip.test_hotplug_assets import function
 from tools.tumoflip.test_nfc_completion_equality import native as run_c
@@ -20,7 +21,7 @@ EDITOR = ROOT / "applications_user/subghz_raw_edit/subghz_raw_edit.c"
 RAW_EDITOR_ARCHIVE_PATH = "apps/ARF Tools/subghz_raw_edit.fap"
 
 
-def _built_package_zip() -> Path | None:
+def _built_package_zip() -> Optional[Path]:
     configured = os.environ.get("TUMOFLIP_PACKAGES_ZIP")
     if configured:
         archive = Path(configured)
@@ -38,14 +39,35 @@ def _built_package_zip() -> Path | None:
 
 
 def _fap_metadata(fap: bytes) -> tuple[int, str]:
-    from elftools.elf.elffile import ELFFile
-
-    elf = ELFFile(BytesIO(fap))
-    meta = elf.get_section_by_name(".fapmeta")
-    if elf.elfclass != 32 or not elf.little_endian or meta is None:
+    if fap[:4] != b"\x7fELF" or fap[4] != 1 or fap[5] != 1:
         raise ValueError("RAW Edit must be a 32-bit little-endian ELF with .fapmeta")
-    manifest = meta.data()
-    magic, schema, _, _, target, _, version = struct.unpack_from("<IIHHHHI", manifest)
+
+    section_offset = struct.unpack_from("<I", fap, 0x20)[0]
+    section_size = struct.unpack_from("<H", fap, 0x2E)[0]
+    section_count = struct.unpack_from("<H", fap, 0x30)[0]
+    string_index = struct.unpack_from("<H", fap, 0x32)[0]
+    sections = []
+    for index in range(section_count):
+        offset = section_offset + index * section_size
+        name, _type, _flags, _addr, data_offset, size, _link, _info, _align, _entsize = (
+            struct.unpack_from("<IIIIIIIIII", fap, offset)
+        )
+        sections.append((name, data_offset, size))
+    string_offset = sections[string_index][1]
+
+    def section_name(name_offset: int) -> str:
+        end = fap.index(b"\0", string_offset + name_offset)
+        return fap[string_offset + name_offset:end].decode()
+
+    meta = next(
+        (data_offset, size)
+        for name, data_offset, size in sections
+        if section_name(name) == ".fapmeta"
+    )
+    manifest = fap[meta[0]:meta[0] + meta[1]]
+    magic, schema, _api_major, _api_minor, target, _flags, version = (
+        struct.unpack_from("<IIHHHHI", manifest)
+    )
     if (magic, schema, target) != (0x52474448, 1, 7):
         raise ValueError("Wrong RAW Edit application manifest or F7 target")
     name = manifest[20:52].split(b"\0", 1)[0].decode("ascii")

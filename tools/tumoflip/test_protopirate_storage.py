@@ -12,7 +12,7 @@ SOURCE_PATH = (
 
 
 def function_body(source: str, name: str) -> str:
-    match = re.search(rf"static bool {name}\([^{{]+\) \{{", source)
+    match = re.search(rf"static bool\s+{name}\([^{{]+\) \{{", source)
     if not match:
         raise AssertionError(f"function not found: {name}")
 
