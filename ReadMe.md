@@ -195,7 +195,7 @@ rollback rules, checksums, and catalog baseline policy.
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
 | **Stable** | `t-flppr-fw-012` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-012-006` | Selective Unleashed unlshd-097 NFC/BLE/Desktop adaptation on top of the Dev012-002 allocator fixes; API `88.24` | [Dev notes](docs/releases/t-dev-012-003.md) |
+| **Dev** | `t-dev-012-006` | Selective Unleashed unlshd-097 NFC/BLE/Desktop adaptation on top of the Dev012-002 allocator fixes; API `88.24` | [Dev notes](docs/releases/t-dev-012-006.md) |
 
 Stable 012 adds configurable native Status/Energy/SD/Time panels, optional
 auto-switching, quick-settings diagnostics and a confirmed iPhone panel editor.
