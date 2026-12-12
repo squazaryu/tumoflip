@@ -1,0 +1,59 @@
+#pragma once
+
+// What the app knows about filters and tags. Pure C, like scout_rules.
+
+#include "scout_rules.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    const char* chip; /**< Short name for the scan screen chips. */
+    const char* name;
+    const char* text; /**< What the reader does and who fails it. */
+} ScoutFilterInfo;
+
+typedef struct {
+    const char* name; /**< Folder in the guide, row in Scan reader. */
+    const char* tags_text; /**< The guide's "Which tag?" page. */
+    /** What a "*" on a tag means: filters the reader has that the app can't detect yet. NULL if
+     *  none of its tags is starred. 3 lines at most after the page's "* ", to stay on its first
+     *  screen. */
+    const char* unsure_text;
+} ScoutReaderInfo;
+
+typedef struct {
+    const char* name; /**< Short: its row in Tags and its page's title. */
+    /** International name, NULL if none: its page shows "name (alias)" in place of origin. */
+    const char* alias;
+    const char* origin; /**< Market it is sold in, "" when not shown. */
+    uint8_t reader; /**< ScoutReader: Tags lists it only for this reader's scans. */
+    uint32_t passes; /**< SCOUT_FILTER_BIT flags of the filters it passes. */
+    bool unsure; /**< A filter the app can't detect yet may stop it: listed with "*". */
+} ScoutBlank;
+
+/** Most tags one reader may have: Tags shows every one in a row. */
+#define SCOUT_KB_TAGS_MAX (8U)
+
+extern const ScoutReaderInfo scout_kb_readers[ScoutReaderCount];
+extern const ScoutFilterInfo scout_kb_filters[ScoutFilterCount];
+
+/** Grouped by reader, each with the fewest passes first, so the plainest tag that fits comes
+ *  first. */
+extern const ScoutBlank scout_kb_blanks[];
+extern const size_t scout_kb_blanks_count;
+
+extern const char* const scout_kb_other_text;
+extern const char* const scout_kb_about_text;
+
+/** @return whether the blank is for this reader and passes every filter in found. */
+bool scout_kb_blank_fits(const ScoutBlank* blank, ScoutReader reader, uint32_t found);
+
+/** @return the index in scout_kb_blanks of the nth blank (from 0) that fits, as Tags lists
+ *  them, or scout_kb_blanks_count past the last. */
+size_t scout_kb_nth_fitting(ScoutReader reader, uint32_t found, size_t n);
+
+#ifdef __cplusplus
+}
+#endif
