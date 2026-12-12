@@ -1,7 +1,9 @@
 """Verify the saved RAW handoff with synthetic files and no radio or real SD."""
 
 from pathlib import Path
+import os
 import re
+import struct
 import unittest
 
 from tools.tumoflip.test_hotplug_assets import function
@@ -11,6 +13,32 @@ from tools.tumoflip.test_nfc_completion_equality import native as run_c
 ROOT = Path(__file__).resolve().parents[2]
 SCENE = ROOT / "applications/main/subghz/scenes/subghz_scene_more_raw.c"
 EDITOR = ROOT / "applications_user/subghz_raw_edit/subghz_raw_edit.c"
+
+
+def bundled_editor_version():
+    override = os.environ.get("TUMOFLIP_RAW_EDIT_FAP")
+    artifact = Path(override) if override else ROOT / "build/f7-firmware-C/.extapps/subghz_raw_edit.fap"
+    if override or artifact.is_file():
+        from elftools.elf.elffile import ELFFile
+
+        with artifact.open("rb") as fap:
+            metadata = ELFFile(fap).get_section_by_name(".fapmeta")
+            if metadata is None:
+                raise AssertionError(f"{artifact} is missing .fapmeta")
+            magic, schema, _, _, target, _, app_version = struct.unpack_from(
+                "<IIHHHHI", metadata.data()
+            )
+            if (magic, schema, target) != (0x52474448, 1, 7):
+                raise AssertionError(f"{artifact} has invalid F7 metadata")
+            return app_version
+
+    # Host-only runs still check the version specified by the build manifest.
+    manifest = EDITOR.with_name("application.fam").read_text()
+    version = re.search(r'fap_version="(\d+)\.(\d+)"', manifest)
+    if not version:
+        raise AssertionError("RAW Edit application.fam has no version")
+    major, minor = map(int, version.groups())
+    return (major << 16) | minor
 
 SCENE_FIXTURE = r'''
 #include <assert.h>
@@ -214,23 +242,26 @@ int main(void){
             "static bool subghz_scene_more_raw_analyze_nice(",
             "bool subghz_scene_more_raw_on_event(",
         )
-        run_c(SCENE_FIXTURE + definitions + production + r'''
+        packaged_version = f"\n#define BUNDLED_EDITOR_VERSION {bundled_editor_version()}u\n"
+        run_c(SCENE_FIXTURE + definitions + production + packaged_version + r'''
 int main(void){
     char capture[80];strcpy(capture,capture_path);
     char previous[]="old";
     SubGhz s={.file_path=capture,.file_path_tmp=previous};
-    for(unsigned variant=0;variant<9;variant++){
+    for(unsigned variant=0;variant<11;variant++){
         key_state=variant==1?SubGhzRxKeyStateRAWMore:SubGhzRxKeyStateRAWLoad;
         present=variant!=2;plugin=variant==3;
         status=variant==4?FlipperApplicationPreloadStatusApiTooNew:FlipperApplicationPreloadStatusSuccess;
-        manifest.app_version=(1u<<16)|(variant==5?8u:9u);
+        manifest.app_version=variant==9?BUNDLED_EDITOR_VERSION:
+        variant==10?(1u<<16)|11u:(1u<<16)|(variant==5?8u:9u);
         free_heap=variant==6?0:32768;max_block=variant==7?0:32768;
         strcpy(capture,variant==8?"/ext/Backup/Light.sub":capture_path);
         labels=0;subghz_scene_more_raw_on_enter(&s);
-        assert(labels==(variant==0?63u:31u)&&!open_records&&!allocated);
+        assert(labels==((variant==0||variant==9)?63u:31u)&&!open_records&&!allocated);
     }
     strcpy(capture,capture_path);
     SceneManagerEvent edit={.type=SceneManagerEventTypeCustom,.event=5};
+    manifest.app_version=BUNDLED_EDITOR_VERSION;
     restore=false;capture_exists=false;
     assert(subghz_scene_more_raw_on_event(&s,edit)&&!launched&&!cleanups);
     capture_exists=true;present=false;
