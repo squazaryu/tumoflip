@@ -513,6 +513,7 @@ class MainMenuLayoutTest(unittest.TestCase):
         harness = textwrap.dedent(
             f"""
             #include <assert.h>
+            #include <stdbool.h>
             #include <stddef.h>
             #include <stdio.h>
 

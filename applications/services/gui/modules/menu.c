@@ -74,6 +74,12 @@ ARRAY_DEF(MenuItemArray, MenuItem, M_POD_OPLIST); //-V658
 #define MENU_RAIL_MAX_DOTS          32U
 #define MENU_LABEL_SCRATCH_CAPACITY 64U
 
+#define MENU_UNLEASHED_C64_ROWS     5U
+#define MENU_UNLEASHED_COMPACT_ROWS 8U
+#define MENU_UNLEASHED_GRID_COLUMNS 5U
+#define MENU_UNLEASHED_GRID_ROWS    3U
+#define MENU_UNLEASHED_MAC_COLUMNS  3U
+
 typedef struct {
     MenuItemArray_t items;
     size_t position;
@@ -436,6 +442,8 @@ static void menu_draw_wii_vertical(Canvas* canvas, MenuModel* model) {
     // Keep the rotated orientation until canvas_commit(), as for Side List above.
 }
 
+#include "menu_unleashed_layouts_i.h"
+
 static void menu_draw_callback(Canvas* canvas, void* _model) {
     MenuModel* model = _model;
     canvas_clear(canvas);
@@ -460,6 +468,30 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
         break;
     case MenuStyleWiiClassic:
         menu_draw_wii_classic(canvas, model);
+        break;
+    case MenuStylePs4:
+        menu_draw_unleashed_ps4(canvas, model);
+        break;
+    case MenuStyleDsiOriginal:
+        menu_draw_unleashed_dsi(canvas, model);
+        break;
+    case MenuStyleC64:
+        menu_draw_unleashed_c64(canvas, model);
+        break;
+    case MenuStyleCompact:
+        menu_draw_unleashed_compact(canvas, model);
+        break;
+    case MenuStyleCoverFlow:
+        menu_draw_unleashed_coverflow(canvas, model);
+        break;
+    case MenuStyleGrid:
+        menu_draw_unleashed_grid(canvas, model);
+        break;
+    case MenuStyleMacintosh:
+        menu_draw_unleashed_macintosh(canvas, model);
+        break;
+    case MenuStyle3d:
+        menu_draw_unleashed_3d(canvas, model);
         break;
     case MenuStyleList:
     default:
@@ -715,14 +747,43 @@ static size_t menu_next_position(MenuStyle style, InputKey key, size_t position,
         return position;
     }
 
-    if(style == MenuStyleDsi || style == MenuStyleVertical) {
-        if(key == InputKeyLeft) {
+    if(style == MenuStyleDsi || style == MenuStyleVertical || style == MenuStylePs4 ||
+       style == MenuStyleDsiOriginal || style == MenuStyleCoverFlow || style == MenuStyle3d ||
+       style == MenuStyleGrid || style == MenuStyleMacintosh) {
+        if(key == InputKeyLeft || (style == MenuStyle3d && key == InputKeyUp)) {
             return position > 0U ? position - 1U : count - 1U;
         }
-        if(key == InputKeyRight) {
+        if(key == InputKeyRight || (style == MenuStyle3d && key == InputKeyDown)) {
             return position + 1U < count ? position + 1U : 0U;
         }
+
+        if((style == MenuStyleGrid || style == MenuStyleMacintosh) &&
+           (key == InputKeyUp || key == InputKeyDown)) {
+            const bool grid = style == MenuStyleGrid;
+            const size_t columns = grid ? MENU_UNLEASHED_GRID_COLUMNS : MENU_UNLEASHED_MAC_COLUMNS;
+            const size_t page = MENU_UNLEASHED_GRID_COLUMNS * MENU_UNLEASHED_GRID_ROWS;
+            const size_t first = grid ? position - position % page : 0U;
+            const size_t remaining = count - first;
+            const size_t visible = grid && remaining > page ? page : remaining;
+            const size_t offset = position - first;
+            const size_t column = offset % columns;
+            const size_t row = offset / columns;
+            const size_t rows = (visible - 1U - column) / columns + 1U;
+            const size_t next = key == InputKeyDown ? (row + 1U) % rows : (row + rows - 1U) % rows;
+            return first + next * columns + column;
+        }
         return position;
+    }
+
+    if((style == MenuStyleC64 || style == MenuStyleCompact) &&
+       (key == InputKeyLeft || key == InputKeyRight)) {
+        const size_t rows = style == MenuStyleC64 ? MENU_UNLEASHED_C64_ROWS : MENU_UNLEASHED_COMPACT_ROWS;
+        const size_t page = rows * 2U;
+        const size_t offset = position % page;
+        if(offset >= rows) return position - rows;
+        if(count - (position - offset) <= rows) return position;
+        const size_t target = position + rows;
+        return target < count ? target : count - 1U;
     }
 
     if(style == MenuStyleWiiVertical) {

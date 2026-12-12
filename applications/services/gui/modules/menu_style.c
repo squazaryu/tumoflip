@@ -20,6 +20,14 @@ const char* menu_style_get_name(MenuStyle style) {
         "Side List",
         "Side Grid",
         "Wii",
+        "PS4",
+        "DSi",
+        "C64",
+        "Compact",
+        "CoverFlow",
+        "Grid",
+        "Macintosh",
+        "3D",
     };
 
     return style < MenuStyleCount ? names[style] : names[MenuStyleList];
@@ -44,7 +52,7 @@ MenuStyle menu_style_load(void) {
            sizeof(settings),
            MENU_STYLE_SETTINGS_MAGIC,
            MENU_STYLE_SETTINGS_VER_2) &&
-       settings.style < MenuStyleCount) {
+       settings.style <= MenuStyleWiiClassic) {
         saved_struct_save(
             MENU_STYLE_SETTINGS_PATH,
             &settings,

@@ -14,9 +14,9 @@ import tempfile
 import unittest
 
 try:
-    from .test_main_menu_layouts import function_definition, menu_style_enum_c
+    from .test_main_menu_layouts import function_definition, menu_style_enum_c, numeric_define
 except ImportError:
-    from test_main_menu_layouts import function_definition, menu_style_enum_c
+    from test_main_menu_layouts import function_definition, menu_style_enum_c, numeric_define
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,45 +48,65 @@ class MenuStreamOrientationTest(unittest.TestCase):
         functions = "\n\n".join(
             function_definition(menu, name)
             for name in (
+                "menu_wrap_position",
                 "menu_draw_vertical",
                 "menu_draw_wii_vertical",
                 "menu_draw_callback",
             )
         ) + "\n" + function_definition(canvas, "canvas_commit")
+        production_layouts = (ROOT / "applications/services/gui/modules/menu_unleashed_layouts_i.h").read_text()
+        production_layouts = "\n".join(
+            line for line in production_layouts.splitlines()
+            if not line.startswith(("#pragma", "#include"))
+        )
+        names = ("MENU_SCREEN_WIDTH", "MENU_SCREEN_HEIGHT", "MENU_UNLEASHED_C64_ROWS",
+                 "MENU_UNLEASHED_COMPACT_ROWS", "MENU_UNLEASHED_GRID_COLUMNS",
+                 "MENU_UNLEASHED_GRID_ROWS", "MENU_UNLEASHED_MAC_COLUMNS")
+        dimensions = "\n".join(f"#define {name} {numeric_define(menu, name)}U" for name in names)
         harness = r"""
 #include <assert.h>
 #include <stdbool.h>
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 typedef enum {
     CanvasOrientationHorizontal, CanvasOrientationHorizontalFlip,
     CanvasOrientationVertical, CanvasOrientationVerticalFlip,
 } CanvasOrientation;
 @MENU_STYLE_ENUM@
-enum { FontSecondary, ColorWhite, ColorBlack, AlignCenter, AlignBottom, AlignLeft };
+enum { FontPrimary, FontSecondary, FontKeyboard, FontBatteryPercent, ColorWhite, ColorBlack,
+       AlignCenter, AlignBottom, AlignLeft, AlignRight, AlignTop,
+       CanvasDirectionBottomToTop, CanvasDirectionTopToBottom };
 typedef struct {
     void (*callback)(uint8_t*, size_t, CanvasOrientation, void*);
     void* context;
 } CanvasCallbackPair;
 typedef struct {
     int fb;
+    void* compress_icon;
     CanvasOrientation orientation;
     CanvasOrientation painted_orientation;
     size_t draw_calls;
     uint8_t buffer[1024];
     CanvasCallbackPair canvas_callback_pair[1];
 } Canvas;
-typedef struct { const char* label; } MenuItem;
+typedef struct { size_t width, height; uint8_t pixels[512]; } IconAnimation;
+typedef struct { const char* label; IconAnimation* icon; } MenuItem;
 typedef struct { MenuItem data[40]; size_t count; } MenuItemArray_t;
 typedef struct {
     MenuItemArray_t items;
     size_t position;
     size_t vertical_offset;
     MenuStyle style;
+    char label_scratch[128];
 } MenuModel;
 
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 #define furi_check(x) assert(x)
 #define M_EACH(p, array, type) \
     (CanvasCallbackPair* p = (array); p < (array) + 1; ++p)
@@ -127,12 +147,63 @@ static void menu_draw_list(Canvas* c, MenuModel* m) { (void)m; paint(c); }
 static void menu_draw_signal_matrix(Canvas* c, MenuModel* m) { (void)m; paint(c); }
 static void menu_draw_signal_rail(Canvas* c, MenuModel* m) { (void)m; paint(c); }
 static void menu_draw_wii_classic(Canvas* c, MenuModel* m) { (void)m; paint(c); }
-@UNLEASHED_DRAW_STUBS@
 static void u8g2_SendBuffer(int* fb) { (void)fb; }
 static void canvas_lock(Canvas* c) { (void)c; }
 static void canvas_unlock(Canvas* c) { (void)c; }
 static uint8_t* canvas_get_buffer(Canvas* c) { return c->buffer; }
 static size_t canvas_get_buffer_size(Canvas* c) { return sizeof(c->buffer); }
+
+
+static void box(Canvas* c, int x, int y, size_t w, size_t h) {
+    assert(x >= 0 && y >= 0 && w && h && (size_t)x+w <= 128 && (size_t)y+h <= 64);
+    paint(c);
+}
+#define canvas_draw_box box
+#define canvas_draw_frame box
+static void canvas_draw_rbox(Canvas* c,int x,int y,size_t w,size_t h,int radius) {
+    (void)radius; box(c,x,y,w,h);
+}
+#define canvas_draw_rframe canvas_draw_rbox
+#define elements_bold_rounded_frame box
+#define elements_slightly_rounded_frame box
+static void canvas_draw_dot(Canvas* c,int x,int y) { box(c,x,y,1,1); }
+static void canvas_draw_line(Canvas* c,int x0,int y0,int x1,int y1) {
+    assert(x0 >= 0 && x0 < 128 && x1 >= 0 && x1 < 128);
+    assert(y0 >= 0 && y0 < 64 && y1 >= 0 && y1 < 64);
+    paint(c);
+}
+static void canvas_draw_str(Canvas* c,int x,int y,const char* s) {
+    assert(s && x >= 0 && x < 128 && y >= 0 && y < 64); paint(c);
+}
+static void canvas_draw_str_aligned(Canvas* c,int x,int y,int a,int b,const char* s) {
+    (void)a;(void)b;canvas_draw_str(c,x,y,s);
+}
+static size_t canvas_string_width(Canvas* c,const char* s) { (void)c;return strlen(s)*4U; }
+static void canvas_draw_triangle(Canvas* c,int x,int y,int w,int h,int direction) {
+    (void)w;(void)h;(void)direction;box(c,x,y,1,1);
+}
+static void canvas_draw_xbm(Canvas* c,int x,int y,size_t w,size_t h,const uint8_t* data) {
+    assert(data && w <= 32 && h <= 32);
+    box(c,x,y,w,h);
+}
+static size_t icon_animation_get_width(IconAnimation* icon) { return icon->width; }
+static size_t icon_animation_get_height(IconAnimation* icon) { return icon->height; }
+static uint8_t* icon_animation_get_data(IconAnimation* icon) { return icon->pixels; }
+static void compress_icon_decode(void* decoder,uint8_t* pixels,uint8_t** result) {
+    (void)decoder;*result=pixels;
+}
+static const char* furi_hal_version_get_device_name_ptr(void) { return "Test Flipper"; }
+static size_t memmgr_get_free_heap(void) { return 32768; }
+static void furi_string_printf(char* storage, const char* format, ...) {
+    va_list args;
+    va_start(args, format);
+    vsnprintf(storage, 128, format, args);
+    va_end(args);
+}
+static const char* furi_string_get_cstr(const char* storage) { return storage; }
+
+static void menu_draw_header(Canvas* c, MenuModel* model) { (void)model;paint(c); }
+
 
 @FUNCTIONS@
 
@@ -147,7 +218,11 @@ int main(void) {
     Receiver receiver = {0};
     Canvas c = {.canvas_callback_pair = {{.callback = receive, .context = &receiver}}};
     MenuModel model = {0};
-    for(size_t i = 0; i < 40; i++) model.items.data[i].label = "Test item";
+    IconAnimation icons[] = {{.width = 14, .height = 14}, {.width = 37, .height = 29}};
+    for(size_t i = 0; i < 40; i++) {
+        model.items.data[i].label = "Long example item for clipping";
+        model.items.data[i].icon = &icons[i % 2];
+    }
     for(size_t count = 0; count <= 40; count++) {
         model.items.count = count;
         for(size_t pos = 0; pos < (count ? count : 1); pos++) {
@@ -190,14 +265,11 @@ int main(void) {
     return 0;
 }
 """
-        stubs = "\n".join(
-            f"static void menu_draw_unleashed_{name}(Canvas* c, MenuModel* m) "
-            "{ (void)m; paint(c); }"
-            for name in ("ps4", "dsi", "c64", "compact", "coverflow", "grid", "macintosh", "3d")
-            if f"menu_draw_unleashed_{name}(" in functions
-        )
+        # Compile the eight real renderers. Low-level Canvas primitives are fakes.
+        callback = functions.index("static void menu_draw_callback(")
+        functions = (functions[:callback] + "\n" + dimensions + "\n" + production_layouts
+                     + "\n" + functions[callback:])
         harness = (harness.replace("@MENU_STYLE_ENUM@", menu_style_enum_c())
-                   .replace("@UNLEASHED_DRAW_STUBS@", stubs)
                    .replace("@FUNCTIONS@", functions))
         compiler = shutil.which("cc")
         self.assertIsNotNone(compiler, "host C compiler is required")
