@@ -360,6 +360,24 @@ bool subghz_protocol_decoder_nice_flor_s_can_transmit(void* context);
 bool subghz_protocol_decoder_get_press_identity(
     SubGhzProtocolDecoderBase* decoder,
     uint32_t* identity);
+
+/**
+ * Key generator for Add Manually.
+ * @param context Pointer to a SubGhzProtocolEncoderPPA instance
+ * @param flipper_format Pointer to a FlipperFormat instance
+ * @param serial Serial number, 22 bit
+ * @param btn Button code, 2 bit
+ * @param cnt Press counter, 11 bit
+ * @param preset Modulation to generate for, SubGhzRadioPreset
+ * @return true On success
+ */
+bool subghz_protocol_ppa_create_data(
+    void* context,
+    FlipperFormat* flipper_format,
+    uint32_t serial,
+    uint8_t btn,
+    uint16_t cnt,
+    SubGhzRadioPreset* preset);
 #define SUBGHZ_NO_NICE_FLOR_S_RAINBOW_TABLE 0
 uint64_t subghz_protocol_nice_flor_s_decrypt_ic(
     uint64_t data,

@@ -124,6 +124,8 @@ static const char* submenu_names[SetTypeMAX] = {
     [SetTypePhantomHiland] = "KL:Phantom(Hiland)",
     [SetTypeRosh] = "KL: Rosh",
     [SetTypeRossi] = "KL: Rossi",
+    [SetTypePPA] = "PPA",
+    [SetTypePPAStatic] = "PPA Static",
 };
 
 void subghz_scene_set_type_on_enter(void* context) {
@@ -337,6 +339,15 @@ bool subghz_scene_set_type_generate_protocol_from_infos(SubGhz* subghz) {
             gen_info.phoenix_v2.serial,
             gen_info.phoenix_v2.cnt);
         break;
+    case GenPPA:
+        generated_protocol = subghz_txrx_gen_ppa_protocol(
+            subghz->txrx,
+            gen_info.mod,
+            gen_info.freq,
+            gen_info.ppa.serial,
+            gen_info.ppa.btn,
+            gen_info.ppa.cnt);
+        break;
     case GenUnsupported:
     default:
         subghz_scene_show_unsupported(subghz);
@@ -382,6 +393,7 @@ bool subghz_scene_set_type_proceed_advanced(SubGhz* subghz) {
     case GenNiceFlorS:
     case GenSecPlus2:
     case GenPhoenixV2:
+    case GenPPA:
         scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSetSerial);
         break;
     case GenUnsupported:

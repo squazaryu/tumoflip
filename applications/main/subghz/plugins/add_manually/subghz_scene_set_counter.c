@@ -78,6 +78,10 @@ void subghz_scene_set_counter_on_enter(void* context) {
         byte_ptr = (uint8_t*)&subghz->gen_info->phoenix_v2.cnt;
         byte_count = sizeof(subghz->gen_info->phoenix_v2.cnt);
         break;
+    case GenPPA:
+        byte_ptr = (uint8_t*)&subghz->gen_info->ppa.cnt;
+        byte_count = sizeof(subghz->gen_info->ppa.cnt);
+        break;
     // Not needed for these types
     case GenData:
     case GenSecPlus1:
@@ -164,6 +168,9 @@ bool subghz_scene_set_counter_on_event(void* context, SceneManagerEvent event) {
                 break;
             case GenPhoenixV2:
                 subghz->gen_info->phoenix_v2.cnt = __bswap16(subghz->gen_info->phoenix_v2.cnt);
+                break;
+            case GenPPA:
+                subghz->gen_info->ppa.cnt = __bswap16(subghz->gen_info->ppa.cnt);
                 break;
                 // Not needed for these types
             case GenData:
@@ -298,6 +305,15 @@ bool subghz_scene_set_counter_on_event(void* context, SceneManagerEvent event) {
                     subghz->gen_info->freq,
                     subghz->gen_info->phoenix_v2.serial,
                     subghz->gen_info->phoenix_v2.cnt);
+                break;
+            case GenPPA:
+                generated_protocol = subghz_txrx_gen_ppa_protocol(
+                    subghz->txrx,
+                    subghz->gen_info->mod,
+                    subghz->gen_info->freq,
+                    subghz->gen_info->ppa.serial,
+                    subghz->gen_info->ppa.btn,
+                    subghz->gen_info->ppa.cnt);
                 break;
             // Not needed for these types
             case GenData:

@@ -45,6 +45,7 @@ static void view_dispatcher_attach_to_gui(void*v,void*g,int type){(void)v;(void)
 static void scene_manager_next_scene(void*m,unsigned s){(void)m;scene=s;}
 static void dolphin_deed(int d){(void)d;deeds++;}
 static void view_dispatcher_stop(void*v){(void)v;stops++;}static void view_dispatcher_run(void*v){(void)v;}
+static void scene_manager_stop(void*m){(void)m;}
 ''' + helper + "\n" + function(lf, "int32_t lfrfid_app(") + "\n" + function(ib, "int32_t ibutton_app(") + r'''
 int main(void){
  reset();expected="/ext/lfrfid/Pass.rfid";lfrfid_app("inspect:/ext/lfrfid/Pass.rfid");assert(scene==LfRfidSceneSavedKeyMenu&&!deeds&&loads==1);

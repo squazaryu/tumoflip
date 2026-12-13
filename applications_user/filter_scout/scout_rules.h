@@ -32,7 +32,14 @@ typedef struct {
 // The engine's queue is sized from this: 128 frames = 2.5 KB
 _Static_assert(sizeof(ScoutFrame) == 20, "ScoutFrame is a 20-byte queue item");
 
-/** The reader family, picked by the dump: each runs its own filters. */
+/** The Ultralight page Vizit's OTP filter writes. */
+#define SCOUT_OTP_PAGE      (3U)
+/** UID0 and GET_VERSION vendor bytes: NXP's, and Mikron's, which every Vizit key has. */
+#define SCOUT_VENDOR_NXP    (0x04U)
+#define SCOUT_VENDOR_MIKRON (0x34U)
+
+/** The reader family, picked by the dump, or by the user in Test tag: each runs its own
+ *  filters. */
 typedef enum {
     ScoutReaderVizit, /**< Ultralight dumps, like Vizit keys. */
     ScoutReaderIronLogic, /**< MIFARE Classic dumps. */
@@ -42,7 +49,7 @@ typedef enum {
 typedef enum {
     // Vizit
     ScoutFilterGen1, /**< Sends 40(7), the Gen1 backdoor wake-up: any answer means a clone. */
-    ScoutFilterVersion, /**< GET_VERSION vendor byte must match UID[0]. */
+    ScoutFilterVersion, /**< GET_VERSION vendor byte: see scout_rules_vendor_ok(). */
     ScoutFilterOtp, /**< Writes the OTP page and reads it back. */
     // Iron Logic, in the order the reader sends them
     ScoutFilterIlEmu, /**< 50(7), HALT's first byte alone, to the selected card. */
@@ -92,7 +99,7 @@ typedef enum {
 
 typedef struct {
     uint8_t reader; /**< ScoutReader. */
-    bool version_ok; /**< The dump's GET_VERSION vendor byte equals its UID[0]. */
+    bool version_ok; /**< The dump's GET_VERSION passes scout_rules_vendor_ok(). */
     /** The firmware traces frames to a halted or idle tag: Vizit's Gen1, Iron Logic's OTP1. */
     bool sees_unanswered;
 
@@ -144,6 +151,9 @@ void scout_rules_reset(
 
 /** @return the filters a reader family runs, as SCOUT_FILTER_BIT flags. */
 uint32_t scout_rules_reader_filters(ScoutReader reader);
+
+/** Vizit's version check: the vendor byte matches UID0, or an NXP UID answers Mikron's. */
+bool scout_rules_vendor_ok(uint8_t uid0, uint8_t vendor);
 
 /** @return the filter at index n among filters (SCOUT_FILTER_BIT flags), ScoutFilterCount past
  *  the last: maps a menu row to its filter. */

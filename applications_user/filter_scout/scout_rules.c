@@ -19,8 +19,6 @@
 #define SCOUT_CMD_SEL_CL3 (0x97)
 #define SCOUT_NVB_SELECT  (0x70) // the whole UID follows: SELECT, not anticollision
 
-#define SCOUT_CMD_GEN1 (0x40) // 7 bits: the Gen1 backdoor wake-up
-
 #define SCOUT_FILTERS_VIZIT                                                     \
     (SCOUT_FILTER_BIT(ScoutFilterGen1) | SCOUT_FILTER_BIT(ScoutFilterVersion) | \
      SCOUT_FILTER_BIT(ScoutFilterOtp))
@@ -42,8 +40,6 @@ _Static_assert(
 // reader. The REQA's own end stamp came 65-74 us early in 2 of those polls, so it is no reference
 #define SCOUT_IL_OTP1_MIN_CYCLES (70131U) // halfway: 1,095.8 us at 64 MHz
 
-#define SCOUT_OTP_PAGE (3U)
-
 // MIFARE Classic, after the plain AUTH: the reader's {nR}{aR}, the card's aT
 #define SCOUT_IL_NR_AR_BITS     (64U)
 #define SCOUT_IL_AT_BITS        (32U)
@@ -54,8 +50,6 @@ _Static_assert(
 
 // Tag replies to PWD_AUTH: PACK + CRC, or a 4-bit NAK
 #define SCOUT_PACK_BITS (32U)
-#define SCOUT_ACK_BITS  (4U)
-#define SCOUT_ACK       (0x0AU)
 
 static void scout_inc16(uint16_t* counter) {
     if(*counter < UINT16_MAX) (*counter)++;
@@ -458,6 +452,10 @@ void scout_rules_reset(
     rules->reader = (uint8_t)reader;
     rules->version_ok = version_ok;
     rules->sees_unanswered = sees_unanswered;
+}
+
+bool scout_rules_vendor_ok(uint8_t uid0, uint8_t vendor) {
+    return vendor == uid0 || (uid0 == SCOUT_VENDOR_NXP && vendor == SCOUT_VENDOR_MIKRON);
 }
 
 uint32_t scout_rules_reader_filters(ScoutReader reader) {

@@ -300,5 +300,5 @@ bool scout_engine_sees_unanswered(void) {
 }
 
 bool scout_dump_version_ok(const ScoutDump* dump) {
-    return dump->has_version && dump->version_vendor == dump->uid0;
+    return dump->has_version && scout_rules_vendor_ok(dump->uid0, dump->version_vendor);
 }

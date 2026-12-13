@@ -9,7 +9,7 @@
   "dev": {
     "release_tag": "t-dev-012-007",
     "firmware_version": "t-dev-012-007",
-    "api": "88.24",
+    "api": "88.25",
     "target": 7
   }
 }

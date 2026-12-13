@@ -318,6 +318,9 @@ void nfc_request_location_sidecar(NfcApp* nfc);
 
 void nfc_release_location_sidecar(NfcApp* nfc);
 
+/** The app's VariableItemList, added to the view dispatcher on first use, cursor on top. */
+VariableItemList* nfc_get_variable_item_list(NfcApp* nfc);
+
 void nfc_blink_read_start(NfcApp* nfc);
 
 void nfc_blink_emulate_start(NfcApp* nfc);

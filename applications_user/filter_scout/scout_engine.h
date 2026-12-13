@@ -60,7 +60,7 @@ const ScoutDump* scout_engine_get_dump(const ScoutEngine* engine);
 /** @return whether the firmware traces frames sent to a halted tag (API 88.33 and later). */
 bool scout_engine_sees_unanswered(void);
 
-/** @return whether the dump answers GET_VERSION with the vendor byte its UID starts with. */
+/** @return whether the dump's GET_VERSION passes Vizit's version check. */
 bool scout_dump_version_ok(const ScoutDump* dump);
 
 #ifdef __cplusplus

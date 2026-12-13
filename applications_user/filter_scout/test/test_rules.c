@@ -97,6 +97,10 @@ static ScoutFrame at(ScoutFrame f, uint32_t end) {
 #define NAMES_MAX (16U)
 
 static size_t fitting(ScoutReader reader, uint32_t found, const char** names) {
+    // A tag missing from the list fails its strcmp instead of reading garbage
+    for(size_t i = 0; i < NAMES_MAX; i++) {
+        names[i] = "";
+    }
     size_t count = 0;
     for(size_t i = 0; i < scout_kb_blanks_count; i++) {
         const ScoutBlank* blank = &scout_kb_blanks[i];
