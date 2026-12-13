@@ -13,11 +13,11 @@ own, and its tag type picks the family: Ultralight for Vizit, Classic for Iron L
 
 | Start | Scanning a reader |
 |:---:|:---:|
-| ![Start screen: Scan reader, Advanced scan and Filter guide](screenshots/start.png) | ![Scan screen: an Iron Logic reader is done, all three checks seen; Left scans again, OK opens the results](screenshots/scan.png) |
+| ![Start screen: Scan reader, Advanced scan and Filter guide](screenshots/start.png) | ![Scan screen: an Iron Logic reader is done, all four checks seen; Left scans again, OK opens the results](screenshots/scan.png) |
 | **What it checks** | **One check in detail (OK)** |
-| ![Results: Emulator, Gen1 and OTP1 seen once each in 5 polls, 3 of them full; Left scans again, Right opens the tags](screenshots/results.png) | ![OTP1: seen once in 5 polls, then what the reader does](screenshots/otp1.png) |
+| ![Results: Gen1 and OTP 1 seen twice, OTP 2 once, in 9 polls, 5 of them full; Left scans again, Right opens the tags](screenshots/results.png) | ![OTP 2: seen once in 9 polls, then how the reader times the card's nonce](screenshots/otp2.png) |
 | **Tags that fit (Right)** | **A tag in detail (OK)** |
-| ![Tags: OTP 2.0 and MF-3 with a star, then MF-3.2 and more below; the footer lists the checks EMU, Gen1, OTP1 and an unknown command](screenshots/tags.png) | ![MF-3 (CUID): may not pass the reader's OTP2 or MF3 filter, which the app can't detect yet](screenshots/tag.png) |
+| ![Tags: MF-3 with a star, then MF-3.2, MF-4 and more below; the footer lists the checks EMU, Gen1, OTP1, OTP2 and an unknown command](screenshots/tags.png) | ![MF-3 (CUID): may not pass the reader's MF3 filter, which the app can't detect yet](screenshots/tag.png) |
 
 ## What it detects
 
@@ -31,21 +31,36 @@ own, and its tag type picks the family: Ultralight for Vizit, Classic for Iron L
 
 ### Iron Logic (Classic dumps)
 
-All three come right after the select, in this order, before the reader's first `AUTH`. After
-any answer to the first two the reader never authenticates.
+The first three come right after the select, in this order, before the reader's first `AUTH`.
+After any answer to the first two the reader never authenticates. OTP 2 shows at the end of the
+reader's pass.
 
 | Filter | What the reader does | Fails it |
 |---|---|---|
 | **Emulator** (EMU) | Sends `50` in 7 bits to the selected card: the first byte of `HALT`, cut short. A genuine card ignores a frame that short | An emulator that NAKs what it does not know, like Flipper's Classic emulation before Unleashed unlshd-096 |
 | **Gen1** | Sends `40` in 7 bits, the wake-up of the Gen1 backdoor | A Gen1 magic tag like Zero (Gen1), which ACKs it |
-| **OTP1** | Sends `REQA` to the selected card, then one RF pause with no frame around it, then a `SELECT` with no anticollision before it. The pause puts a genuine card back to idle, so it ignores the `SELECT`. Iron Logic aims this filter at OTP (FUID) blanks, whose UID is written once | OTP (FUID) and MF-8 (CUID): they miss the pause and answer the `SELECT`, so the reader fakes its `AUTH` and never accepts them |
+| **OTP 1** (OTP1) | Sends `REQA` to the selected card, then one RF pause with no frame around it, then a `SELECT` with no anticollision before it. The pause puts a genuine card back to idle, so it ignores the `SELECT`. Iron Logic aims this filter at OTP (FUID) blanks, whose UID is written once | OTP (FUID) and MF-8 (CUID): they miss the pause and answer the `SELECT`, so the reader fakes its `AUTH` and never accepts them |
+| **OTP 2** (OTP2) | Times the card's nonce (`nT`) after its first `AUTH`: one in the earliest slot ISO 14443-A allows (+0), or sooner, fails. The reader still reads the card, then authenticates to sector 2, writes a new value to block 8 and rejects the card. It never touches sector 2 on a card it accepts | OTP 2.0, which answers at +0. MF-3.2 (CUID static nonce) answers 6 slots later and passes |
 
 The pause itself never reaches the emulation, it only delays the `SELECT`. The app times the
 `SELECT` from the end of the Flipper's `ATQA` reply to the `REQA`: it ends 1,124 µs later with
-the pause and 1,067 µs later without it, and the app counts OTP1 from 1,096 µs. Those times come
-from one reader. Its config card can also set OTP2: the same `REQA` and `SELECT` with no pause.
-What OTP2 checks is not known yet, so its `REQA` shows under **Other commands** as `26(7)`.
-Anything else right after the `REQA` leaves OTP1 at `?` until an OTP1 shows.
+the pause and 1,067 µs later without it, and the app counts OTP 1 from 1,096 µs. Those timings
+come from one reader, which sends the `REQA` and the `SELECT` whether OTP 1 is on or not.
+Without the pause they check nothing the app knows of, so the `REQA` shows under **Other
+commands** as `26(7)`. Anything else right after the `REQA` leaves OTP 1 at `?` until an OTP 1
+shows.
+
+The firmware's own emulation can't answer at +0: its `nT` comes 8 slots late at best. So for
+Classic dumps the app runs its own emulation (from the firmware's, GPLv3). Right after each
+select it takes the reader's next frame straight off the NFC chip's pins (the chip's transparent
+mode, up to 4 ms with interrupts off) and answers an `AUTH` with `nT` at +0 itself. The reader
+then tells: with OTP 2 it authenticates to sector 2 once its pass ends, and the app counts OTP 2
+there. OTP 2 shows `no` only after a pass in which every `AUTH` went through on the dump's keys,
+each answered at +0, ended by the reader's presence checks (two selects in a row with nothing
+after them). Anything less, a lost frame too, leaves it at `?`.
+
+**Scan reader** can't settle OTP 2: Iron Logic keys are set per card, the built-in dump has none
+of them, so no `AUTH` goes through. Use **Advanced scan** with your card's dump.
 
 Anything else the reader sends the emulated tag outside the usual flow (read, password and
 version for Vizit; select, `HALT` and `AUTH` for Iron Logic) is listed under **Other commands**,
@@ -53,14 +68,14 @@ which is where a filter this app does not know yet would show up. Results lists 
 0 (the last row, scroll down), so "nothing else" is visible rather than assumed. When it is not 0,
 the Tags footer ends in `+?`: the list covers only the filters the app knows.
 
-Vizit's Gen1 probe goes to a halted tag and Iron Logic's OTP1 `SELECT` to an idle one. The
+Vizit's Gen1 probe goes to a halted tag and Iron Logic's OTP 1 `SELECT` to an idle one. The
 emulation answers neither, so only firmware that traces unanswered frames (API 88.33) shows them.
-On older firmware the app still runs: those filters show `?` instead of `no`, OTP2's `26(7)` does
+On older firmware the app still runs: those filters show `?` instead of `no`, the `26(7)` does
 not show either, and the others work as before.
 
 A filter at `?` may have run unseen, so **Tags** counts it: a blank that fails it is not listed,
-and the footer marks it, as in `Checks: EMU+Gen1+OTP1?`. Iron Logic's Gen1 goes to the selected
-card and shows on any firmware the app runs on.
+and the footer, which lists the checks counted, marks it, as in `EMU+Gen1+OTP1?+OTP2?`. Iron
+Logic's Gen1 goes to the selected card and shows on any firmware the app runs on.
 
 ## Which tag
 
@@ -80,21 +95,21 @@ got past it.
 Magic tags used to get past Iron Logic readers. Tags shows the short name; a tag's page and the
 "Which tag?" page show the full one:
 
-| Tag | Emulator | Gen1 | OTP1 | OTP2, MF3 |
-|---|---|---|---|---|
-| Zero (Gen1) | passes | fails | passes | ? |
-| OTP (FUID) | passes | passes | fails | ? |
-| MF-8 (CUID) | passes | passes | fails | ? |
-| OTP 2.0 | passes | passes | passes | ? |
-| MF-3 (CUID) | passes | passes | passes | ? |
-| MF-3.2 (CUID static nonce) | passes | passes | passes | passes |
-| MF-4 | passes | passes | passes | passes |
-| Gen4 | passes | passes | passes | passes |
+| Tag | Emulator | Gen1 | OTP 1 | OTP 2 | MF3 |
+|---|---|---|---|---|---|
+| Zero (Gen1) | passes | fails | passes | passes | ? |
+| OTP (FUID) | passes | passes | fails | passes | ? |
+| MF-8 (CUID) | passes | passes | fails | passes | ? |
+| OTP 2.0 | passes | passes | passes | fails | ? |
+| MF-3 (CUID) | passes | passes | passes | passes | ? |
+| MF-3.2 (CUID static nonce) | passes | passes | passes | passes | passes |
+| MF-4 | passes | passes | passes | passes | passes |
+| Gen4 | passes | passes | passes | passes | passes |
 
-Iron Logic readers also have OTP2 and MF3 filters this app can't detect yet. Tags marks with `*`
-a tag that may not work if the reader runs one of them. OK on a tag opens its page: its full
-name, what its `*` means, then the filters it passes and fails. Tags lists a tag that fails a
-filter only when the reader skips that filter, so its page says `Fails: OTP1 (not run here)`.
+Iron Logic readers also have an MF3 filter this app can't detect yet. Tags marks with `*` a tag
+that may not work if the reader runs it. OK on a tag opens its page: its full name, what its `*`
+means, then the filters it passes and fails. Tags lists a tag that fails a filter only when the
+reader skips that filter, so its page says `Fails: OTP1 (not run here)`.
 
 ## How to use
 
@@ -102,8 +117,9 @@ filter only when the reader skips that filter, so its page says `Fails: OTP1 (no
    of your own, pick **Advanced scan** and its `.nfc` dump instead, saved with the NFC app so it
    holds the right password or keys.
 2. Hold the Flipper to the reader. The chips at the bottom fill as the reader runs each filter.
-3. Wait for **DONE**: the scan stops by itself once the reader is done (a second full check, a
-   second rejection of the dump, or a second of quiet after the first), shows a check mark and
+3. Wait for **DONE**: the scan stops by itself once the reader is done (a second full check, the
+   end of an Iron Logic reader's pass, a second rejection of the dump, or a second of quiet after
+   the first), shows a check mark and
    vibrates twice. **OK** or Back stops it sooner. Back before the reader sent anything goes
    back to the menu instead of the results.
 4. **OK** opens the results, then **Right** the tags that fit. OK on a result opens what this
@@ -127,8 +143,9 @@ app counts a poll as a **full check** (Results: `Polls: N (M full)`) when:
 - Vizit: the reader's password was accepted and the poll then ended: the reader sent `HALT`, or
   the tag refused a command with a NAK, which puts it to sleep for the rest of the poll (the OTP
   write test ends that way);
-- Iron Logic: the reader sent its first `AUTH`, as all three filters come before it. Everything
-  after the card's nonce is encrypted and not read.
+- Iron Logic: the reader sent its first `AUTH`, as the first three filters come before it.
+  Everything after the card's nonce is encrypted: the app reads only frame lengths, to tell
+  whether each `AUTH` went through on the dump's keys (OTP 2 needs a pass where all did).
 
 Results shows `?` instead of `no` for anything not seen, and Tags shows a reason instead of a
 list, when:
@@ -143,17 +160,20 @@ list, when:
 
 ## How it works
 
-The emulation is the firmware's own (`nfc_listener`), unchanged: the app only watches the frames
-through the NFC trace callback and matches them against the filters' probes. Matching happens on
-the app thread; the NFC thread only copies each frame (at most 12 bytes) into a fixed 128-entry
-queue without waiting. Nothing is allocated per frame, so memory use stays flat however long a
-reader talks, and a full queue drops frames and says so instead of hiding a check. The app checks
+For Ultralight dumps the emulation is the firmware's own (`nfc_listener`), unchanged; for Classic
+dumps it is the app's own, on the firmware's ISO 14443-3A listener (see Iron Logic above). The
+app watches the frames through the NFC trace callback and matches them against the filters'
+probes. Matching happens on the app thread; the NFC thread only copies each frame (at most 12
+bytes) into a fixed 128-entry queue without waiting, except right after a Classic select, when it
+takes the next frame itself. Nothing is allocated per frame, so memory use stays flat however long
+a reader talks, and a full queue, or a frame taken off the pins that makes no sense, counts as a
+lost frame and says so instead of hiding a check. The app checks
 the free heap before it starts emulating and refuses with a message rather than running out.
 
 ## Requirements
 
 Unleashed firmware with API 88.32 or newer: the NFC trace callback the app relies on arrived
-there. Vizit's Gen1 backdoor check and Iron Logic's OTP1 need API 88.33, the first to trace
+there. Vizit's Gen1 backdoor check and Iron Logic's OTP 1 need API 88.33, the first to trace
 frames to a halted or idle tag.
 
 Every such firmware has the Classic emulation fix Iron Logic readers need (Unleashed PR #1254):

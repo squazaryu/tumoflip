@@ -7,6 +7,9 @@
 #define SCOUT_CHIP_TOP    (52)
 #define SCOUT_CHIP_GAP    (1)
 #define SCOUT_CHIP_HEIGHT (12)
+// Inside the frame, each side of the label: at 2, Iron Logic's four with "?" need 131 px of 128
+#define SCOUT_CHIP_PAD    (1)
+#define SCOUT_CHIP_LABEL  (8)
 #define SCOUT_DIVIDER_X   (58)
 #define SCOUT_TEXT_X      (63)
 
@@ -88,8 +91,16 @@ static void scout_scan_draw_reader(Canvas* canvas, uint8_t waves) {
     }
 }
 
-// Filled once the reader ran the filter, "?" while the firmware can't see it. No count: three
-// 42 px chips leave no room for one, and Results has it
+// As wide as the chip's label with its "?": an even share of four leaves "OTP2?" touching its
+// frame
+static int32_t scout_scan_chip_min_width(Canvas* canvas, const ScoutFilterInfo* info) {
+    char label[SCOUT_CHIP_LABEL];
+    snprintf(label, sizeof(label), "%s?", info->chip);
+    return canvas_string_width(canvas, label) + 2 * (1 + SCOUT_CHIP_PAD);
+}
+
+// Filled once the reader ran the filter, "?" while the scan can't tell. No count: four chips
+// leave no room for one, and Results has it
 static void scout_scan_draw_chip(
     Canvas* canvas,
     int32_t x,
@@ -97,7 +108,7 @@ static void scout_scan_draw_chip(
     const ScoutFilterInfo* info,
     bool hit,
     bool watched) {
-    char label[8];
+    char label[SCOUT_CHIP_LABEL];
     snprintf(label, sizeof(label), "%s%s", info->chip, hit || watched ? "" : "?");
     if(hit) {
         canvas_draw_rbox(canvas, x, SCOUT_CHIP_TOP, width, SCOUT_CHIP_HEIGHT, 3);
@@ -152,13 +163,22 @@ static void scout_scan_draw(Canvas* canvas, void* data) {
         canvas_draw_str(canvas, SCOUT_TEXT_X, 46, line);
     }
 
-    // The chips share the row
+    // The chips share the row: each gets its label's width and an even share of the rest, the
+    // last whatever the division leaves
     const int32_t chips = __builtin_popcount(model->filters);
     if(!chips) return;
-    const int32_t width = (128 + SCOUT_CHIP_GAP) / chips - SCOUT_CHIP_GAP;
-    int32_t x = 0;
+    int32_t min_width[ScoutFilterCount];
+    int32_t spare = 128 + SCOUT_CHIP_GAP;
     for(size_t i = 0; i < ScoutFilterCount; i++) {
         if(!(model->filters & SCOUT_FILTER_BIT(i))) continue;
+        min_width[i] = scout_scan_chip_min_width(canvas, &scout_kb_filters[i]);
+        spare -= min_width[i] + SCOUT_CHIP_GAP;
+    }
+    int32_t x = 0;
+    int32_t left = chips;
+    for(size_t i = 0; i < ScoutFilterCount; i++) {
+        if(!(model->filters & SCOUT_FILTER_BIT(i))) continue;
+        const int32_t width = --left ? min_width[i] + spare / chips : 128 - x;
         scout_scan_draw_chip(
             canvas,
             x,

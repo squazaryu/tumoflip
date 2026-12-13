@@ -12,9 +12,14 @@ static void filter_scout_scene_detail_filter_scan(FilterScoutApp* app, ScoutFilt
         furi_string_set_str(
             app->text, "This reader: unknown. Your firmware can't see this check: update it.\n");
     } else if(!(scout_rules_watched(rules) & SCOUT_FILTER_BIT(filter))) {
-        furi_string_set_str(
-            app->text,
-            "This reader: unknown. The frame that settles it was not seen: scan again.\n");
+        const char* why = "The frame that settles it was not seen: scan again.";
+        // Only a pass the reader finished on the dump's keys settles it
+        if(filter == ScoutFilterIlOtp2) {
+            why = rules->pass_unsure ? "An AUTH did not go through at +0, or a frame was lost: "
+                                       "scan again with your card's dump." :
+                                       "The reader's pass did not finish: scan again.";
+        }
+        furi_string_printf(app->text, "This reader: unknown. %s\n", why);
     } else if(scout_rules_verdict(rules) == ScoutVerdictOk) {
         furi_string_printf(app->text, "This reader: not seen in %u polls.\n", rules->polls);
     } else {

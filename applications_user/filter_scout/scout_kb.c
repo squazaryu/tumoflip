@@ -4,8 +4,7 @@
     "After a scan, Tags lists every tag that passes the filters the reader ran.\n\n"
 
 // With the page's "* ", 3 lines under the tag's name: still on the first screen
-#define SCOUT_IL_UNSURE \
-    "May not pass the reader's OTP2 or MF3 filter, which this app can't detect yet."
+#define SCOUT_IL_UNSURE "May not pass the reader's MF3 filter, which this app can't detect yet."
 
 const ScoutReaderInfo scout_kb_readers[ScoutReaderCount] = {
     [ScoutReaderVizit] =
@@ -21,8 +20,8 @@ const ScoutReaderInfo scout_kb_readers[ScoutReaderCount] = {
             .tags_text = SCOUT_TAGS_INTRO "Zero (Gen1)*: fails Gen1\n"
                                           "OTP (FUID)*: fails OTP1\n"
                                           "MF-8 (CUID)*: fails OTP1\n"
-                                          "OTP 2.0*: passes all three\n"
-                                          "MF-3 (CUID)*: passes all three\n"
+                                          "OTP 2.0*: fails OTP2\n"
+                                          "MF-3 (CUID)*: passes all four\n"
                                           "MF-3.2 (CUID static nonce): passes every filter\n"
                                           "MF-4: passes every filter\n"
                                           "Gen4: passes every filter\n\n"
@@ -81,7 +80,7 @@ const ScoutFilterInfo scout_kb_filters[ScoutFilterCount] = {
     [ScoutFilterIlOtp1] =
         {
             .chip = "OTP1",
-            .name = "OTP1",
+            .name = "OTP 1",
             .text = "The reader sends REQA to the selected card, then one RF pause with no frame "
                     "around it, then a SELECT with no anticollision before it.\n"
                     "The pause puts a genuine card back to idle, so it ignores the SELECT. Iron "
@@ -89,8 +88,21 @@ const ScoutFilterInfo scout_kb_filters[ScoutFilterCount] = {
                     "MF-8 (CUID) fails it too.\n"
                     "A card that answers gets a fake AUTH and is never accepted.\n"
                     "The pause never reaches the emulation: the app spots it by the time it adds "
-                    "before the SELECT. Without it (the reader's OTP2 mode, whose check is not "
-                    "known yet) the REQA shows under Other commands.",
+                    "before the SELECT. Without it the REQA shows under Other commands, as 26(7).",
+        },
+    [ScoutFilterIlOtp2] =
+        {
+            .chip = "OTP2",
+            .name = "OTP 2",
+            .text = "A card answers the reader's first AUTH with its nonce in one of a set of "
+                    "time slots. The reader rejects a nonce in the earliest slot: a genuine card "
+                    "is never that quick, an OTP 2.0 blank is.\n"
+                    "The reader still reads the card, then authenticates to sector 2 and writes "
+                    "a new value to block 8 before it rejects the card. It never touches sector 2 "
+                    "on a card it accepts.\n"
+                    "The app answers in the earliest slot and spots the AUTH to sector 2. \"no\" "
+                    "takes a whole pass on the dump's keys: use Advanced scan with your card's "
+                    "dump.",
         },
 };
 
@@ -100,6 +112,7 @@ const ScoutFilterInfo scout_kb_filters[ScoutFilterCount] = {
 #define SCOUT_IL_PASSES_EMU_GEN1_OTP1                                           \
     (SCOUT_FILTER_BIT(ScoutFilterIlEmu) | SCOUT_FILTER_BIT(ScoutFilterIlGen1) | \
      SCOUT_FILTER_BIT(ScoutFilterIlOtp1))
+#define SCOUT_IL_PASSES_ALL (SCOUT_IL_PASSES_EMU_GEN1_OTP1 | SCOUT_FILTER_BIT(ScoutFilterIlOtp2))
 
 // Each blank's filters are named one by one: a filter added later must not count as passed
 const ScoutBlank scout_kb_blanks[] = {
@@ -113,24 +126,27 @@ const ScoutBlank scout_kb_blanks[] = {
      .reader = ScoutReaderVizit,
      .passes = SCOUT_PASSES_GEN1 | SCOUT_FILTER_BIT(ScoutFilterVersion) |
                SCOUT_FILTER_BIT(ScoutFilterOtp)},
-    // Magic tags used to get past Iron Logic readers: none fails EMU
+    // Magic tags used to get past Iron Logic readers: none fails EMU, only OTP 2.0 fails OTP2
     {.name = "Zero",
      .alias = "Gen1",
      .origin = "",
      .reader = ScoutReaderIronLogic,
-     .passes = SCOUT_FILTER_BIT(ScoutFilterIlEmu) | SCOUT_FILTER_BIT(ScoutFilterIlOtp1),
+     .passes = SCOUT_FILTER_BIT(ScoutFilterIlEmu) | SCOUT_FILTER_BIT(ScoutFilterIlOtp1) |
+               SCOUT_FILTER_BIT(ScoutFilterIlOtp2),
      .unsure = true},
     {.name = "OTP",
      .alias = "FUID",
      .origin = "",
      .reader = ScoutReaderIronLogic,
-     .passes = SCOUT_FILTER_BIT(ScoutFilterIlEmu) | SCOUT_FILTER_BIT(ScoutFilterIlGen1),
+     .passes = SCOUT_FILTER_BIT(ScoutFilterIlEmu) | SCOUT_FILTER_BIT(ScoutFilterIlGen1) |
+               SCOUT_FILTER_BIT(ScoutFilterIlOtp2),
      .unsure = true},
     {.name = "MF-8",
      .alias = "CUID",
      .origin = "",
      .reader = ScoutReaderIronLogic,
-     .passes = SCOUT_FILTER_BIT(ScoutFilterIlEmu) | SCOUT_FILTER_BIT(ScoutFilterIlGen1),
+     .passes = SCOUT_FILTER_BIT(ScoutFilterIlEmu) | SCOUT_FILTER_BIT(ScoutFilterIlGen1) |
+               SCOUT_FILTER_BIT(ScoutFilterIlOtp2),
      .unsure = true},
     {.name = "OTP 2.0",
      .origin = "",
@@ -141,21 +157,15 @@ const ScoutBlank scout_kb_blanks[] = {
      .alias = "CUID",
      .origin = "",
      .reader = ScoutReaderIronLogic,
-     .passes = SCOUT_IL_PASSES_EMU_GEN1_OTP1,
+     .passes = SCOUT_IL_PASSES_ALL,
      .unsure = true},
     {.name = "MF-3.2",
      .alias = "CUID static nonce",
      .origin = "",
      .reader = ScoutReaderIronLogic,
-     .passes = SCOUT_IL_PASSES_EMU_GEN1_OTP1},
-    {.name = "MF-4",
-     .origin = "",
-     .reader = ScoutReaderIronLogic,
-     .passes = SCOUT_IL_PASSES_EMU_GEN1_OTP1},
-    {.name = "Gen4",
-     .origin = "",
-     .reader = ScoutReaderIronLogic,
-     .passes = SCOUT_IL_PASSES_EMU_GEN1_OTP1},
+     .passes = SCOUT_IL_PASSES_ALL},
+    {.name = "MF-4", .origin = "", .reader = ScoutReaderIronLogic, .passes = SCOUT_IL_PASSES_ALL},
+    {.name = "Gen4", .origin = "", .reader = ScoutReaderIronLogic, .passes = SCOUT_IL_PASSES_ALL},
 };
 
 const size_t scout_kb_blanks_count = sizeof(scout_kb_blanks) / sizeof(scout_kb_blanks[0]);

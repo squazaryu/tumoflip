@@ -120,6 +120,10 @@ static const char* submenu_names[SetTypeMAX] = {
     [SetTypeSecPlus_v2_315_00] = "Security+2.0 315MHz",
     [SetTypeSecPlus_v2_390_00] = "Security+2.0 390MHz",
     [SetTypeSecPlus_v2_433_00] = "Security+2.0 433MHz",
+    [SetTypePecinin] = "KL: Pecinin",
+    [SetTypePhantomHiland] = "KL:Phantom(Hiland)",
+    [SetTypeRosh] = "KL: Rosh",
+    [SetTypeRossi] = "KL: Rossi",
 };
 
 void subghz_scene_set_type_on_enter(void* context) {
