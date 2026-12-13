@@ -162,6 +162,7 @@ typedef struct {SubGhzTransmitter* transmitter;void* environment;void* fff_data;
 static SubGhzTransmitter scratch,live;
 static int allocations,frees;
 static bool fail;
+static bool fail_create;
 static SubGhzTransmitter* subghz_transmitter_alloc_init(void* e,const char* n) {
     (void)e;(void)n;if(fail)return NULL;allocations++;return &scratch;
 }
@@ -169,8 +170,9 @@ static void subghz_txrx_set_preset(SubGhzTxRx* t,const char* n,uint32_t f,void* 
     (void)t;(void)n;(void)f;(void)p;(void)s;
 }
 static SubGhzTransmitter* subghz_transmitter_get_protocol_instance(SubGhzTransmitter* t) {return t;}
-static void subghz_protocol_secplus_v2_create_data(SubGhzTransmitter* t,void* d,uint32_t s,uint8_t b,uint32_t c,void* p) {
+static bool subghz_protocol_secplus_v2_create_data(SubGhzTransmitter* t,void* d,uint32_t s,uint8_t b,uint32_t c,void* p) {
     (void)t;(void)d;(void)s;(void)b;(void)c;(void)p;
+    return !fail_create;
 }
 __attribute__((unused)) static void subghz_transmitter_free(SubGhzTransmitter* t) {if(t){assert(t==&scratch);frees++;}}
 """ + function(text, "bool subghz_txrx_gen_secplus_v2_protocol(") + r"""
@@ -181,6 +183,9 @@ int main(void) {
         assert(allocations==frees);assert(app.transmitter==&live);
     }
     fail=true;assert(!subghz_txrx_gen_secplus_v2_protocol(&app,"AM650",433920000,1,1,1));
+    assert(allocations==frees && app.transmitter==&live);
+    fail=false;fail_create=true;
+    assert(!subghz_txrx_gen_secplus_v2_protocol(&app,"AM650",433920000,1,1,1));
     assert(allocations==frees && app.transmitter==&live);
     return 0;
 }
