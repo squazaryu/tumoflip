@@ -1,0 +1,58 @@
+# Changelog
+
+## 1.4
+
+- **Test tag**, on the start screen: pick Vizit or Iron Logic, hold a tag to the Flipper's back, and the app runs that reader's filters on it the way the reader does, then shows which ones catch it
+- Vizit: Gen1 backdoor (`HALT`, then `40` in 7 bits), version check (`GET_VERSION`'s vendor byte must match the UID's first byte, or be `34` from a UID that starts with `04`) and OTP write test (`00 00 00 00` to page 3, then read back; `?` when page 3 is already zeros, or when page 3 kept its value after a write the tag didn't act on). Like the reader, the OTP test writes the old value back when the page changed, or may have, and Back waits for it (up to about 5 s) without blocking the screen. If it can't, a dialog, the Results footer and the OTP page say **Page 3 NOT restored**; the dialog gives the tag's UID and the old value and closes only on OK, the page gives the old value
+- Iron Logic: it replaces the IL Check app, with its checks split per filter: Emulator (`50` in 7 bits after the select), Gen1 (`40` in 7 bits right after the `50`, as the reader sends it: Zero answers only then), OTP 1 (the reader's flow with the RF pause, then its next poll) and OTP 2, which is new
+- OTP 2 times the tag's nonce after `AUTH`: the app keeps its receiver deaf a little longer after each `AUTH`, half a slot a step, until the nonce comes out cut, then checks 20 times that it never comes before slot +1. A nonce before +1, even once, is caught: an OTP 2.0's jitters, and the reader marks a tag the first time. OTP 2's page shows the tag's slot and its SAK's
+- Every filter but Vizit's OTP and Iron Logic's OTP 2 runs 3 times, on a fresh field each time: `caught 1/3` when the tag failed only some of the runs that counted, `?` with fewer than 2. OK on a filter opens what the tag answered; **Looks like** lists the known tags that pass and fail the same filters. **Left** tests again
+- Test tag writes nothing but Vizit's page 3, which it puts back if the write changed it, or may have, and never completes an authentication: it sends `AUTH` only to time the nonce
+- Vizit's version check also takes `34` from a UID that starts with `04`, as the reader does: Scan reader no longer says **Dump fails version check** for such a dump
+- README: screenshots of Test tag; the start screen shows it
+- README: the tag table marks passes, fails and unknowns with ✅, ❌ and ❓
+
+## 1.3
+
+- Iron Logic's OTP 2: the reader times the card's nonce after its first `AUTH` and rejects one in the earliest slot ISO 14443-A allows (+0), as OTP 2.0 sends it; it then marks the card in sector 2. For Classic dumps the app now runs its own emulation, which takes the reader's frame off the NFC chip's pins after each select and answers its `AUTH` at +0, and counts OTP 2 when the reader authenticates to sector 2
+- OTP 2 shows `no` only after a whole pass in which every `AUTH` went through on the dump's keys, answered at +0. **Scan reader**'s built-in dump has no reader's keys, so there it stays `?`: use **Advanced scan** with your card's dump
+- An Iron Logic scan no longer stops at the reader's second `AUTH`, mid-pass, which made the reader reject the emulated card: the reader selects the card again for each sector it reads. The scan now stops once the reader's pass ends: two presence checks in a row, or a restart after OTP 2 settled or can't be (#1)
+- Iron Logic's filters are named "OTP 1" and "OTP 2" (chips `OTP1` and `OTP2`). A reader without OTP 1 was called "OTP2 mode", which was wrong: the reader sends its `REQA` and blind `SELECT` either way
+- Tags: OTP 2.0 fails OTP 2, so it is listed only when the reader runs no OTP 2; MF-3 passes all four filters the app detects. The `*` now stands for the MF3 filter alone
+- Scan screen: four chips for Iron Logic, each as wide as its label needs. Tags footer without "Checks: " (`EMU+Gen1+OTP1+OTP2`), so all four fit
+
+## 1.2
+
+- Iron Logic readers, from a MIFARE Classic dump: Emulator (`50` in 7 bits to the selected card), Gen1 (`40` in 7 bits) and OTP1 (`REQA` to the selected card, an RF pause, then a blind `SELECT`; the app spots the pause by timing). The reader's OTP2 mode, the same without the pause, checks something not known yet: its `REQA` shows under Other commands. OTP1, like Vizit's Gen1, needs API 88.33: older firmware shows `?`
+- An Iron Logic poll counts as a full check at the reader's first `AUTH`, as every filter comes before it; the encrypted frames after the card's nonce are not read
+- Start screen: **Scan reader** emulates a key that ships with the app, for Vizit or Iron Logic; **Advanced scan** emulates a dump of your own as before, and its tag type picks the reader (Ultralight for Vizit, Classic for Iron Logic)
+- The scan stops by itself once the reader is done: a second full check, a second rejection of the dump, or a second of quiet after the first. The screen stays on DONE with a check mark until OK, Back or Left
+- Back on a scan the reader sent nothing to goes back to the menu instead of the results
+- **Left** scans again with the same dump, counts cleared: on the scan screen (DONE shows `◀ Again` above `OK Results`) and on Results (an `Again` tab; the title is now "Results"). A restart that fails says why, then shows the last scan's results
+- Tags counts a check the reader may have run unseen (`?` on Results) and marks it `?` in its footer: on older firmware, Iron Logic no longer lists blanks that fail OTP1
+- WAITING, TALKING and QUIET follow the reader's commands: a reader polling the sleeping tag no longer counts as talking
+- Scan screen: one chip per filter of the reader (EMU, Gen1 and OTP1 for Iron Logic)
+- Tags lists only the blanks for the reader; Other commands names Classic commands (READ, WRITE, RATS, ...) for Iron Logic
+- Magic tags used to get past Iron Logic readers: Zero (Gen1), OTP (FUID), MF-8 (CUID), OTP 2.0, MF-3 (CUID), MF-3.2 (CUID static nonce), MF-4 and Gen4. Tags shows their short names and stars (`*`) the ones the reader's OTP2 or MF3 filter may stop: the app can't detect those yet
+- OK on a tag opens its page: its full name, what its `*` means, then the filters it passes and fails. A failed one says `not run here`: Tags lists such a tag only when the reader skips that filter
+- Filter guide: an Iron Logic folder next to Vizit, each with its own "Which tag?" page
+- Readers named without their models: "Vizit" and "Iron Logic"
+
+## 1.1
+
+- Detect the Vizit Gen1 backdoor check: `40` in 7 bits sent to the halted tag. It needs firmware with API 88.33, which traces the frames a halted tag leaves unanswered; on older firmware Gen1 shows `?` instead of `no`, and the other checks work as before
+- Read unanswered frames with the same rules: a version or OTP probe sent after the emulation went idle still counts. An unanswered `HALT` never counts a poll as finished: the tag had left already, maybe on a bad frame. `REQA` and `WUPA` to the sleeping tag are plain polling and are not listed
+- Scan screen: three chips (Gen1, VER, OTP), filled once seen; the counts are on Results
+- Tags footer without spaces (`Checks: Gen1+VER+OTP+?`), so all three checks and the `?` fit
+
+## 1.0
+
+- Initial release: emulate a key from a `.nfc` dump with the firmware's own emulation and show which anti-clone filters the reader runs on it, live while the Flipper sits on the reader
+- Detect the Vizit version check (`GET_VERSION` vendor byte against UID[0]) and OTP write test (any write to page 3). The write alone counts: a tag that refuses it goes idle, so the read-back after it never reaches the emulation
+- List every other command the reader sends the emulated tag outside the usual read, password and version flow, so an unknown filter shows up rather than passing unseen. The row shows at 0 too, and Tags marks its footer `+ ?` when it is not 0
+- Add Tags: every blank that passes the filters the reader ran (UL21, ULtra, UL-5), the plainest first. Advice is held back unless a poll went from an accepted password to its end (a `HALT`, or a NAK that sends the tag to sleep), and when frames were lost while a filter was still unseen. Results shows `?` rather than `no` for anything not seen then
+- Open a result to see what this reader did (how often, in how many polls) and, for the version check, whether the dump itself passes it, then the article
+- Show the dump's file name and type while scanning; the waves pulse while waiting so a stalled screen is told apart from a quiet reader
+- Keep memory flat while a reader talks: the NFC thread only copies each frame into a fixed queue, never waiting or allocating; a full queue drops the frame and the drop is shown; the free heap is checked before emulation starts
+- Hold the NFC chip only while scanning, and say "NFC is busy" instead of crashing when something else holds it
+- Add a Filter guide, one folder per reader family (Vizit), that explains each filter and which tag passes it, without scanning

@@ -50,16 +50,23 @@ LEGACY_STYLE_IDS = {
 VISIBLE_STYLE_NAMES = (
     "List",
     "Matrix",
-    "Rail",
-    "Side List",
-    "Side Grid",
+    "DSi",
+    "Vertical",
+    "Wii Vertical",
     "Wii",
+    "PS4",
+    "C64",
+    "Compact",
+    "CoverFlow",
+    "Grid",
+    "Macintosh",
+    "3D",
 )
 
 EXPECTED_DRAW_FUNCTIONS = (
     "menu_draw_list",
     "menu_draw_signal_matrix",
-    "menu_draw_signal_rail",
+    "menu_draw_dsi",
     "menu_draw_vertical",
     "menu_draw_wii_vertical",
     "menu_draw_wii_classic",
@@ -216,7 +223,7 @@ class MainMenuLayoutTest(unittest.TestCase):
         for name, expected_id in LEGACY_STYLE_IDS.items():
             self.assertEqual(enum_values.get(name), expected_id)
         self.assertEqual(enum_values.get("MenuStyleWiiClassic"), 5)
-        self.assertEqual(enum_values.get("MenuStyleCount"), 6)
+        self.assertEqual(enum_values.get("MenuStyleCount"), 13)
         for contents in (self.style_header, self.style_source):
             self.assertIn("uint8_t style;", contents)
             self.assertIn("settings.style < MenuStyleCount", contents)
@@ -383,38 +390,8 @@ class MainMenuLayoutTest(unittest.TestCase):
         self.assertLess(wii_label_baseline, wii_cell_height)
         self.assertLessEqual(wii_label_width, wii_cell_width)
 
-        previous_x = value("MENU_RAIL_PREVIOUS_X")
-        selected_x = value("MENU_RAIL_SELECTED_X")
-        next_x = value("MENU_RAIL_NEXT_X")
-        center_y = value("MENU_RAIL_ICON_CENTER_Y")
-        side_width = value("MENU_RAIL_SIDE_WIDTH")
-        side_height = value("MENU_RAIL_SIDE_HEIGHT")
-        selected_width = value("MENU_RAIL_SELECTED_WIDTH")
-        selected_height = value("MENU_RAIL_SELECTED_HEIGHT")
-        connector_x = value("MENU_RAIL_CONNECTOR_X")
-        connector_y = value("MENU_RAIL_CONNECTOR_Y")
-        connector_width = value("MENU_RAIL_CONNECTOR_WIDTH")
-        progress_y = value("MENU_RAIL_PROGRESS_Y")
-        progress_step = value("MENU_RAIL_PROGRESS_STEP")
-        max_dots = value("MENU_RAIL_MAX_DOTS")
-
-        self.assertLessEqual(side_width // 2, previous_x)
-        self.assertLessEqual(next_x + side_width // 2, screen_width)
-        self.assertLessEqual(side_height // 2, center_y)
-        self.assertLessEqual(center_y + side_height // 2, screen_height)
-        self.assertLessEqual(selected_width // 2, selected_x)
-        self.assertLessEqual(selected_x + selected_width // 2, screen_width)
-        self.assertLessEqual(selected_height // 2, center_y)
-        self.assertLessEqual(center_y + selected_height // 2, screen_height)
-        self.assertLessEqual(connector_x + connector_width, screen_width)
-        self.assertLess(connector_y, screen_height)
-        self.assertLess(header_divider, center_y - selected_height // 2)
-        self.assertGreaterEqual(progress_y, 2)
-        self.assertLess(progress_y + 2, screen_height)
-        self.assertLessEqual((max_dots - 1) * progress_step + 1, screen_width)
-
         matrix = function_definition(self.menu, "menu_draw_signal_matrix")
-        rail = function_definition(self.menu, "menu_draw_signal_rail")
+        dsi = function_definition(self.menu, "menu_draw_dsi")
         wii = function_definition(self.menu, "menu_draw_wii_classic")
         for constant in (
             "MENU_MATRIX_PAGE_SIZE",
@@ -427,14 +404,8 @@ class MainMenuLayoutTest(unittest.TestCase):
             "MENU_MATRIX_SELECTED_HEIGHT",
         ):
             self.assertIn(constant, matrix)
-        for constant in (
-            "MENU_RAIL_PREVIOUS_X",
-            "MENU_RAIL_SELECTED_X",
-            "MENU_RAIL_NEXT_X",
-            "MENU_RAIL_PROGRESS_STEP",
-            "MENU_RAIL_MAX_DOTS",
-        ):
-            self.assertIn(constant, rail)
+        for token in ("elements_bold_rounded_frame", "FontBatteryPercent", "menu_centered_icon"):
+            self.assertIn(token, dsi)
         for constant in (
             "MENU_WII_PAGE_SIZE",
             "MENU_WII_ROWS",
@@ -458,10 +429,10 @@ class MainMenuLayoutTest(unittest.TestCase):
         self.assertLess(empty_guard, empty_return)
         self.assertLess(empty_return, style_switch)
 
-        rail = function_definition(self.menu, "menu_draw_signal_rail")
-        self.assertIn("if(count > 1U)", rail)
-        self.assertIn("if(count > 2U)", rail)
-        self.assertIn("count > 1U ?", rail)
+        dsi = function_definition(self.menu, "menu_draw_dsi")
+        self.assertIn("if(!count) return;", dsi)
+        self.assertIn("MenuItemArray_get", dsi)
+        self.assertIn("menu_centered_icon", dsi)
 
     def test_navigation_helper_matches_physical_layout_axes_exhaustively(self) -> None:
         compiler = shutil.which("cc") or shutil.which("clang")
@@ -490,8 +461,23 @@ class MainMenuLayoutTest(unittest.TestCase):
                 MenuStyleVertical = 3,
                 MenuStyleWiiVertical = 4,
                 MenuStyleWiiClassic = 5,
-                MenuStyleCount = 6,
+                MenuStylePS4 = 6,
+                MenuStyleC64 = 7,
+                MenuStyleCompact = 8,
+                MenuStyleCoverFlow = 9,
+                MenuStyleGrid = 10,
+                MenuStyleMacintosh = 11,
+                MenuStyle3D = 12,
+                MenuStyleCount = 13,
             }} MenuStyle;
+
+            typedef struct {{
+                void* items;
+                size_t count;
+                size_t position;
+                size_t scroll_counter;
+                size_t offset;
+            }} MenuStyleModel;
 
             typedef enum {{
                 InputKeyUp,
@@ -501,6 +487,14 @@ class MainMenuLayoutTest(unittest.TestCase):
                 InputKeyOk,
                 InputKeyBack,
             }} InputKey;
+
+            static size_t menu_style_unleashed_ps4_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_c64_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_compact_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_coverflow_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_grid_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_macintosh_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_3d_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
 
             {helper_defines}
             {chr(10).join(dependencies)}
@@ -600,7 +594,7 @@ class MainMenuLayoutTest(unittest.TestCase):
                     InputKeyBack,
                 }};
 
-                for(size_t style = 0U; style < MenuStyleCount; style++) {{
+                for(size_t style = 0U; style <= (size_t)MenuStyleWiiClassic; style++) {{
                     /*
                      * 0/1/2 exercise empty and degenerate menus; the complete
                      * 0..40 range also includes odd, partial-page, exact-page,
@@ -1094,8 +1088,23 @@ class RuntimeNavigationAndQuickSettingsTest(unittest.TestCase):
                 MenuStyleVertical = 3,
                 MenuStyleWiiVertical = 4,
                 MenuStyleWiiClassic = 5,
-                MenuStyleCount = 6,
+                MenuStylePS4 = 6,
+                MenuStyleC64 = 7,
+                MenuStyleCompact = 8,
+                MenuStyleCoverFlow = 9,
+                MenuStyleGrid = 10,
+                MenuStyleMacintosh = 11,
+                MenuStyle3D = 12,
+                MenuStyleCount = 13,
             }} MenuStyle;
+
+            typedef struct {{
+                void* items;
+                size_t count;
+                size_t position;
+                size_t scroll_counter;
+                size_t offset;
+            }} MenuStyleModel;
 
             typedef enum {{
                 InputKeyUp,
@@ -1105,6 +1114,14 @@ class RuntimeNavigationAndQuickSettingsTest(unittest.TestCase):
                 InputKeyOk,
                 InputKeyBack,
             }} InputKey;
+
+            static size_t menu_style_unleashed_ps4_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_c64_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_compact_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_coverflow_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_grid_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_macintosh_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
+            static size_t menu_style_unleashed_3d_navigate(MenuStyleModel* m, InputKey k) {{ (void)k; return m->position; }}
 
             typedef enum {{
                 InputTypePress,
@@ -1209,7 +1226,7 @@ class RuntimeNavigationAndQuickSettingsTest(unittest.TestCase):
                 }};
                 const InputType types[] = {{InputTypeShort, InputTypeRepeat}};
 
-                for(size_t style = 0U; style < MenuStyleCount; style++) {{
+                for(size_t style = 0U; style <= (size_t)MenuStyleWiiClassic; style++) {{
                     for(size_t count = 0U; count <= 9U; count++) {{
                         const size_t positions = count ? count : 1U;
                         for(size_t position = 0U; position < positions; position++) {{

@@ -90,13 +90,11 @@ void* subghz_protocol_decoder_scher_khan_alloc(SubGhzEnvironment* environment) {
 }
 
 void subghz_protocol_decoder_scher_khan_reset(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderScherKhan* instance = context;
     instance->decoder.parser_step = ScherKhanDecoderStepReset;
 }
 
 void subghz_protocol_decoder_scher_khan_feed(void* context, bool level, uint32_t duration) {
-    furi_check(context);
     SubGhzProtocolDecoderScherKhan* instance = context;
 
     switch(instance->decoder.parser_step) {
@@ -200,15 +198,15 @@ void subghz_protocol_decoder_scher_khan_feed(void* context, bool level, uint32_t
     }
 }
 
-/**
+/** 
  * Analysis of received data
  * @param instance Pointer to a SubGhzBlockGeneric* instance
- * @param protocol_name
+ * @param protocol_name 
  */
 static void subghz_protocol_scher_khan_check_remote_controller(
     SubGhzBlockGeneric* instance,
     const char** protocol_name) {
-    /*
+    /* 
     * MAGICAR 51 bit 00000001A99121DE83C3 MAGIC CODE, Dynamic
     * 0E8C1619E830C -> 000011101000110000010110 0001 1001 1110 1000001100001100
     * 0E8C1629D830D -> 000011101000110000010110 0010 1001 1101 1000001100001101
@@ -269,7 +267,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_scher_khan_serialize(
     void* context,
     FlipperFormat* flipper_format,
     SubGhzRadioPreset* preset) {
-    furi_check(context);
     SubGhzProtocolDecoderScherKhan* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
 
@@ -327,7 +324,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_scher_khan_serialize(
 
 SubGhzProtocolStatus
     subghz_protocol_decoder_scher_khan_deserialize(void* context, FlipperFormat* flipper_format) {
-    furi_check(context);
     SubGhzProtocolDecoderScherKhan* instance = context;
     SubGhzProtocolStatus status =
         subghz_block_generic_deserialize(&instance->generic, flipper_format);
@@ -343,7 +339,6 @@ SubGhzProtocolStatus
 }
 
 void subghz_protocol_decoder_scher_khan_get_string(void* context, FuriString* output) {
-    furi_check(context);
     SubGhzProtocolDecoderScherKhan* instance = context;
 
     subghz_protocol_scher_khan_check_remote_controller(

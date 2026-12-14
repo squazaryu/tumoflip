@@ -180,5 +180,12 @@ typedef enum {
 
     SetTypeNiceOCodeOne_433_92,
     SetTypeFaacTm,
+    // Append new selections to preserve the IDs shared with loadable scenes.
+    SetTypePecinin,
+    SetTypePhantomHiland,
+    SetTypeRosh,
+    SetTypeRossi,
+    SetTypePPA,
+    SetTypePPAStatic,
     SetTypeMAX,
 } SetType;

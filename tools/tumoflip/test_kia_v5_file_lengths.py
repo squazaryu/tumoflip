@@ -33,10 +33,17 @@ typedef enum {SubGhzProtocolStatusOk, SubGhzProtocolStatusErrorParserBitCount,
 typedef struct {uint16_t data_count_bit; uint64_t data; uint32_t serial,cnt; uint8_t btn;} Generic;
 typedef struct {Generic generic; uint8_t crc; uint64_t yek;} SubGhzProtocolDecoderKiaV5;
 typedef struct {uint16_t bits; SubGhzProtocolStatus error;} FlipperFormat;
-static SubGhzProtocolStatus subghz_block_generic_deserialize(Generic* g, FlipperFormat* f) {
+static __attribute__((unused)) SubGhzProtocolStatus subghz_block_generic_deserialize(Generic* g, FlipperFormat* f) {
     if(f->error) return f->error;
     g->data_count_bit=f->bits; g->data=0x123456789abcdef0ULL; return SubGhzProtocolStatusOk;
 }
+static __attribute__((unused)) SubGhzProtocolStatus subghz_block_generic_deserialize_check_count_bit(Generic* g, FlipperFormat* f, uint16_t minimum) {
+    if(f->error) return f->error;
+    g->data_count_bit=f->bits; g->data=0x123456789abcdef0ULL;
+    return f->bits >= minimum ? SubGhzProtocolStatusOk : SubGhzProtocolStatusErrorParserBitCount;
+}
+typedef struct {uint16_t min_count_bit_for_found;} SubGhzBlockConst;
+static const __attribute__((unused)) SubGhzBlockConst kia_protocol_v5_const = {64};
 static inline bool flipper_format_rewind(FlipperFormat* f) {(void)f;return true;}
 static inline bool flipper_format_read_uint32(FlipperFormat* f,const char* k,uint32_t* v,uint16_t n) {
     (void)f;(void)k;(void)v;(void)n;return false;

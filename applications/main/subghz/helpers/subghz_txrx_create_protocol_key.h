@@ -217,6 +217,25 @@ bool subghz_txrx_gen_secplus_v1_protocol(
  * 
  * @return uint64_t if success
  */
+/**
+ * Generate PPA protocol.
+ *
+ * @param instance Pointer to a SubGhzTxRx
+ * @param name_preset Name of preset
+ * @param frequency Frequency in Hz
+ * @param serial Serial number
+ * @param btn Button
+ * @param cnt Counter
+ * @return bool True if success
+ */
+bool subghz_txrx_gen_ppa_protocol(
+    void* instance,
+    const char* name_preset,
+    uint32_t frequency,
+    uint32_t serial,
+    uint8_t btn,
+    uint16_t cnt);
+
 void subghz_txrx_gen_serial_gangqi(uint64_t* result_key);
 
 /**

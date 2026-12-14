@@ -1028,6 +1028,7 @@ def package_entries(resources: Path) -> dict[str, list[dict[str, object]]]:
             resources / DEVICE_LIBRARY_PACKAGE_FILE,
             resources / FIELD_TOOLS_PACKAGE_FILE,
             resources / NFC_FIELD_PACKAGE_FILE,
+            resources / "apps/NFC/filter_scout.fap",
             resources / FILE_HISTORY_PACKAGE_FILE,
             *[resources / path for path in FIELD_BATCH_PACKAGE_FILES.values()],
             resources / LFRFID_HITAGS_PACKAGE_FILE,

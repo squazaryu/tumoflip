@@ -36,9 +36,9 @@
       "typedoc@0.28.20": "patches/typedoc@0.28.20.patch"
     },
     "overrides": {
-      "typedoc>minimatch": "11.0.4",
+      "typedoc>minimatch": "11.0.10",
       "typedoc>markdown-it": "14.3.3",
-      "minimatch@11.0.4>brace-expansion": "5.0.12"
+      "minimatch@11.0.10>brace-expansion": "5.0.12"
     },
     "onlyBuiltDependencies": [
       "@serialport/bindings-cpp",

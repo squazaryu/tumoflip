@@ -1,8 +1,15 @@
+#include "../defines.h"
 #include "vag.h"
 #include "aut64.h"
 #include "protocols_common.h"
 #include <string.h>
 #include <lib/subghz/subghz_keystore.h>
+
+#ifdef ENABLE_MODELS_DATABASE
+#define PROTOPIRATE_VAG_KEYS_FILE_NAME APP_ASSETS_PATH("keystore/vag")
+#else
+#define PROTOPIRATE_VAG_KEYS_FILE_NAME APP_ASSETS_PATH("vag")
+#endif
 
 #define TAG "VAGProtocol"
 
@@ -147,7 +154,7 @@ typedef struct SubGhzProtocolDecoderVAG {
     uint32_t serial;
     uint32_t cnt;
     uint8_t btn;
-    uint8_t btn_flags; // Low nibble observed on RX; diagnostic only.
+    uint8_t btn_flags; // Receive diagnostics only.
     uint8_t check_byte;
     uint8_t key_idx;
     bool decrypted;
@@ -252,13 +259,11 @@ static bool vag_aut64_decrypt(uint8_t* block, int key_index) {
 }
 
 static void vag_parse_data(SubGhzProtocolDecoderVAG* instance) {
-    furi_check(instance);
-
     instance->decrypted = false;
-    instance->btn_flags = 0;
     instance->serial = 0;
     instance->cnt = 0;
     instance->btn = 0;
+    instance->btn_flags = 0;
 
     uint8_t dispatch_byte = (uint8_t)(instance->key2_low & 0xFF);
     uint8_t key2_high = (uint8_t)((instance->key2_low >> 8) & 0xFF);
@@ -491,10 +496,10 @@ static void vag_parse_data(SubGhzProtocolDecoderVAG* instance) {
     }
 
     instance->decrypted = false;
-    instance->btn_flags = 0;
     instance->serial = 0;
     instance->cnt = 0;
     instance->btn = 0;
+    instance->btn_flags = 0;
     instance->check_byte = 0;
     FURI_LOG_W(TAG, "VAG decryption failed for type %d", instance->vag_type);
 }
@@ -547,24 +552,20 @@ const SubGhzProtocol vag_protocol = {
 void* subghz_protocol_decoder_vag_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
     SubGhzProtocolDecoderVAG* instance = calloc(1, sizeof(SubGhzProtocolDecoderVAG));
-    furi_check(instance);
     instance->base.protocol = &vag_protocol;
     instance->generic.protocol_name = instance->base.protocol->name;
     instance->decrypted = false;
-    instance->btn_flags = 0;
     instance->key_idx = 0xFF;
 
-    protocol_vag_load_keys(APP_ASSETS_PATH("vag"));
+    protocol_vag_load_keys(PROTOPIRATE_VAG_KEYS_FILE_NAME);
 
     return instance;
 }
 
 void subghz_protocol_decoder_vag_reset(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderVAG* instance = context;
     instance->decoder.parser_step = VAGDecoderStepReset;
     instance->decrypted = false;
-    instance->btn_flags = 0;
 
     /* Reset decoder state to avoid stale parsing after external resets */
     instance->data_low = 0;
@@ -580,12 +581,12 @@ void subghz_protocol_decoder_vag_reset(void* context) {
     instance->serial = 0;
     instance->cnt = 0;
     instance->btn = 0;
+    instance->btn_flags = 0;
     instance->check_byte = 0;
     instance->key_idx = 0xFF;
 }
 
 void subghz_protocol_decoder_vag_feed(void* context, bool level, uint32_t duration) {
-    furi_check(context);
     SubGhzProtocolDecoderVAG* instance = context;
 
     switch(instance->decoder.parser_step) {
@@ -820,7 +821,6 @@ void subghz_protocol_decoder_vag_feed(void* context, bool level, uint32_t durati
 }
 
 uint8_t subghz_protocol_decoder_vag_get_hash_data(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderVAG* instance = context;
     uint8_t hash = 0;
     hash ^= (instance->key1_low & 0xFF);
@@ -838,7 +838,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_vag_serialize(
     void* context,
     FlipperFormat* flipper_format,
     SubGhzRadioPreset* preset) {
-    furi_check(context);
     SubGhzProtocolDecoderVAG* instance = context;
 
     FURI_LOG_I(TAG, "=== VAG SERIALIZE START ===");
@@ -894,12 +893,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_vag_serialize(
     FURI_LOG_I(TAG, "Generic serialize returned: %d", ret);
 
     if(ret == SubGhzProtocolStatusOk) {
-        if(instance->decrypted) {
-            uint32_t flags = instance->btn_flags;
-            if(!flipper_format_write_uint32(flipper_format, "BtnFlags", &flags, 1)) {
-                return SubGhzProtocolStatusErrorParserOthers;
-            }
-        }
         uint8_t key2_bytes[8] = {0, 0, 0, 0, 0, 0, 0, 0};
         key2_bytes[6] = (uint8_t)((key2_16bit >> 8) & 0xFF);
         key2_bytes[7] = (uint8_t)(key2_16bit & 0xFF);
@@ -911,6 +904,10 @@ SubGhzProtocolStatus subghz_protocol_decoder_vag_serialize(
         FURI_LOG_I(TAG, "Wrote Type: %d", instance->vag_type);
 
         if(instance->decrypted) {
+            uint32_t flags = instance->btn_flags;
+            if(!flipper_format_write_uint32(flipper_format, "BtnFlags", &flags, 1)) {
+                return SubGhzProtocolStatusErrorParserOthers;
+            }
             pp_serialize_fields(
                 flipper_format,
                 PP_FIELD_SERIAL | PP_FIELD_BTN | PP_FIELD_CNT,
@@ -931,7 +928,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_vag_serialize(
 
 SubGhzProtocolStatus
     subghz_protocol_decoder_vag_deserialize(void* context, FlipperFormat* flipper_format) {
-    furi_check(context);
     SubGhzProtocolDecoderVAG* instance = context;
 
     SubGhzProtocolStatus ret = subghz_block_generic_deserialize_check_count_bit(
@@ -965,7 +961,6 @@ SubGhzProtocolStatus
         instance->data_count_bit = instance->generic.data_count_bit;
 
         instance->decrypted = false;
-        instance->btn_flags = 0;
         vag_parse_data(instance);
     }
 
@@ -1480,7 +1475,6 @@ static void vag_encoder_build_type3_4(SubGhzProtocolEncoderVAG* instance) {
 #endif
 
 void subghz_protocol_decoder_vag_get_string(void* context, FuriString* output) {
-    furi_check(context);
     SubGhzProtocolDecoderVAG* instance = context;
 
     if(!instance->decrypted && instance->data_count_bit >= 80) {
@@ -1519,7 +1513,8 @@ void subghz_protocol_decoder_vag_get_string(void* context, FuriString* output) {
             "%s %dbit\r\n"
             "Key1:%08lX%08lX\r\n"
             "Key2:%04X Btn:%0X - %s\r\n"
-            "Ser:%08lX Cnt:%06lX\r\n",
+            "Ser:%08lX Cnt:%06lX\r\n"
+            "Flags:0x%X",
             vehicle_name,
             instance->data_count_bit,
             (unsigned long)(key1 >> 32),
@@ -1528,7 +1523,8 @@ void subghz_protocol_decoder_vag_get_string(void* context, FuriString* output) {
             instance->btn,
             vag_button_name(instance->btn),
             (unsigned long)instance->serial,
-            (unsigned long)instance->cnt);
+            (unsigned long)instance->cnt,
+            (unsigned int)instance->btn_flags);
     } else {
         furi_string_cat_printf(
             output,
@@ -1541,10 +1537,6 @@ void subghz_protocol_decoder_vag_get_string(void* context, FuriString* output) {
             (unsigned long)(key1 & 0xFFFFFFFF),
             key2);
     }
-    if(instance->decrypted) {
-        furi_string_cat_printf(output, "Flags:0x%X", (unsigned int)instance->btn_flags);
-    }
-
 }
 
 #if PROTOPIRATE_WITH_ENCODER
@@ -1553,7 +1545,6 @@ void* subghz_protocol_encoder_vag_alloc(SubGhzEnvironment* environment) {
     FURI_LOG_I(TAG, "VAG encoder alloc");
 
     SubGhzProtocolEncoderVAG* instance = calloc(1, sizeof(SubGhzProtocolEncoderVAG));
-    furi_check(instance);
     instance->base.protocol = &vag_protocol;
     instance->generic.protocol_name = instance->base.protocol->name;
 
@@ -1562,7 +1553,7 @@ void* subghz_protocol_encoder_vag_alloc(SubGhzEnvironment* environment) {
     instance->is_running = false;
     instance->key_idx = 0xFF;
 
-    protocol_vag_load_keys(APP_ASSETS_PATH("vag"));
+    protocol_vag_load_keys(APP_ASSETS_PATH("keystore/vag"));
 
     FURI_LOG_I(TAG, "VAG encoder alloc complete, keys loaded: %d", protocol_vag_keys_loaded);
 
@@ -1570,21 +1561,18 @@ void* subghz_protocol_encoder_vag_alloc(SubGhzEnvironment* environment) {
 }
 
 void subghz_protocol_encoder_vag_free(void* context) {
-    furi_check(context);
     SubGhzProtocolEncoderVAG* instance = context;
     instance->upload = NULL;
     free(instance);
 }
 
 void subghz_protocol_encoder_vag_stop(void* context) {
-    furi_check(context);
     SubGhzProtocolEncoderVAG* instance = context;
     FURI_LOG_I(TAG, "VAG encoder stop (was_running=%d)", instance->is_running);
     instance->is_running = false;
 }
 
 LevelDuration subghz_protocol_encoder_vag_yield(void* context) {
-    furi_check(context);
     SubGhzProtocolEncoderVAG* instance = context;
 
     if(!instance->is_running || instance->repeat == 0) {
@@ -1609,7 +1597,6 @@ LevelDuration subghz_protocol_encoder_vag_yield(void* context) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_vag_deserialize(void* context, FlipperFormat* flipper_format) {
-    furi_check(context);
     SubGhzProtocolEncoderVAG* instance = context;
 
     FURI_LOG_I(TAG, "=== VAG ENCODER DESERIALIZE START ===");

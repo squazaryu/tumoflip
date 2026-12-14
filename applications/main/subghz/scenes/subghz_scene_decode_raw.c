@@ -46,13 +46,7 @@ void subghz_scene_decode_raw_callback(SubGhzCustomEvent event, void* context) {
 }
 
 static void subghz_scene_decode_raw_stop_worker(SubGhz* subghz) {
-    if(subghz->decode_raw_file_worker_encoder != NULL) {
-        if(subghz_file_encoder_worker_is_running(subghz->decode_raw_file_worker_encoder)) {
-            subghz_file_encoder_worker_stop(subghz->decode_raw_file_worker_encoder);
-        }
-        subghz_file_encoder_worker_free(subghz->decode_raw_file_worker_encoder);
-        subghz->decode_raw_file_worker_encoder = NULL;
-    }
+    subghz_decode_raw_worker_free(subghz);
 }
 
 static bool subghz_scene_decode_raw_restore_pack(SubGhz* subghz) {

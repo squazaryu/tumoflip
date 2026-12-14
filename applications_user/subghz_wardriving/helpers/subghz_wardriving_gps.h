@@ -6,24 +6,32 @@
 
 #define RX_BUF_SIZE 1024
 
+// Order matches the config menu.
 typedef enum {
-    SubGhzGpsProtocolOff = 0,
-    // Value 1 was the unsupported Companion GPS RPC mode. Keep the remaining
-    // values stable so existing NMEA/U-blox settings continue to work.
-    SubGhzGpsProtocolNmea = 2,
-    SubGhzGpsProtocolUbox = 3,
+    SubGhzGpsProtocolOff,
+    SubGhzGpsProtocolRpc, // legacy value retained for settings migration only
+    SubGhzGpsProtocolNmea,
+    SubGhzGpsProtocolUbox,
 } SubGhzGpsProtocol;
+
+// UART pins the GPS module is wired to. Order matches the config menu.
+typedef enum {
+    SubGhzGpsPinsUsart, // 13/14 (TX/RX)
+    SubGhzGpsPinsLpuart, // 15/16 (TX/RX), e.g. boards with an ESP32 on 13/14
+    SubGhzGpsPinsCount,
+} SubGhzGpsPins;
 
 typedef struct SubGhzGPS SubGhzGPS;
 
 struct SubGhzGPS {
-    FlipperApplication* plugin_app;
+    FlipperApplication* plugin_app; // set for the UART plugin, NULL for inline RPC
     FuriThread* thread;
     FuriStreamBuffer* rx_stream;
     uint8_t rx_buf[RX_BUF_SIZE + 1];
     FuriHalSerialHandle* serial_handle;
     SubGhzGpsProtocol protocol;
     uint32_t baudrate;
+    SubGhzGpsPins pins;
     UboxRx ubox;
     FuriTimer* timer;
 
@@ -49,30 +57,37 @@ void subghz_gps_cat_realtime(
  * Load the UART GPS plugin (.fal) for NMEA or Ubox.
  *
  * @return SubGhzGPS* object, or NULL on load failure
-*/
-SubGhzGPS* subghz_gps_plugin_init(SubGhzGpsProtocol protocol, uint32_t baudrate);
+ */
+SubGhzGPS* subghz_gps_plugin_init(
+    SubGhzGpsProtocol protocol,
+    uint32_t baudrate,
+    SubGhzGpsPins pins);
 
 /**
  * Unload the UART GPS plugin.
-*/
+ */
 void subghz_gps_plugin_deinit(SubGhzGPS* subghz_gps);
 
 /**
- * Stop and free the active UART GPS source.
+ * Stop and free whatever GPS source is active (UART plugin or inline RPC).
  * NULL-safe.
-*/
+ */
 void subghz_gps_stop(SubGhzGPS* subghz_gps);
 
 /**
  * Reconcile the active GPS source with the current settings.
  *
- * Loads, reloads (on protocol or baudrate change) or unloads the source so it
- * matches @p protocol / @p baudrate. A no-op when the running source already
- * matches, so it is cheap to call before every Read. Call as:
- *     subghz->gps = subghz_gps_apply(subghz->gps, protocol, baudrate);
+ * Loads, reloads (on protocol, baudrate or pins change) or unloads the source
+ * so it matches @p protocol / @p baudrate / @p pins. A no-op when the running
+ * source already matches, so it is cheap to call before every Read. Call as:
+ *     subghz->gps = subghz_gps_apply(subghz->gps, protocol, baudrate, pins);
  *
  * @param current  currently active source, or NULL if none
  * @return the source that now matches the settings, or NULL if protocol is off
  *         (or a UART plugin failed to load)
-*/
-SubGhzGPS* subghz_gps_apply(SubGhzGPS* current, SubGhzGpsProtocol protocol, uint32_t baudrate);
+ */
+SubGhzGPS* subghz_gps_apply(
+    SubGhzGPS* current,
+    SubGhzGpsProtocol protocol,
+    uint32_t baudrate,
+    SubGhzGpsPins pins);

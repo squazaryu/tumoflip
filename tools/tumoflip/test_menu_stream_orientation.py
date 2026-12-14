@@ -66,7 +66,9 @@ typedef enum {
 } CanvasOrientation;
 typedef enum {
     MenuStyleList, MenuStyleWii, MenuStyleDsi, MenuStyleVertical,
-    MenuStyleWiiVertical, MenuStyleWiiClassic, MenuStyleCount,
+    MenuStyleWiiVertical, MenuStyleWiiClassic,
+    MenuStylePS4, MenuStyleC64, MenuStyleCompact, MenuStyleCoverFlow,
+    MenuStyleGrid, MenuStyleMacintosh, MenuStyle3D, MenuStyleCount,
 } MenuStyle;
 enum { FontSecondary, ColorWhite, ColorBlack, AlignCenter, AlignBottom, AlignLeft };
 typedef struct {
@@ -82,9 +84,16 @@ typedef struct {
     CanvasCallbackPair canvas_callback_pair[1];
 } Canvas;
 typedef struct { const char* label; } MenuItem;
-typedef struct { MenuItem data[40]; size_t count; } MenuItemArray_t;
+typedef struct { MenuItem data[40]; MenuItem* ptr; size_t count; } MenuItemArray_t;
 typedef struct {
-    MenuItemArray_t items;
+    MenuItem* items;
+    size_t count;
+    size_t position;
+    size_t scroll_counter;
+    size_t offset;
+} MenuStyleModel;
+typedef struct {
+    MenuItemArray_t* items;
     size_t position;
     size_t vertical_offset;
     MenuStyle style;
@@ -93,12 +102,11 @@ typedef struct {
 #define furi_check(x) assert(x)
 #define M_EACH(p, array, type) \
     (CanvasCallbackPair* p = (array); p < (array) + 1; ++p)
-static size_t MenuItemArray_size(MenuItemArray_t items) { return items.count; }
+static size_t MenuItemArray_size(MenuItemArray_t* items) { return items->count; }
 static MenuItem* MenuItemArray_get(MenuItemArray_t* items, size_t pos) {
     assert(pos < items->count);
     return &items->data[pos];
 }
-#define MenuItemArray_get(items, pos) MenuItemArray_get(&(items), pos)
 static void canvas_set_orientation(Canvas* c, CanvasOrientation o) { c->orientation = o; }
 static CanvasOrientation canvas_get_orientation(Canvas* c) { return c->orientation; }
 static void canvas_clear(Canvas* c) { c->draw_calls = 0; }
@@ -128,8 +136,15 @@ static void menu_draw_fit_label(
 }
 static void menu_draw_list(Canvas* c, MenuModel* m) { (void)m; paint(c); }
 static void menu_draw_signal_matrix(Canvas* c, MenuModel* m) { (void)m; paint(c); }
-static void menu_draw_signal_rail(Canvas* c, MenuModel* m) { (void)m; paint(c); }
+static void menu_draw_dsi(Canvas* c, MenuModel* m) { (void)m; paint(c); }
 static void menu_draw_wii_classic(Canvas* c, MenuModel* m) { (void)m; paint(c); }
+static void menu_style_unleashed_ps4_draw(Canvas* c, MenuStyleModel* m) { (void)m; paint(c); }
+static void menu_style_unleashed_c64_draw(Canvas* c, MenuStyleModel* m) { (void)m; paint(c); }
+static void menu_style_unleashed_compact_draw(Canvas* c, MenuStyleModel* m) { (void)m; paint(c); }
+static void menu_style_unleashed_coverflow_draw(Canvas* c, MenuStyleModel* m) { (void)m; paint(c); }
+static void menu_style_unleashed_grid_draw(Canvas* c, MenuStyleModel* m) { (void)m; paint(c); }
+static void menu_style_unleashed_macintosh_draw(Canvas* c, MenuStyleModel* m) { (void)m; paint(c); }
+static void menu_style_unleashed_3d_draw(Canvas* c, MenuStyleModel* m) { (void)m; paint(c); }
 static void u8g2_SendBuffer(int* fb) { (void)fb; }
 static void canvas_lock(Canvas* c) { (void)c; }
 static void canvas_unlock(Canvas* c) { (void)c; }
@@ -148,10 +163,12 @@ static void receive(uint8_t* data, size_t size, CanvasOrientation orientation, v
 int main(void) {
     Receiver receiver = {0};
     Canvas c = {.canvas_callback_pair = {{.callback = receive, .context = &receiver}}};
-    MenuModel model = {0};
-    for(size_t i = 0; i < 40; i++) model.items.data[i].label = "Test item";
+    MenuItemArray_t items = {0};
+    MenuModel model = {.items = &items};
+    items.ptr = items.data;
+    for(size_t i = 0; i < 40; i++) items.data[i].label = "Test item";
     for(size_t count = 0; count <= 40; count++) {
-        model.items.count = count;
+        items.count = count;
         for(size_t pos = 0; pos < (count ? count : 1); pos++) {
             model.position = pos;
             for(int style = 0; style < MenuStyleCount; style++) {

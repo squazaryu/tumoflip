@@ -118,19 +118,18 @@ const SubGhzProtocol mazda_v0_protocol = {
     .name = MAZDA_PROTOCOL_V0_NAME,
     .type = SubGhzProtocolTypeDynamic,
     .flag = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
-            SubGhzProtocolFlag_FM |
-            SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save |
-            SubGhzProtocolFlag_Send,
-    #if PROTOPIRATE_WITH_DECODER
+            SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load |
+            SubGhzProtocolFlag_Save | SubGhzProtocolFlag_Send,
+#if PROTOPIRATE_WITH_DECODER
     .decoder = &subghz_protocol_mazda_v0_decoder,
-    #else
+#else
     .decoder = NULL,
-    #endif
-    #if PROTOPIRATE_WITH_ENCODER
+#endif
+#if PROTOPIRATE_WITH_ENCODER
     .encoder = &subghz_protocol_mazda_v0_encoder,
-    #else
+#else
     .encoder = NULL,
-    #endif
+#endif
 };
 
 // =============================================================================
@@ -259,8 +258,6 @@ static bool
 }
 
 static bool mazda_v0_build_upload(SubGhzProtocolEncoderMazdaV0* instance) {
-    furi_check(instance);
-
     size_t index = 0;
     const uint64_t key64 = instance->generic.data;
 
@@ -319,7 +316,6 @@ void* subghz_protocol_encoder_mazda_v0_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
 
     SubGhzProtocolEncoderMazdaV0* instance = calloc(1, sizeof(SubGhzProtocolEncoderMazdaV0));
-    furi_check(instance);
 
     instance->base.protocol = &mazda_v0_protocol;
     instance->generic.protocol_name = instance->base.protocol->name;
@@ -333,7 +329,6 @@ void* subghz_protocol_encoder_mazda_v0_alloc(SubGhzEnvironment* environment) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_mazda_v0_deserialize(void* context, FlipperFormat* flipper_format) {
-    furi_check(context);
     SubGhzProtocolEncoderMazdaV0* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
 
@@ -412,7 +407,6 @@ void* subghz_protocol_decoder_mazda_v0_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
 
     SubGhzProtocolDecoderMazdaV0* instance = calloc(1, sizeof(SubGhzProtocolDecoderMazdaV0));
-    furi_check(instance);
 
     instance->base.protocol = &mazda_v0_protocol;
     instance->generic.protocol_name = instance->base.protocol->name;
@@ -421,7 +415,6 @@ void* subghz_protocol_decoder_mazda_v0_alloc(SubGhzEnvironment* environment) {
 }
 
 void subghz_protocol_decoder_mazda_v0_reset(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderMazdaV0* instance = context;
 
     instance->decoder.parser_step = MazdaV0DecoderStepReset;
@@ -434,8 +427,6 @@ void subghz_protocol_decoder_mazda_v0_reset(void* context) {
 }
 
 void subghz_protocol_decoder_mazda_v0_feed(void* context, bool level, uint32_t duration) {
-    furi_check(context);
-
     SubGhzProtocolDecoderMazdaV0* instance = context;
     ManchesterEvent event = ManchesterEventReset;
     bool data = false;
@@ -524,7 +515,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_mazda_v0_serialize(
     void* context,
     FlipperFormat* flipper_format,
     SubGhzRadioPreset* preset) {
-    furi_check(context);
     SubGhzProtocolDecoderMazdaV0* instance = context;
 
     mazda_v0_decode_key(&instance->generic);
@@ -557,7 +547,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_mazda_v0_serialize(
 
 SubGhzProtocolStatus
     subghz_protocol_decoder_mazda_v0_deserialize(void* context, FlipperFormat* flipper_format) {
-    furi_check(context);
     SubGhzProtocolDecoderMazdaV0* instance = context;
 
     SubGhzProtocolStatus ret = subghz_block_generic_deserialize_check_count_bit(
@@ -582,7 +571,6 @@ SubGhzProtocolStatus
 }
 
 void subghz_protocol_decoder_mazda_v0_get_string(void* context, FuriString* output) {
-    furi_check(context);
     SubGhzProtocolDecoderMazdaV0* instance = context;
 
     mazda_v0_decode_key(&instance->generic);

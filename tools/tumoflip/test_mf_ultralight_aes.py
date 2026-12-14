@@ -341,7 +341,7 @@ class MfUltralightAesTest(unittest.TestCase):
         self.assertIn("Auth Failed", result)
         self.assertIn("Auth Skipped", result)
         self.assertLess(result.index("Auth Failed"), result.index("mf_ultralight_auth_reset"))
-        self.assertEqual(self.plugin_base.count("#define NFC_PROTOCOL_SUPPORT_PLUGIN_API_VERSION 3"), 1)
+        self.assertEqual(self.plugin_base.count("#define NFC_PROTOCOL_SUPPORT_PLUGIN_API_VERSION 4"), 1)
 
     def test_unlshd_092_does_not_render_masked_password_as_captured(self) -> None:
         render = function_body(self.render, "void nfc_render_mf_ultralight_pwd_pack(")

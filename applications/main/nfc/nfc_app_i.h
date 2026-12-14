@@ -13,6 +13,7 @@
 #include <notification/notification_messages.h>
 
 #include <gui/modules/submenu.h>
+#include <gui/modules/variable_item_list.h>
 #include <gui/modules/dialog_ex.h>
 #include <gui/modules/popup.h>
 #include <gui/modules/loading.h>
@@ -36,6 +37,7 @@
 #include "helpers/nfc_supported_cards.h"
 #include "helpers/felica_auth.h"
 #include "helpers/slix_unlock.h"
+#include "helpers/nfc_trace.h"
 #include "plugins/location_sidecar/nfc_location_sidecar_plugin.h"
 
 #include <flipper_application/plugins/composite_resolver.h>
@@ -79,6 +81,19 @@
 
 #define NFC_APP_MFKEY32_LOGS_FILE_NAME ".mfkey32.log"
 #define NFC_APP_MFKEY32_LOGS_FILE_PATH (NFC_APP_FOLDER "/" NFC_APP_MFKEY32_LOGS_FILE_NAME)
+// What a companion app sends over RPC DataExchange to have the emulation's reader auths saved
+// to NFC_APP_MFC_EMULATION_LOG_PATH, in place of the MFKey log
+#define NFC_APP_RPC_MFC_EMULATION_LOG  "mfc_emulation_log"
+// The same, if sent before LoadFile: each reader auth is also sent back over DataExchange as it
+// happens, one or more '\n'-ended lines per message: "Sec <n> key <A|B> ok|nested_failed",
+// "Sec <n> key <A|B> failed nt <x> nr <x> ar <x>", and "Dropped <total>" whenever more were dropped
+#define NFC_APP_RPC_MFC_EMULATION_LIVE "mfc_emulation_live"
+// While not emulating, polls until an ISO 14443-3A card answers and sends back
+// "Card uid <hex> atqa <hex> sak <hex>", ATQA MSB first as in a saved file. LoadFile cancels it
+#define NFC_APP_RPC_READ_UID           "read_uid"
+// The nonce pairs of an emulation NFC_APP_RPC_MFC_EMULATION_LOG asked for, and how its reader
+// auths ended per sector key
+#define NFC_APP_MFC_EMULATION_LOG_PATH (NFC_APP_FOLDER "/.mfc_emulation.log")
 
 #define NFC_APP_MF_CLASSIC_DICT_USER_PATH (NFC_APP_FOLDER "/assets/mf_classic_dict_user.nfc")
 #define NFC_APP_MF_CLASSIC_DICT_USER_NESTED_PATH \
@@ -106,6 +121,7 @@
 typedef enum {
     NfcRpcStateIdle,
     NfcRpcStateEmulating,
+    NfcRpcStateReading,
 } NfcRpcState;
 
 typedef struct {
@@ -185,6 +201,15 @@ typedef struct {
     NfcMfUltralightCWriteDictState dict_state; /**< Which dict is open for write-phase auth. */
 } NfcMfUltralightCWriteContext;
 
+/**
+ * @brief UL-C key recovery scene state, defined in the mf_ultralight protocol-support plugin.
+ *
+ * Opaque here on purpose: only that plugin's scene touches it, and the app has no reason to
+ * carry the attack's layout around.
+ */
+typedef struct MfUltralightCRecoveryContext MfUltralightCRecoveryContext;
+typedef struct MfUltralightCRestoreContext MfUltralightCRestoreContext;
+
 struct NfcApp {
     DialogsApp* dialogs;
     Storage* storage;
@@ -201,9 +226,14 @@ struct NfcApp {
 
     RpcAppSystem* rpc_ctx;
     NfcRpcState rpc_state;
+    // Set from the RPC thread before the AppExit that saves the log is sent
+    bool rpc_mfc_emulation_log;
+    // Set from the RPC thread before LoadFile, read as MFC emulation starts. Implies the log
+    bool rpc_mfc_emulation_live;
 
     // Common Views
     Submenu* submenu;
+    VariableItemList* variable_item_list;
     DialogEx* dialog_ex;
     Popup* popup;
     Loading* loading;
@@ -219,6 +249,8 @@ struct NfcApp {
     NfcPoller* poller;
     NfcScanner* scanner;
     NfcListener* listener;
+    NfcTrace* trace;
+    NfcTraceMode trace_mode;
 
     FelicaAuthenticationContext* felica_auth;
     MfUltralightAuth* mf_ul_auth;
@@ -228,6 +260,15 @@ struct NfcApp {
     NfcMfUltralightAesDictContext mf_ultralight_aes_dict_context;
     NfcMfPlusDictAttackContext mf_plus_dict_context;
     NfcMfUltralightCWriteContext mf_ultralight_c_write_context;
+    /**
+     * @brief UL-C key recovery, live only while that scene is on screen.
+     *
+     * Heap-allocated by the scene rather than inlined here: it carries a 40-nonce sample buffer
+     * that has no business being resident for the life of the app, or on a scene stack.
+     */
+    MfUltralightCRecoveryContext* mf_ultralight_c_recovery_context;
+    /** @brief UL-C key restore, live only while that scene is on screen. */
+    MfUltralightCRestoreContext* mf_ultralight_c_restore_context;
     Mfkey32Logger* mfkey32_logger;
     NfcKeyDictType key_dict_type; /**< Which user key dictionary the key scenes act on. */
     MfClassicKeyCache* mfc_key_cache;
@@ -248,6 +289,7 @@ struct NfcApp {
 
 typedef enum {
     NfcViewMenu,
+    NfcViewVarItemList,
     NfcViewDialogEx,
     NfcViewPopup,
     NfcViewLoading,
@@ -276,6 +318,9 @@ void nfc_request_location_sidecar(NfcApp* nfc);
 
 void nfc_release_location_sidecar(NfcApp* nfc);
 
+/** The app's VariableItemList, added to the view dispatcher on first use, cursor on top. */
+VariableItemList* nfc_get_variable_item_list(NfcApp* nfc);
+
 void nfc_blink_read_start(NfcApp* nfc);
 
 void nfc_blink_emulate_start(NfcApp* nfc);
@@ -285,6 +330,9 @@ void nfc_blink_detect_start(NfcApp* nfc);
 void nfc_blink_stop(NfcApp* nfc);
 
 void nfc_show_loading_popup(void* context, bool show);
+
+// Asks for a card to be held to the Flipper, under header
+void nfc_show_hold_card_popup(NfcApp* nfc, const char* header);
 
 // Like nfc_show_loading_popup, but with a text label beside the spinner (e.g. naming a slow load).
 void nfc_show_loading_label_popup(void* context, const char* text, bool show);

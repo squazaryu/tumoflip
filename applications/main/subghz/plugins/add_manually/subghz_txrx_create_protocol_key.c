@@ -568,14 +568,13 @@ bool subghz_txrx_gen_secplus_v2_protocol(
         subghz_transmitter_alloc_init(instance->environment, SUBGHZ_PROTOCOL_SECPLUS_V2_NAME);
     subghz_txrx_set_preset(instance, name_preset, frequency, NULL, 0);
     if(transmitter) {
-        subghz_protocol_secplus_v2_create_data(
+        ret = subghz_protocol_secplus_v2_create_data(
             subghz_transmitter_get_protocol_instance(transmitter),
             instance->fff_data,
             serial,
             btn,
             cnt,
             instance->preset);
-        ret = true;
     }
     subghz_transmitter_free(transmitter);
     return ret;
@@ -622,6 +621,36 @@ bool subghz_txrx_gen_phoenix_v2_protocol(
                           subghz_transmitter_get_protocol_instance(transmitter),
                           txrx->fff_data,
                           serial,
+                          cnt,
+                          txrx->preset)) {
+        res = true;
+    }
+
+    subghz_transmitter_free(transmitter);
+
+    return res;
+}
+
+bool subghz_txrx_gen_ppa_protocol(
+    void* context,
+    const char* preset_name,
+    uint32_t frequency,
+    uint32_t serial,
+    uint8_t btn,
+    uint16_t cnt) {
+    SubGhzTxRx* txrx = context;
+
+    bool res = false;
+
+    SubGhzTransmitter* transmitter =
+        subghz_transmitter_alloc_init(txrx->environment, SUBGHZ_PROTOCOL_PPA_NAME);
+    subghz_txrx_set_preset(txrx, preset_name, frequency, NULL, 0);
+
+    if(transmitter && subghz_protocol_ppa_create_data(
+                          subghz_transmitter_get_protocol_instance(transmitter),
+                          txrx->fff_data,
+                          serial,
+                          btn,
                           cnt,
                           txrx->preset)) {
         res = true;

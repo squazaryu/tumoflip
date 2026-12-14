@@ -24,7 +24,6 @@ static const SubGhzBlockConst subghz_protocol_psa_const = {
 #define PSA_MAX_BITS            0x79
 #define PSA_KEY1_BITS           0x40
 #define PSA_KEY2_BITS           0x50
-#define PSA_AM_ALIGNMENT_BITS  8
 #define PSA_BUFFER_SIZE         48
 #define PSA_TE_LONG_300         0x12c
 #define PSA_UPLOAD_CAPACITY     325U
@@ -126,16 +125,16 @@ const SubGhzProtocol psa_protocol = {
     .flag = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 | SubGhzProtocolFlag_AM |
             SubGhzProtocolFlag_FM | SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Save |
             SubGhzProtocolFlag_Load,
-    #if PROTOPIRATE_WITH_DECODER
+#if PROTOPIRATE_WITH_DECODER
     .decoder = &subghz_protocol_psa_decoder,
-    #else
+#else
     .decoder = NULL,
-    #endif
-    #if PROTOPIRATE_WITH_ENCODER
+#endif
+#if PROTOPIRATE_WITH_ENCODER
     .encoder = &subghz_protocol_psa_encoder,
-    #else
+#else
     .encoder = NULL,
-    #endif
+#endif
 };
 
 static void psa_calculate_checksum(uint8_t* buffer);
@@ -400,8 +399,6 @@ static void psa_build_buffer_mode36(
 }
 
 static void psa_encoder_build_upload(SubGhzProtocolEncoderPSA* instance) {
-    furi_check(instance);
-
     FURI_LOG_I(TAG, "=== ENCODER BUILD UPLOAD ===");
     FURI_LOG_I(
         TAG,
@@ -542,7 +539,6 @@ void* subghz_protocol_encoder_psa_alloc(SubGhzEnvironment* environment) {
 }
 
 void subghz_protocol_encoder_psa_free(void* context) {
-    furi_check(context);
     SubGhzProtocolEncoderPSA* instance = context;
 
     free(instance);
@@ -550,7 +546,6 @@ void subghz_protocol_encoder_psa_free(void* context) {
 
 SubGhzProtocolStatus
     subghz_protocol_encoder_psa_deserialize(void* context, FlipperFormat* flipper_format) {
-    furi_check(context);
     SubGhzProtocolEncoderPSA* instance = context;
 
     uint64_t key1 = 0;
@@ -602,14 +597,12 @@ SubGhzProtocolStatus
 }
 
 void subghz_protocol_encoder_psa_stop(void* context) {
-    furi_check(context);
     SubGhzProtocolEncoderPSA* instance = context;
     instance->is_running = false;
     instance->encoder.is_running = false;
 }
 
 LevelDuration subghz_protocol_encoder_psa_yield(void* context) {
-    furi_check(context);
     SubGhzProtocolEncoderPSA* instance = context;
 
     if(!instance->is_running || instance->encoder.size_upload == 0) {
@@ -844,7 +837,6 @@ void* subghz_protocol_decoder_psa_alloc(SubGhzEnvironment* environment) {
 }
 
 void subghz_protocol_decoder_psa_reset(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderPSA* instance = context;
     instance->state = 0;
     instance->status_flag = 0;
@@ -867,7 +859,6 @@ void subghz_protocol_decoder_psa_reset(void* context) {
 }
 
 void subghz_protocol_decoder_psa_feed(void* context, bool level, uint32_t duration) {
-    furi_check(context);
     SubGhzProtocolDecoderPSA* instance = context;
 
     uint32_t tolerance;
@@ -1222,31 +1213,17 @@ void subghz_protocol_decoder_psa_feed(void* context, bool level, uint32_t durati
                    (ManchesterEvent)manchester_input,
                    &instance->manchester_state,
                    &decoded_bit)) {
-                if(instance->decode_count_bit < PSA_KEY2_BITS) {
-                    uint32_t carry = (instance->decode_data_low >> 31) & 1;
-                    instance->decode_data_low = (instance->decode_data_low << 1) |
-                                                (decoded_bit ? 1 : 0);
-                    instance->decode_data_high = (instance->decode_data_high << 1) | carry;
-                    instance->decode_count_bit++;
+                uint32_t carry = (instance->decode_data_low >> 31) & 1;
+                instance->decode_data_low = (instance->decode_data_low << 1) |
+                                            (decoded_bit ? 1 : 0);
+                instance->decode_data_high = (instance->decode_data_high << 1) | carry;
+                instance->decode_count_bit++;
 
-                    if(instance->decode_count_bit == PSA_KEY1_BITS) {
-                        instance->key1_low = instance->decode_data_low;
-                        instance->key1_high = instance->decode_data_high;
-                        instance->decode_data_low = 0;
-                        instance->decode_data_high = 0;
-                    }
-                } else if(
-                    instance->decode_count_bit >=
-                    PSA_KEY2_BITS + PSA_AM_ALIGNMENT_BITS) {
+                if(instance->decode_count_bit == PSA_KEY1_BITS) {
+                    instance->key1_low = instance->decode_data_low;
+                    instance->key1_high = instance->decode_data_high;
                     instance->decode_data_low = 0;
                     instance->decode_data_high = 0;
-                    instance->decode_count_bit = 0;
-                    new_state = PSADecoderState0;
-                    instance->state = new_state;
-                    return;
-                } else {
-                    // Count, but keep alignment bits out of the 80-bit PSA payload.
-                    instance->decode_count_bit++;
                 }
             }
         } else if(level) {
@@ -1257,13 +1234,7 @@ void subghz_protocol_decoder_psa_feed(void* context, bool level, uint32_t durati
                 end_diff = duration - PSA_TE_END_500;
             }
             if(end_diff <= 99) {
-                if(instance->decode_count_bit != PSA_KEY2_BITS &&
-                   instance->decode_count_bit != PSA_KEY2_BITS + PSA_AM_ALIGNMENT_BITS) {
-                    instance->decode_data_low = 0;
-                    instance->decode_data_high = 0;
-                    instance->decode_count_bit = 0;
-                    new_state = PSADecoderState0;
-                    instance->state = new_state;
+                if(instance->decode_count_bit != PSA_KEY2_BITS) {
                     return;
                 }
 
@@ -1291,7 +1262,6 @@ void subghz_protocol_decoder_psa_feed(void* context, bool level, uint32_t durati
 }
 
 uint8_t subghz_protocol_decoder_psa_get_hash_data(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderPSA* instance = context;
     uint64_t combined_data = ((uint64_t)instance->key1_high << 32) | instance->key1_low;
     SubGhzBlockDecoder decoder = {.decode_data = combined_data, .decode_count_bit = 64};
@@ -1302,7 +1272,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_psa_serialize(
     void* context,
     FlipperFormat* flipper_format,
     SubGhzRadioPreset* preset) {
-    furi_check(context);
     SubGhzProtocolDecoderPSA* instance = context;
 
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
@@ -1357,7 +1326,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_psa_serialize(
 
 SubGhzProtocolStatus
     subghz_protocol_decoder_psa_deserialize(void* context, FlipperFormat* flipper_format) {
-    furi_check(context);
     SubGhzProtocolDecoderPSA* instance = context;
 
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
@@ -1383,7 +1351,6 @@ SubGhzProtocolStatus
 }
 
 void subghz_protocol_decoder_psa_get_string(void* context, FuriString* output) {
-    furi_check(context);
     SubGhzProtocolDecoderPSA* instance = context;
 
     if(instance->status_flag == 0x80 && (instance->key1_low != 0 || instance->key1_high != 0) &&
