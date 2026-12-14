@@ -1,8 +1,12 @@
 #include "menu.h"
 #include "menu_style.h"
+#include "menu_style_model.h"
+#include "menu_styles_unleashed.h"
 
 #include <assets_icons.h>
 #include <furi.h>
+#include <furi_hal_version.h>
+#include <core/memmgr.h>
 #include <gui/canvas_i.h>
 #include <gui/elements.h>
 #include <gui/icon_animation_i.h>
@@ -13,14 +17,6 @@
 struct Menu {
     View* view;
 };
-
-typedef struct {
-    const char* label;
-    IconAnimation* icon;
-    uint32_t index;
-    MenuItemCallback callback;
-    void* callback_context;
-} MenuItem;
 
 ARRAY_DEF(MenuItemArray, MenuItem, M_POD_OPLIST); //-V658
 
@@ -291,7 +287,7 @@ static void menu_draw_rail_side_item(Canvas* canvas, MenuItem* item, uint8_t cen
         canvas, item, frame_x, frame_y, MENU_RAIL_SIDE_WIDTH, MENU_RAIL_SIDE_HEIGHT);
 }
 
-static void menu_draw_signal_rail(Canvas* canvas, MenuModel* model) {
+static void __attribute__((unused)) menu_draw_signal_rail(Canvas* canvas, MenuModel* model) {
     const size_t position = model->position;
     const size_t count = MenuItemArray_size(model->items);
 
@@ -436,6 +432,61 @@ static void menu_draw_wii_vertical(Canvas* canvas, MenuModel* model) {
     // Keep the rotated orientation until canvas_commit(), as for Side List above.
 }
 
+static void menu_draw_dsi(Canvas* canvas, MenuModel* model) {
+    const size_t position = model->position;
+    const size_t count = MenuItemArray_size(model->items);
+    if(!count) return;
+
+    for(int32_t i = -2; i <= 2; i++) {
+        MenuItem* item =
+            MenuItemArray_get(model->items, (position + count + (size_t)i) % count);
+        int32_t width = 24;
+        int32_t height = 26;
+        int32_t x = 64;
+        int32_t y = 36;
+        if(i == 0) {
+            width += 6;
+            height += 4;
+            elements_bold_rounded_frame(canvas, x - width / 2, y - height / 2, width, height + 5);
+            canvas_set_font(canvas, FontBatteryPercent);
+            canvas_draw_str_aligned(
+                canvas, x - 9, y + height / 2 + 1, AlignCenter, AlignBottom, "S");
+            canvas_draw_str_aligned(
+                canvas, x, y + height / 2 + 1, AlignCenter, AlignBottom, "TAR");
+            canvas_draw_str_aligned(
+                canvas, x + 9, y + height / 2 + 1, AlignCenter, AlignBottom, "T");
+
+            canvas_draw_rframe(canvas, 0, 0, 128, 18, 3);
+            canvas_draw_line(canvas, 60, 18, 64, 26);
+            canvas_draw_line(canvas, 64, 26, 68, 18);
+            canvas_set_color(canvas, ColorWhite);
+            canvas_draw_line(canvas, 60, 17, 68, 17);
+            canvas_draw_box(canvas, 62, 21, 5, 2);
+            canvas_set_color(canvas, ColorBlack);
+
+            canvas_set_font(canvas, FontPrimary);
+            menu_draw_fit_label(
+                canvas, model, item->label, x, y - height / 2 - 8, AlignCenter, AlignTop, 124);
+        } else {
+            x += (width + 6) * i;
+            y += 2;
+            elements_slightly_rounded_frame(
+                canvas, x - width / 2, y - height / 2, width, height);
+        }
+        menu_centered_icon(canvas, item, x - 7, y - 7, 14, 14);
+    }
+
+    canvas_set_color(canvas, ColorWhite);
+    canvas_draw_box(canvas, 0, 61, 128, 3);
+    canvas_set_color(canvas, ColorBlack);
+    for(size_t i = 0; i < count; i++) {
+        canvas_draw_dot(canvas, (int32_t)(128 * i / count), 62);
+    }
+    if(count) {
+        canvas_draw_box(canvas, (int32_t)(128 * position / count), 61, 2, 3);
+    }
+}
+
 static void menu_draw_callback(Canvas* canvas, void* _model) {
     MenuModel* model = _model;
     canvas_clear(canvas);
@@ -445,12 +496,19 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
         return;
     }
 
+    MenuStyleModel vm = {
+        .items = model->items->ptr,
+        .count = MenuItemArray_size(model->items),
+        .position = model->position,
+        .scroll_counter = 0,
+        .offset = model->vertical_offset,
+    };
     switch(model->style) {
     case MenuStyleWii:
         menu_draw_signal_matrix(canvas, model);
         break;
     case MenuStyleDsi:
-        menu_draw_signal_rail(canvas, model);
+        menu_draw_dsi(canvas, model);
         break;
     case MenuStyleVertical:
         menu_draw_vertical(canvas, model);
@@ -460,6 +518,27 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
         break;
     case MenuStyleWiiClassic:
         menu_draw_wii_classic(canvas, model);
+        break;
+    case MenuStylePS4:
+        menu_style_unleashed_ps4_draw(canvas, &vm);
+        break;
+    case MenuStyleC64:
+        menu_style_unleashed_c64_draw(canvas, &vm);
+        break;
+    case MenuStyleCompact:
+        menu_style_unleashed_compact_draw(canvas, &vm);
+        break;
+    case MenuStyleCoverFlow:
+        menu_style_unleashed_coverflow_draw(canvas, &vm);
+        break;
+    case MenuStyleGrid:
+        menu_style_unleashed_grid_draw(canvas, &vm);
+        break;
+    case MenuStyleMacintosh:
+        menu_style_unleashed_macintosh_draw(canvas, &vm);
+        break;
+    case MenuStyle3D:
+        menu_style_unleashed_3d_draw(canvas, &vm);
         break;
     case MenuStyleList:
     default:
@@ -743,6 +822,32 @@ static size_t menu_next_position(MenuStyle style, InputKey key, size_t position,
             if(position + 1U < count) return position + 1U;
         }
         return position;
+    }
+
+    MenuStyleModel nav_model = {
+        .items = NULL,
+        .count = count,
+        .position = position,
+        .scroll_counter = 0,
+        .offset = 0,
+    };
+    switch(style) {
+    case MenuStylePS4:
+        return menu_style_unleashed_ps4_navigate(&nav_model, key);
+    case MenuStyleC64:
+        return menu_style_unleashed_c64_navigate(&nav_model, key);
+    case MenuStyleCompact:
+        return menu_style_unleashed_compact_navigate(&nav_model, key);
+    case MenuStyleCoverFlow:
+        return menu_style_unleashed_coverflow_navigate(&nav_model, key);
+    case MenuStyleGrid:
+        return menu_style_unleashed_grid_navigate(&nav_model, key);
+    case MenuStyleMacintosh:
+        return menu_style_unleashed_macintosh_navigate(&nav_model, key);
+    case MenuStyle3D:
+        return menu_style_unleashed_3d_navigate(&nav_model, key);
+    default:
+        break;
     }
 
     if(key == InputKeyUp) return position > 0U ? position - 1U : count - 1U;
