@@ -33,7 +33,7 @@ typedef enum {SubGhzProtocolStatusOk, SubGhzProtocolStatusErrorParserBitCount,
 typedef struct {uint16_t data_count_bit; uint64_t data; uint32_t serial,cnt; uint8_t btn;} Generic;
 typedef struct {Generic generic; uint8_t crc; uint64_t yek;} SubGhzProtocolDecoderKiaV5;
 typedef struct {uint16_t bits; SubGhzProtocolStatus error;} FlipperFormat;
-static SubGhzProtocolStatus subghz_block_generic_deserialize(Generic* g, FlipperFormat* f) {
+static __attribute__((unused)) SubGhzProtocolStatus subghz_block_generic_deserialize(Generic* g, FlipperFormat* f) {
     if(f->error) return f->error;
     g->data_count_bit=f->bits; g->data=0x123456789abcdef0ULL; return SubGhzProtocolStatusOk;
 }
