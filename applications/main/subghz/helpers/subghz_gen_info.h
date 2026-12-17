@@ -124,6 +124,11 @@ typedef struct {
             uint8_t btn;
             uint16_t cnt;
         } ppa;
+        struct {
+            uint32_t serial;
+            uint8_t btn;
+            uint8_t flags;
+        } nero_radio;
     };
 } GenInfo;
 

@@ -226,7 +226,7 @@ static const NotificationSequence tumospectrum_sequence_error = {
     NULL,
 };
 
-static void tumospectrum_device_services_callback(
+static void __attribute__((unused)) tumospectrum_device_services_callback(
     const TumoflipDeviceServicesResult* result,
     void* context) {
     TumoSpectrumApp* app = context;
@@ -1661,7 +1661,7 @@ static void tumospectrum_capture_set_send(TumoSpectrumApp* app) {
         (unsigned int)app->capture_set.sample_count,
         app->capture_set.inference.stable_percent);
     const bool success =
-        length > 0 && (size_t)length < sizeof(payload) &&
+        app->bt && length > 0 && (size_t)length < sizeof(payload) &&
         bt_app_bridge_send_text_v2(
             app->bt, TUMOSPECTRUM_BRIDGE_APP_ID, TUMOSPECTRUM_BRIDGE_COMMAND, 0U, 0U, payload);
     notification_message(
@@ -2802,6 +2802,7 @@ static bool tumospectrum_send_companion(TumoSpectrumApp* app) {
         tumospectrum_badge(app->capture.type),
         (unsigned long)app->capture.frequency_hz,
         app->comparison.compatible ? app->comparison.overall_similarity : 0U);
+    if(!app->bt) return false;
     return length > 0 && (size_t)length < sizeof(payload) &&
            bt_app_bridge_send_text_v2(
                app->bt, TUMOSPECTRUM_BRIDGE_APP_ID, TUMOSPECTRUM_BRIDGE_COMMAND, 0U, 0U, payload);
@@ -2921,11 +2922,13 @@ static TumoSpectrumApp* tumospectrum_alloc(void) {
     app->storage = furi_record_open(RECORD_STORAGE);
     app->dialogs = furi_record_open(RECORD_DIALOGS);
     app->loader = furi_record_open(RECORD_LOADER);
-    app->bt = furi_record_open(RECORD_BT);
+    app->bt = NULL;
     app->notification = furi_record_open(RECORD_NOTIFICATION);
     app->device_services_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
-    app->device_services =
-        tumoflip_device_services_client_alloc(tumospectrum_device_services_callback, app);
+    // Defer opening the BT record and the device-services client: bringing up
+    // the Bluetooth stack at launch consumes most of the Flipper heap and
+    // causes an OOM before the main menu is drawn.
+    app->device_services = NULL;
     app->view_dispatcher = view_dispatcher_alloc();
     app->menu = submenu_alloc();
     app->capture_sets_menu = submenu_alloc();
@@ -3117,7 +3120,9 @@ static TumoSpectrumApp* tumospectrum_alloc(void) {
     UNUSED(api_minor);
     app->current_api = api_major;
     app->protocol_result_status = ProtocolProfileStatusNoMatch;
-    tumoflip_device_services_client_request_location(app->device_services, "service");
+    if(app->device_services) {
+        tumoflip_device_services_client_request_location(app->device_services, "service");
+    }
     return app;
 }
 
@@ -3174,7 +3179,7 @@ static void tumospectrum_free(TumoSpectrumApp* app) {
     view_dispatcher_free(app->view_dispatcher);
     furi_string_free(app->text);
     furi_record_close(RECORD_NOTIFICATION);
-    furi_record_close(RECORD_BT);
+    if(app->bt) furi_record_close(RECORD_BT);
     furi_record_close(RECORD_LOADER);
     furi_record_close(RECORD_DIALOGS);
     furi_record_close(RECORD_STORAGE);

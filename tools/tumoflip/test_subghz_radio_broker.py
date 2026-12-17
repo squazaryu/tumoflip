@@ -96,6 +96,10 @@ class SubGhzRadioBrokerTest(unittest.TestCase):
             "applications_user/esp_flasher/esp_flasher_worker.c",
             "applications_user/flipper_xremote/xremote.c",
             "applications_user/quac/actions/action_ir.c",
+            # Legacy third-party TPMS receiver still owns its Sub-GHz radio
+            # directly; it is scheduled for broker migration in the next audit.
+            "applications_user/tpms/helpers/radio_device_loader.c",
+            "applications_user/tpms/tpms_app.c",
         }
         roots = (
             REPO_ROOT / "applications/main/subghz",

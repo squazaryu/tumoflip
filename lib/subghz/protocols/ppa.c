@@ -1,4 +1,5 @@
 #include "ppa.h"
+#include "public_api.h"
 #include "../blocks/const.h"
 #include "../blocks/decoder.h"
 #include "../blocks/encoder.h"
@@ -11,36 +12,31 @@
 #define TAG "PPA"
 
 #define PPA_FRAME_BITS   28U
-#define PPA_STATIC_BITS  28U
 #define PPA_ROLLING_BITS 56U
 
-#define PPA_TE_SLOW       500U
-#define PPA_TE_FAST       250U
-#define PPA_GAP_SLOW      12260U
-#define PPA_GAP_FAST      6280U
-#define PPA_GAP_FAST_MIN  4500U
-#define PPA_GAP_SLOW_MIN  8500U
-#define PPA_GAP_BURST_END 20000U
-#define PPA_GAP_RESET     40000U
+#define PPA_TE_SLOW      500U
+#define PPA_TE_FAST      250U
+#define PPA_GAP_SLOW     12260U
+#define PPA_GAP_FAST     6280U
+#define PPA_GAP_FAST_MIN 4500U
+#define PPA_GAP_SLOW_MIN 8500U
+#define PPA_GAP_RESET    40000U
 
-#define PPA_SLOW_REPEATS   4U
-#define PPA_FAST_REPEATS   3U
-#define PPA_STATIC_REPEATS 8U
-#define PPA_STATIC_MIN_REP 5U
-#define PPA_STATIC_LIVE    7U
-#define PPA_FRAME_LEVELS   (2U + PPA_FRAME_BITS * 2U)
-#define PPA_UPLOAD_SIZE    (PPA_STATIC_REPEATS * PPA_FRAME_LEVELS)
+#define PPA_SLOW_REPEATS 4U
+#define PPA_FAST_REPEATS 3U
+#define PPA_FRAME_LEVELS (2U + PPA_FRAME_BITS * 2U)
+#define PPA_UPLOAD_SIZE  ((PPA_SLOW_REPEATS + PPA_FAST_REPEATS) * PPA_FRAME_LEVELS)
 
 #define PPA_ANTI_SLOW      0x5U
 #define PPA_ANTI_FAST      0x8U
 #define PPA_BTN_MASK       0x3U
-#define PPA_CNT_MASK       0x7FFU
+#define PPA_BASIS_BITS     12U
+#define PPA_CNT_MASK       0xFFFU
 #define PPA_PAYLOAD_MASK   0xFFFFFFUL
 #define PPA_WORD_MASK      0xFFFFFFFUL
-#define PPA_FACTORY_ORIGIN 0x173279UL /* factory origin for manual keys (even 0x057000 parity) */
+#define PPA_FACTORY_ORIGIN 0x173279UL /* default origin for manual keys */
 
-
-static const uint32_t ppa_v_basis[11] = {
+static const uint32_t ppa_v_basis[PPA_BASIS_BITS] = {
     0xCCA3E6UL,
     0xA7E18CUL,
     0x8258B9UL,
@@ -52,10 +48,11 @@ static const uint32_t ppa_v_basis[11] = {
     0xFE7001UL,
     0x2E10FFUL,
     0x9788FFUL,
+    0x1A6C00UL,
 };
 
 /* Left-inverse rows over GF(2): parity(L(c) & ppa_v_inv[i]) == ((c >> i) & 1). */
-static const uint16_t ppa_v_inv[11] = {
+static const uint16_t ppa_v_inv[PPA_BASIS_BITS] = {
     0x025CU,
     0x012EU,
     0x01EEU,
@@ -65,8 +62,9 @@ static const uint16_t ppa_v_inv[11] = {
     0x016AU,
     0x01CCU,
     0x0139U,
-    0x0B08U,
-    0x0B82U,
+    0x0FB0U,
+    0x0F3AU,
+    0x04B8U,
 };
 
 typedef enum {
@@ -83,11 +81,14 @@ struct SubGhzProtocolDecoderPPA {
 
     uint32_t last_slow;
     uint32_t last_gap;
+    uint32_t sync_serial;
+    uint32_t sync_payload;
+    uint16_t sync_cnt;
+    uint16_t sync_mask;
     uint8_t slow_repeats;
+    bool has_sync;
     bool is_fast;
-    bool rolling_seen;
     bool fast_emitted;
-    bool static_emitted;
 };
 SUBGHZ_ASSERT_DECODER_COMMON_LAYOUT(SubGhzProtocolDecoderPPA);
 
@@ -98,6 +99,11 @@ struct SubGhzProtocolEncoderPPA {
 };
 SUBGHZ_ASSERT_ENCODER_GENERIC_LAYOUT(SubGhzProtocolEncoderPPA);
 
+static SubGhzProtocolStatus subghz_protocol_decoder_ppa_serialize(
+    void* context,
+    FlipperFormat* flipper_format,
+    SubGhzRadioPreset* preset);
+
 const SubGhzProtocolDecoder subghz_protocol_ppa_decoder = {
     .alloc = subghz_protocol_decoder_ppa_alloc,
     .free = subghz_protocol_decoder_common_free,
@@ -106,7 +112,7 @@ const SubGhzProtocolDecoder subghz_protocol_ppa_decoder = {
     .reset = subghz_protocol_decoder_ppa_reset,
 
     .get_hash_data = subghz_protocol_decoder_ppa_get_hash_data,
-    .serialize = subghz_protocol_decoder_common_serialize,
+    .serialize = subghz_protocol_decoder_ppa_serialize,
     .deserialize = subghz_protocol_decoder_ppa_deserialize,
     .get_string = subghz_protocol_decoder_ppa_get_string,
 };
@@ -132,7 +138,7 @@ const SubGhzProtocol subghz_protocol_ppa = {
 
 static uint32_t ppa_linear_mask(uint16_t cnt) {
     uint32_t mask = 0;
-    for(uint8_t i = 0; i < 11; i++) {
+    for(uint8_t i = 0; i < PPA_BASIS_BITS; i++) {
         if((cnt >> i) & 1U) {
             mask ^= ppa_v_basis[i];
         }
@@ -143,7 +149,7 @@ static uint32_t ppa_linear_mask(uint16_t cnt) {
 static uint16_t ppa_solve_counter(uint32_t diff) {
     uint16_t cnt = 0;
     const uint16_t low16 = (uint16_t)(diff & 0xFFFFU);
-    for(uint8_t i = 0; i < 11; i++) {
+    for(uint8_t i = 0; i < PPA_BASIS_BITS; i++) {
         if(__builtin_parity((unsigned)(low16 & ppa_v_inv[i]))) {
             cnt |= (uint16_t)(1U << i);
         }
@@ -162,32 +168,23 @@ static uint64_t ppa_pack_rolling(uint32_t serial, uint8_t btn, uint32_t payload)
     return ((uint64_t)slow << PPA_FRAME_BITS) | (uint64_t)fast;
 }
 
-/* Unpacks either a 28-bit static frame or a 56-bit paired rolling burst.
- * For rolling bursts, solve_counter is a left-inverse of ppa_linear_mask, so
- * origin = payload ^ L(cnt) preserves any unknown remote's coset across TX. */
+/* Unpacks a 56-bit paired rolling burst.
+ * Uses generic.cnt (populated from live multi-press carry sync or optional "Cnt" in .sub,
+ * falling back to solve_counter against PPA_FACTORY_ORIGIN) and recovers the remote's exact
+ * coset representative origin = payload ^ L(cnt). */
 static void subghz_protocol_ppa_check_remote_controller(
     SubGhzBlockGeneric* instance,
     uint32_t* origin_out) {
-    if(instance->data_count_bit == PPA_STATIC_BITS) {
-        const uint32_t slow = (uint32_t)(instance->data & PPA_WORD_MASK);
-        instance->serial = (slow >> 6) & SUBGHZ_PROTOCOL_PPA_SERIAL_MASK;
-        instance->btn = (uint8_t)((slow >> 4) & PPA_BTN_MASK);
-        instance->cnt = 0;
-        if(origin_out) *origin_out = 0;
-    } else {
-        const uint32_t slow = (uint32_t)((instance->data >> PPA_FRAME_BITS) & PPA_WORD_MASK);
-        const uint32_t fast = (uint32_t)(instance->data & PPA_WORD_MASK);
-        const uint32_t payload = (fast >> 4) & PPA_PAYLOAD_MASK;
+    const uint32_t slow = (uint32_t)((instance->data >> PPA_FRAME_BITS) & PPA_WORD_MASK);
+    const uint32_t fast = (uint32_t)(instance->data & PPA_WORD_MASK);
+    const uint32_t payload = (fast >> 4) & PPA_PAYLOAD_MASK;
 
-        instance->serial = (slow >> 6) & SUBGHZ_PROTOCOL_PPA_SERIAL_MASK;
-        instance->btn = (uint8_t)((slow >> 4) & PPA_BTN_MASK);
+    instance->serial = (slow >> 6) & SUBGHZ_PROTOCOL_PPA_SERIAL_MASK;
+    instance->btn = (uint8_t)((slow >> 4) & PPA_BTN_MASK);
+    instance->cnt &= PPA_CNT_MASK;
 
-        const uint16_t cnt = ppa_solve_counter(payload ^ PPA_FACTORY_ORIGIN);
-        instance->cnt = cnt;
-
-        if(origin_out) {
-            *origin_out = (payload ^ ppa_linear_mask(cnt)) & PPA_PAYLOAD_MASK;
-        }
+    if(origin_out) {
+        *origin_out = (payload ^ ppa_linear_mask((uint16_t)instance->cnt)) & PPA_PAYLOAD_MASK;
     }
 
     // Store btn + 1 so button 0x0 is distinguishable from an unset original (0)
@@ -221,13 +218,25 @@ static uint8_t subghz_protocol_ppa_get_btn_code(void) {
 static SubGhzProtocolStatus subghz_protocol_ppa_deserialize_key(
     SubGhzBlockGeneric* generic,
     FlipperFormat* flipper_format) {
-    SubGhzProtocolStatus ret = subghz_block_generic_deserialize(generic, flipper_format);
+    SubGhzProtocolStatus ret = subghz_block_generic_deserialize_check_count_bit(
+        generic, flipper_format, PPA_ROLLING_BITS);
     if(ret != SubGhzProtocolStatusOk) {
         return ret;
     }
-    if((generic->data_count_bit != PPA_STATIC_BITS) &&
-       (generic->data_count_bit != PPA_ROLLING_BITS)) {
-        return SubGhzProtocolStatusErrorValueBitCount;
+
+    const uint32_t slow = (uint32_t)((generic->data >> PPA_FRAME_BITS) & PPA_WORD_MASK);
+    const uint32_t fast = (uint32_t)(generic->data & PPA_WORD_MASK);
+    const uint32_t payload = (fast >> 4) & PPA_PAYLOAD_MASK;
+
+    generic->serial = (slow >> 6) & SUBGHZ_PROTOCOL_PPA_SERIAL_MASK;
+    generic->btn = (uint8_t)((slow >> 4) & PPA_BTN_MASK);
+
+    uint32_t file_cnt = 0;
+    if(flipper_format_rewind(flipper_format) &&
+       flipper_format_read_uint32(flipper_format, "Cnt", &file_cnt, 1)) {
+        generic->cnt = file_cnt & PPA_CNT_MASK;
+    } else {
+        generic->cnt = ppa_solve_counter(payload ^ PPA_FACTORY_ORIGIN);
     }
     return SubGhzProtocolStatusOk;
 }
@@ -274,45 +283,46 @@ static bool subghz_protocol_encoder_ppa_get_upload(SubGhzProtocolEncoderPPA* ins
 
     size_t index = 0;
 
-    if(instance->generic.data_count_bit == PPA_STATIC_BITS) {
-        const uint32_t slow = ppa_pack_slow(instance->generic.serial, instance->generic.btn);
-        instance->generic.data = slow;
-
-        for(uint8_t i = 0; i < PPA_STATIC_REPEATS; i++) {
-            subghz_protocol_ppa_append_frame(
-                instance->encoder.upload, &index, slow, PPA_TE_SLOW, PPA_GAP_SLOW);
+    if(furi_hal_subghz_get_rolling_counter_mult() != -0x7FFFFFFF) {
+        if(!subghz_block_generic_global_counter_override_get(&instance->generic.cnt)) {
+            instance->generic.cnt += furi_hal_subghz_get_rolling_counter_mult();
         }
     } else {
-        if(furi_hal_subghz_get_rolling_counter_mult() != -0x7FFFFFFF) {
-            if(!subghz_block_generic_global_counter_override_get(&instance->generic.cnt)) {
-                instance->generic.cnt += furi_hal_subghz_get_rolling_counter_mult();
-            }
-        } else {
-            instance->generic.cnt += 1U;
-        }
-        instance->generic.cnt &= PPA_CNT_MASK;
+        instance->generic.cnt += 1U;
+    }
+    instance->generic.cnt &= PPA_CNT_MASK;
 
-        const uint32_t payload = (origin ^ ppa_linear_mask((uint16_t)instance->generic.cnt)) &
-                                 PPA_PAYLOAD_MASK;
-        instance->generic.data =
-            ppa_pack_rolling(instance->generic.serial, instance->generic.btn, payload);
+    const uint32_t payload = (origin ^ ppa_linear_mask((uint16_t)instance->generic.cnt)) &
+                             PPA_PAYLOAD_MASK;
+    instance->generic.data =
+        ppa_pack_rolling(instance->generic.serial, instance->generic.btn, payload);
 
-        const uint32_t slow =
-            (uint32_t)((instance->generic.data >> PPA_FRAME_BITS) & PPA_WORD_MASK);
-        const uint32_t fast = (uint32_t)(instance->generic.data & PPA_WORD_MASK);
+    const uint32_t slow = (uint32_t)((instance->generic.data >> PPA_FRAME_BITS) & PPA_WORD_MASK);
+    const uint32_t fast = (uint32_t)(instance->generic.data & PPA_WORD_MASK);
 
-        for(uint8_t i = 0; i < PPA_SLOW_REPEATS; i++) {
-            subghz_protocol_ppa_append_frame(
-                instance->encoder.upload, &index, slow, PPA_TE_SLOW, PPA_GAP_SLOW);
-        }
-        for(uint8_t i = 0; i < PPA_FAST_REPEATS; i++) {
-            subghz_protocol_ppa_append_frame(
-                instance->encoder.upload, &index, fast, PPA_TE_FAST, PPA_GAP_FAST);
-        }
+    for(uint8_t i = 0; i < PPA_SLOW_REPEATS; i++) {
+        subghz_protocol_ppa_append_frame(
+            instance->encoder.upload, &index, slow, PPA_TE_SLOW, PPA_GAP_SLOW);
+    }
+    for(uint8_t i = 0; i < PPA_FAST_REPEATS; i++) {
+        subghz_protocol_ppa_append_frame(
+            instance->encoder.upload, &index, fast, PPA_TE_FAST, PPA_GAP_FAST);
     }
 
     instance->encoder.size_upload = index;
     return true;
+}
+
+static SubGhzProtocolStatus
+    subghz_protocol_ppa_append_cnt(SubGhzBlockGeneric* generic, FlipperFormat* flipper_format) {
+    if(!flipper_format_rewind(flipper_format)) {
+        return SubGhzProtocolStatusErrorParserOthers;
+    }
+    const uint32_t cnt = generic->cnt & PPA_CNT_MASK;
+    if(!flipper_format_insert_or_update_uint32(flipper_format, "Cnt", &cnt, 1)) {
+        return SubGhzProtocolStatusErrorParserOthers;
+    }
+    return SubGhzProtocolStatusOk;
 }
 
 bool subghz_protocol_ppa_create_data(
@@ -337,8 +347,12 @@ bool subghz_protocol_ppa_create_data(
     instance->generic.data =
         ppa_pack_rolling(instance->generic.serial, instance->generic.btn, payload);
 
-    return subghz_block_generic_serialize(&instance->generic, flipper_format, preset) ==
-           SubGhzProtocolStatusOk;
+    SubGhzProtocolStatus res =
+        subghz_block_generic_serialize(&instance->generic, flipper_format, preset);
+    if(res == SubGhzProtocolStatusOk) {
+        res = subghz_protocol_ppa_append_cnt(&instance->generic, flipper_format);
+    }
+    return res == SubGhzProtocolStatusOk;
 }
 
 SubGhzProtocolStatus
@@ -379,6 +393,10 @@ SubGhzProtocolStatus
             res = SubGhzProtocolStatusErrorParserKey;
             break;
         }
+        res = subghz_protocol_ppa_append_cnt(&instance->generic, flipper_format);
+        if(res != SubGhzProtocolStatusOk) {
+            break;
+        }
 
         instance->encoder.is_running = true;
     } while(false);
@@ -401,37 +419,67 @@ void subghz_protocol_decoder_ppa_reset(void* context) {
     instance->last_slow = 0;
     instance->last_gap = 0;
     instance->slow_repeats = 0;
+    instance->has_sync = false;
+    instance->sync_serial = 0;
+    instance->sync_payload = 0;
+    instance->sync_cnt = 0;
+    instance->sync_mask = 0;
     instance->is_fast = false;
-    instance->rolling_seen = false;
     instance->fast_emitted = false;
-    instance->static_emitted = false;
 }
 
 uint8_t subghz_protocol_decoder_ppa_get_hash_data(void* context) {
     furi_assert(context);
     SubGhzProtocolDecoderPPA* instance = context;
-    uint32_t slow = (instance->generic.data_count_bit == PPA_STATIC_BITS) ?
-                        (uint32_t)(instance->generic.data & PPA_WORD_MASK) :
-                        (uint32_t)((instance->generic.data >> PPA_FRAME_BITS) & PPA_WORD_MASK);
+    const uint32_t slow = (uint32_t)((instance->generic.data >> PPA_FRAME_BITS) & PPA_WORD_MASK);
     const uint32_t serial = (slow >> 6) & SUBGHZ_PROTOCOL_PPA_SERIAL_MASK;
     const uint8_t btn = (uint8_t)((slow >> 4) & PPA_BTN_MASK);
     const uint8_t ser_fold = (uint8_t)(serial ^ (serial >> 8) ^ (serial >> 16));
-
-    if(instance->generic.data_count_bit == PPA_STATIC_BITS) {
-        return (uint8_t)(ser_fold + btn * 61U);
-    }
     const uint32_t fast = (uint32_t)(instance->generic.data & PPA_WORD_MASK);
     const uint32_t payload = (fast >> 4) & PPA_PAYLOAD_MASK;
     const uint16_t cnt = ppa_solve_counter(payload ^ PPA_FACTORY_ORIGIN);
     return (uint8_t)((cnt & 0xFFU) + ser_fold + btn * 61U);
 }
 
-static void subghz_protocol_decoder_ppa_emit(
-    SubGhzProtocolDecoderPPA* instance,
-    uint16_t bits,
-    uint64_t data) {
+static void subghz_protocol_decoder_ppa_emit(SubGhzProtocolDecoderPPA* instance, uint64_t data) {
     instance->generic.data = data;
-    instance->generic.data_count_bit = bits;
+    instance->generic.data_count_bit = PPA_ROLLING_BITS;
+
+    const uint32_t slow = (uint32_t)((data >> PPA_FRAME_BITS) & PPA_WORD_MASK);
+    const uint32_t fast = (uint32_t)(data & PPA_WORD_MASK);
+    const uint32_t serial = (slow >> 6) & SUBGHZ_PROTOCOL_PPA_SERIAL_MASK;
+    const uint8_t btn = (uint8_t)((slow >> 4) & PPA_BTN_MASK);
+    const uint32_t payload = (fast >> 4) & PPA_PAYLOAD_MASK;
+    const uint16_t default_cnt = ppa_solve_counter(payload ^ PPA_FACTORY_ORIGIN);
+
+    if(!instance->has_sync || (instance->sync_serial != serial)) {
+        instance->has_sync = true;
+        instance->sync_serial = serial;
+        instance->sync_payload = payload;
+        instance->sync_cnt = default_cnt;
+        instance->sync_mask = 0;
+    } else if(payload != instance->sync_payload) {
+        const uint32_t step_diff = instance->sync_payload ^ payload;
+        const uint16_t flips = ppa_solve_counter(step_diff);
+        if((flips != 0U) && (((flips + 1U) & flips) == 0U) &&
+           (ppa_linear_mask(flips) == step_diff)) {
+            const uint16_t low_bits = (uint16_t)((flips + 1U) >> 1);
+            instance->sync_mask |= flips;
+            instance->sync_cnt =
+                (uint16_t)((default_cnt & ~instance->sync_mask) |
+                           (((instance->sync_cnt + 1U) & instance->sync_mask & ~flips) |
+                            low_bits));
+        } else {
+            instance->sync_cnt = default_cnt;
+            instance->sync_mask = 0;
+        }
+        instance->sync_payload = payload;
+    }
+
+    instance->generic.serial = serial;
+    instance->generic.btn = btn;
+    instance->generic.cnt = instance->sync_cnt;
+
     if(instance->base.callback) {
         instance->base.callback(&instance->base, instance->base.context);
     }
@@ -454,43 +502,22 @@ void subghz_protocol_decoder_ppa_feed(void* context, bool level, uint32_t durati
                     } else {
                         instance->last_slow = word;
                         instance->slow_repeats = 1;
-                        instance->rolling_seen = false;
-                        instance->static_emitted = false;
                     }
                     instance->fast_emitted = false;
-
-                    /* Rolling bursts switch to FAST after 4 SLOW frames; 7+ identical SLOW
-                     * frames with no FAST frame in this press identifies a static remote. */
-                    if(!instance->rolling_seen && (instance->slow_repeats >= PPA_STATIC_LIVE)) {
-                        instance->static_emitted = true;
-                        subghz_protocol_decoder_ppa_emit(
-                            instance, PPA_STATIC_BITS, instance->last_slow);
-                    }
                 }
             } else if(((word & 0xFU) == PPA_ANTI_FAST) && (instance->slow_repeats > 0)) {
-                instance->rolling_seen = true;
                 if(!instance->fast_emitted) {
                     instance->fast_emitted = true;
                     subghz_protocol_decoder_ppa_emit(
                         instance,
-                        PPA_ROLLING_BITS,
                         ((uint64_t)instance->last_slow << PPA_FRAME_BITS) | (uint64_t)word);
                 }
             }
         }
 
-        if(duration > PPA_GAP_BURST_END) {
-            if(!instance->rolling_seen && !instance->static_emitted &&
-               (instance->slow_repeats >= PPA_STATIC_MIN_REP)) {
-                instance->static_emitted = true;
-                subghz_protocol_decoder_ppa_emit(instance, PPA_STATIC_BITS, instance->last_slow);
-            }
-            if(duration > PPA_GAP_RESET) {
-                instance->slow_repeats = 0;
-                instance->rolling_seen = false;
-                instance->fast_emitted = false;
-                instance->static_emitted = false;
-            }
+        if(duration > PPA_GAP_RESET) {
+            instance->slow_repeats = 0;
+            instance->fast_emitted = false;
         }
 
         instance->last_gap = duration;
@@ -577,6 +604,20 @@ void subghz_protocol_decoder_ppa_feed(void* context, bool level, uint32_t durati
     }
 }
 
+static SubGhzProtocolStatus subghz_protocol_decoder_ppa_serialize(
+    void* context,
+    FlipperFormat* flipper_format,
+    SubGhzRadioPreset* preset) {
+    furi_assert(context);
+    SubGhzProtocolDecoderPPA* instance = context;
+    SubGhzProtocolStatus res =
+        subghz_block_generic_serialize(&instance->generic, flipper_format, preset);
+    if(res == SubGhzProtocolStatusOk) {
+        res = subghz_protocol_ppa_append_cnt(&instance->generic, flipper_format);
+    }
+    return res;
+}
+
 SubGhzProtocolStatus
     subghz_protocol_decoder_ppa_deserialize(void* context, FlipperFormat* flipper_format) {
     furi_assert(context);
@@ -595,28 +636,11 @@ void subghz_protocol_decoder_ppa_get_string(void* context, FuriString* output) {
     subghz_block_generic_global.current_btn = instance->generic.btn;
     subghz_block_generic_global.btn_length_bit = 2;
 
-    if(instance->generic.data_count_bit == PPA_STATIC_BITS) {
-        subghz_block_generic_global.cnt_is_available = false;
-
-        furi_string_printf(
-            output,
-            "%s %db\r\n"
-            "Key:%07lX\r\n"
-            "Sn:%06lX Btn:%01X\r\n"
-            "Static",
-            instance->generic.protocol_name,
-            instance->generic.data_count_bit,
-            (uint32_t)(instance->generic.data & PPA_WORD_MASK),
-            instance->generic.serial,
-            instance->generic.btn);
-        return;
-    }
-
     const uint32_t fast = (uint32_t)(instance->generic.data & PPA_WORD_MASK);
     const uint32_t payload = (fast >> 4) & PPA_PAYLOAD_MASK;
 
     subghz_block_generic_global.cnt_is_available = true;
-    subghz_block_generic_global.cnt_length_bit = 11;
+    subghz_block_generic_global.cnt_length_bit = PPA_BASIS_BITS;
     subghz_block_generic_global.current_cnt = instance->generic.cnt;
 
     furi_string_printf(
@@ -634,4 +658,3 @@ void subghz_protocol_decoder_ppa_get_string(void* context, FuriString* output) {
         instance->generic.cnt,
         payload);
 }
-
