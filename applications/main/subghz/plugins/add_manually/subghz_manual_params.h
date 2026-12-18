@@ -28,6 +28,7 @@ static const SubGhzManualBand subghz_manual_bands[] = {
     {315000000, "AM650", "315.00"},
     {390000000, "AM650", "390.00"},
     {430500000, "AM650", "430.50"},
+    {433920000, "FM238", "433.92"},
 };
 
 typedef struct {

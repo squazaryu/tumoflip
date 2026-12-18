@@ -222,13 +222,13 @@ int main(void){
 #define COUNT_OF(a) (sizeof(a)/sizeof((a)[0]))
 ''' + self.policy() + r'''
 int main(void){
- assert(subghz_manual_band_count()==15);
- for(unsigned i=0;i<15;i++){
+ assert(subghz_manual_band_count()==16);
+ for(unsigned i=0;i<16;i++){
   const SubGhzManualBand* band=subghz_manual_band_get(i);assert(band);
-  assert(!strcmp(band->mod,"AM650")||!strcmp(band->mod,"FM12K")||!strcmp(band->mod,"FM476"));
+  assert(!strcmp(band->mod,"AM650")||!strcmp(band->mod,"FM12K")||!strcmp(band->mod,"FM476")||!strcmp(band->mod,"FM238"));
   assert(band->frequency>=300000000 && band->frequency<=868800000);
  }
- assert(!subghz_manual_band_get(15));assert(!subghz_manual_band_get(255));
+ assert(!subghz_manual_band_get(16));assert(!subghz_manual_band_get(255));
  assert(subghz_manual_band_index(315000000,"AM650")==12);
  assert(subghz_manual_band_index(433920000,"FM12K")==1);
  assert(subghz_manual_band_index(1,"TumoHonda")==-1);

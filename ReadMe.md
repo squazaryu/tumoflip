@@ -195,7 +195,7 @@ rollback rules, checksums, and catalog baseline policy.
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
 | **Stable** | `t-flppr-fw-012` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-012-012` | Holtek HT6P20B and Nero Radio Add Manually, runtime redraw fixes; API `88.25` | [Dev notes](docs/releases/t-dev-012-012.md) |
+| **Dev** | `t-dev-012-013` | CAME TWEE rewrite and TWIN FM Add Manually, Receiver Info browsing, Wheel Input UI; API `88.25` | [Dev notes](docs/releases/t-dev-012-013.md) |
 
 Stable 012 adds configurable native Status/Energy/SD/Time panels, optional
 auto-switching, quick-settings diagnostics and a confirmed iPhone panel editor.
@@ -285,7 +285,7 @@ Download the update package from the
 the normal qFlipper or Flipper SD-card update flow. The selected build artifact is:
 
 ```text
-flipper-z-f7-update-t-dev-012-012.tgz
+flipper-z-f7-update-t-dev-012-013.tgz
 ```
 
 ## Compatibility notes

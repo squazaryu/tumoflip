@@ -128,6 +128,7 @@ static const char* submenu_names[SetTypeMAX] = {
     [SetTypePPAStatic] = "PPA Static",
     [SetTypeHoltekHT6P20B] = "Holtek HT6P20B",
     [SetTypeNeroRadio] = "Nero Radio",
+    [SetTypeCAMETwinFM] = "CAME TWIN FM 433MHz",
 };
 
 void subghz_scene_set_type_on_enter(void* context) {

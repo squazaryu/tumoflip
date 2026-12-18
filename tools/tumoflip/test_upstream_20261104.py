@@ -4,6 +4,7 @@ import re
 import unittest
 
 from tools.tumoflip.test_nfc_completion_equality import native
+from tools.tumoflip.test_subremote_lifecycle import function
 
 ROOT = Path(__file__).resolve().parents[2]
 PROTOCOLS = ROOT / "lib/subghz/protocols"
@@ -190,9 +191,13 @@ int main(void){
 
     def test_came_twee_requires_prefix_and_preserves_parcel_bounds(self):
         source = (PROTOCOLS / "came_twee.c").read_text()
-        table = re.search(r"static const uint32_t came_twee_magic_numbers_xor\[15\] = \{.*?\};", source, re.S).group()
+        table = re.search(r"static const uint32_t came_twee_magic_numbers_xor\[16\] = \{.*?\};", source, re.S).group()
+        production = function(source, "subghz_protocol_decoder_came_twee_check_frame") + "\n" + \
+                     function(source, "subghz_protocol_decoder_came_twee_reset") + "\n" + \
+                     function(source, "subghz_protocol_decoder_came_twee_feed")
         native(PRELUDE + r'''
 typedef int ManchesterState;
+enum {ManchesterStateStart0,ManchesterStateMid0,ManchesterStateMid1};
 typedef int ManchesterEvent;
 enum {ManchesterEventReset,ManchesterEventShortLow,ManchesterEventLongLow,ManchesterEventShortHigh,ManchesterEventLongHigh};
 static bool provide_bit;
@@ -201,20 +206,22 @@ bool manchester_advance(int old,int event,int* next,bool* bit){
 }
 typedef struct SubGhzProtocolDecoderCameTwee SubGhzProtocolDecoderCameTwee;
 typedef struct SubGhzProtocolEncoderCameTwee SubGhzProtocolEncoderCameTwee;
-''' + declarations(source, "came_twee") + table + "\n" + body(source, "subghz_protocol_decoder_came_twee_feed") + r'''
+''' + declarations(source, "came_twee") + table + "\n" + production + r'''
 static void capture(SubGhzProtocolDecoderBase* b,void* c){
     (void)c;assert(((SubGhzProtocolDecoderCameTwee*)b)->generic.data==expected);received++;
 }
 int main(void){
+    const uint32_t valid_serial=0x0ABCDF00U;
     for(unsigned parcel=0;parcel<16;parcel++)for(unsigned prefix=0;prefix<3;prefix++){
         const uint64_t prefixes[]={0x3fff72ULL,0x3fff73ULL,0ULL};
-        assert(came_twee_magic_numbers_xor[parcel%15]!=0);
-        expected=(prefixes[prefix]<<32)|0x12345670|parcel;received=0;
+        const uint32_t lo=valid_serial^came_twee_magic_numbers_xor[parcel];
+        assert(came_twee_magic_numbers_xor[parcel]!=0);
+        expected=(prefixes[prefix]<<32)|lo;received=0;
         SubGhzProtocolDecoderCameTwee d={.base={.callback=capture}};
         d.decoder.parser_step=CameTweeDecoderStepDecoderData;
         d.decoder.decode_data=expected;d.decoder.decode_count_bit=54;
         subghz_protocol_decoder_came_twee_feed(&d,false,3000);
-        assert(received==(unsigned)(prefix==0&&parcel<15));
+        assert(received==(unsigned)(prefix==0&&came_twee_magic_numbers_xor[parcel]!=0));
     }
     for(unsigned mode=0;mode<2;mode++){
         provide_bit=mode;

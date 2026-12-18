@@ -161,19 +161,22 @@ bool furi_log_level_from_string(const char* str, FuriLogLevel* level);
     furi_log_print_raw_format(FuriLogLevelTrace, format, ##__VA_ARGS__)
 
 #if defined(LOGS_RELEASE_BUILD) && !defined(LOGS_DEBUG_BUILD)
-// Undefine existing macros
-//#undef FURI_LOG_E
-//#undef FURI_LOG_W
-//#undef FURI_LOG_I
+// Keep error logs in release builds, but compile out informational and warning
+// messages so their format strings and call sites do not consume firmware flash.
+// Arguments are still type-checked by the dead branch; the linker drops it.
+#undef FURI_LOG_W
+#undef FURI_LOG_I
 #undef FURI_LOG_D
 #undef FURI_LOG_T
+#undef FURI_LOG_RAW_W
+#undef FURI_LOG_RAW_I
 #undef FURI_LOG_RAW_T
-// Define empty macros
-//#define FURI_LOG_E(tag, format, ...)
-//#define FURI_LOG_W(tag, format, ...)
-//#define FURI_LOG_I(tag, format, ...)
+#define FURI_LOG_W(tag, format, ...) do { if(0) furi_log_print_format(FuriLogLevelWarn, tag, format, ##__VA_ARGS__); } while(0)
+#define FURI_LOG_I(tag, format, ...) do { if(0) furi_log_print_format(FuriLogLevelInfo, tag, format, ##__VA_ARGS__); } while(0)
 #define FURI_LOG_D(tag, format, ...)
 #define FURI_LOG_T(tag, format, ...)
+#define FURI_LOG_RAW_W(format, ...) do { if(0) furi_log_print_raw_format(FuriLogLevelWarn, format, ##__VA_ARGS__); } while(0)
+#define FURI_LOG_RAW_I(format, ...) do { if(0) furi_log_print_raw_format(FuriLogLevelInfo, format, ##__VA_ARGS__); } while(0)
 #define FURI_LOG_RAW_T(format, ...)
 #endif
 
