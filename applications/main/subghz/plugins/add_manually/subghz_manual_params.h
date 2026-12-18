@@ -69,6 +69,10 @@ static inline bool subghz_manual_timing(const char* name, SubGhzManualTiming* li
         *limits = (SubGhzManualTiming){101, 999, 0, 0};
         return true;
     }
+    if(strcmp(name, "Holtek_HT6P20B") == 0) {
+        *limits = (SubGhzManualTiming){270, 700, 0, 0};
+        return true;
+    }
     return false;
 }
 

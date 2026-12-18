@@ -126,6 +126,8 @@ static const char* submenu_names[SetTypeMAX] = {
     [SetTypeRossi] = "KL: Rossi",
     [SetTypePPA] = "PPA",
     [SetTypePPAStatic] = "PPA Static",
+    [SetTypeHoltekHT6P20B] = "Holtek HT6P20B",
+    [SetTypeNeroRadio] = "Nero Radio",
 };
 
 void subghz_scene_set_type_on_enter(void* context) {
@@ -348,6 +350,15 @@ bool subghz_scene_set_type_generate_protocol_from_infos(SubGhz* subghz) {
             gen_info.ppa.btn,
             gen_info.ppa.cnt);
         break;
+    case GenNeroRadio:
+        generated_protocol = subghz_txrx_gen_nero_radio_protocol(
+            subghz->txrx,
+            gen_info.mod,
+            gen_info.freq,
+            gen_info.nero_radio.serial,
+            gen_info.nero_radio.btn,
+            gen_info.nero_radio.flags);
+        break;
     case GenUnsupported:
     default:
         subghz_scene_show_unsupported(subghz);
@@ -394,6 +405,7 @@ bool subghz_scene_set_type_proceed_advanced(SubGhz* subghz) {
     case GenSecPlus2:
     case GenPhoenixV2:
     case GenPPA:
+    case GenNeroRadio:
         scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSetSerial);
         break;
     case GenUnsupported:

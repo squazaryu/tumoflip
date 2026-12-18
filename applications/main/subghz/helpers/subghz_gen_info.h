@@ -23,6 +23,7 @@ typedef enum {
     GenSecPlus2,
     GenPhoenixV2,
     GenPPA,
+    GenNeroRadio,
     GenUnsupported,
 } GenType;
 

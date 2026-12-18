@@ -91,6 +91,7 @@ That list is only for default SubGHz app, apps like *Weather Station* have their
 ### Generic any branded remotes
 - Holtek `AM650` (40 bits, Static)
 - Holtek HT12X `AM650` (12 bits, Static)
+- Holtek HT6P20B `315MHz, 433.92MHz` `AM650` (28 bits, Static; also covers PPA Static) - Add Manually: **Holtek HT6P20B**
 - Princeton (PT2262, PT****) `315MHz, 433.92MHz, Any other frequency` `AM650` (24 bits, Static)
 - SMC5326 `315MHz, 433.92MHz, Any other frequency` `AM650` (25 bits, Static)
 - Hay21 `433.92MHz` `AM650` (21 bits, Dynamic)

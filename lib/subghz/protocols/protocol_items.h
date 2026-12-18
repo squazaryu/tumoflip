@@ -94,3 +94,4 @@
 #include "land_rover_v0.h"
 #include "toyota.h"
 #include "ppa.h"
+#include "holtek_ht6p20b.h"

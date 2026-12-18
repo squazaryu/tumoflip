@@ -236,6 +236,14 @@ bool subghz_txrx_gen_ppa_protocol(
     uint8_t btn,
     uint16_t cnt);
 
+bool subghz_txrx_gen_nero_radio_protocol(
+    void* context,
+    const char* preset_name,
+    uint32_t frequency,
+    uint32_t serial,
+    uint8_t btn,
+    uint8_t flags);
+
 void subghz_txrx_gen_serial_gangqi(uint64_t* result_key);
 
 /**

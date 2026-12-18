@@ -55,6 +55,8 @@ static uint32_t sample_key;
 #define SUBGHZ_PROTOCOL_FAAC_TM_NAME "Faac TM"
 #define SUBGHZ_PROTOCOL_PPA_NAME "PPA"
 #define SUBGHZ_PROTOCOL_PPA_SERIAL_MASK 0x3FFFFFUL
+#define SUBGHZ_PROTOCOL_HOLTEK_HT6P20B_NAME "Holtek_HT6P20B"
+#define SUBGHZ_PROTOCOL_HOLTEK_HT6P20B_SERIAL_MASK 0x3FFFFFUL
 static void subghz_txrx_gen_serial_gangqi(uint64_t* value) { *value = 0; }
 static void subghz_txrx_gen_key_marantec(uint64_t* value) { *value = 0; }
 static uint64_t subghz_protocol_blocks_reverse_key(uint64_t value, uint8_t bits) {

@@ -187,5 +187,7 @@ typedef enum {
     SetTypeRossi,
     SetTypePPA,
     SetTypePPAStatic,
+    SetTypeHoltekHT6P20B,
+    SetTypeNeroRadio,
     SetTypeMAX,
 } SetType;
