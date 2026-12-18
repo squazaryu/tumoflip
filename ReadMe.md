@@ -195,7 +195,7 @@ rollback rules, checksums, and catalog baseline policy.
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
 | **Stable** | `t-flppr-fw-012` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-012-012` | Holtek HT6P20B and Nero Radio Add Manually, Sub-GHz read fixes and runtime app redraw fixes; API `88.25` | [Dev notes](docs/releases/t-dev-012-012.md) |
+| **Dev** | `t-dev-012-012` | Holtek HT6P20B and Nero Radio Add Manually, runtime redraw fixes; API `88.25` | [Dev notes](docs/releases/t-dev-012-012.md) |
 
 Stable 012 adds configurable native Status/Energy/SD/Time panels, optional
 auto-switching, quick-settings diagnostics and a confirmed iPhone panel editor.
