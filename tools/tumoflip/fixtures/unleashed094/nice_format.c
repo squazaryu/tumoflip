@@ -43,6 +43,17 @@ bool flipper_format_insert_or_update_hex(FlipperFormat* f,const char* key,const 
     assert(!strcmp(key,"Data2") && n==8);f->tail=0;for(size_t i=0;i<8;i++)f->tail=f->tail<<8|value[i];f->has_tail=true;return true;
 }
 bool flipper_format_update_hex(FlipperFormat* f,const char* key,const uint8_t* value,size_t n){(void)f;(void)value;assert(!strcmp(key,"Key") && n==8);return true;}
+bool subghz_block_generic_read_hex_u64(FlipperFormat* f,const char* key,uint64_t* value){
+    if(strcmp(key,"Data2") || !f->has_tail) return false;
+    *value=f->tail; return true;
+}
+bool subghz_block_generic_update_hex_u64(FlipperFormat* f,const char* key,uint64_t value){
+    (void)f;(void)value;assert(!strcmp(key,"Key"));return true;
+}
+bool subghz_block_generic_insert_or_update_hex_u64(FlipperFormat* f,const char* key,uint64_t value){
+    if(f->fail_write) return false;
+    assert(!strcmp(key,"Data2")); f->tail=value; f->has_tail=true; return true;
+}
 SubGhzProtocolStatus subghz_block_generic_deserialize(SubGhzBlockGeneric* g,FlipperFormat* f){g->data=f->data;g->data_count_bit=f->bits;return SubGhzProtocolStatusOk;}
 SubGhzProtocolStatus subghz_block_generic_serialize(SubGhzBlockGeneric* g,FlipperFormat* f,SubGhzRadioPreset* p){(void)p;f->data=g->data;f->bits=g->data_count_bit;return SubGhzProtocolStatusOk;}
 void subghz_protocol_nice_flor_s_remote_controller(SubGhzBlockGeneric* g,const char* n,uint16_t ic,bool o){(void)n;(void)ic;(void)o;decodes++;g->btn=1;}

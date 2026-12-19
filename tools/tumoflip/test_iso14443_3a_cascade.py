@@ -25,6 +25,10 @@ class Iso14443_3aCascadeTests(unittest.TestCase):
     def test_sak_is_the_authority_for_uid_completeness(self) -> None:
         header = (
             REPO_ROOT
+            / "lib/nfc/protocols/iso14443_3a/iso14443_3a_i.h"
+        ).read_text(encoding="utf-8")
+        poller_header = (
+            REPO_ROOT
             / "lib/nfc/protocols/iso14443_3a/iso14443_3a_poller_i.h"
         ).read_text(encoding="utf-8")
         source = (
@@ -33,10 +37,10 @@ class Iso14443_3aCascadeTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         body = function_body(source, "iso14443_3a_poller_activate")
 
-        self.assertIn("ISO14443_3A_POLLER_SAK_CASCADE_BIT      (0x04U)", header)
-        self.assertNotIn("ISO14443_3A_POLLER_SDD_CL", header)
+        self.assertIn("ISO14443_3A_SAK_CASCADE_BIT (0x04U)", header)
+        self.assertNotIn("ISO14443_3A_POLLER_SDD_CL", poller_header)
         self.assertIn(
-            "instance->col_res.sel_resp.sak & ISO14443_3A_POLLER_SAK_CASCADE_BIT",
+            "instance->col_res.sel_resp.sak & ISO14443_3A_SAK_CASCADE_BIT",
             body,
         )
         self.assertNotIn(

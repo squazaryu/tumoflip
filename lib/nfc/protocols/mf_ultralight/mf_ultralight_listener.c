@@ -659,7 +659,6 @@ static MfUltralightCommand
     mf_ultralight_c_authenticate_handler_p2(MfUltralightListener* instance, BitBuffer* buffer) {
     MfUltralightCommand command = MfUltralightCommandNotProcessedNAK;
     FURI_LOG_T(TAG, "CMD_ULC_AUTH_2");
-    UNUSED(instance);
     do {
         if(bit_buffer_get_byte(buffer, 0) != 0xAF ||
            bit_buffer_get_size_bytes(buffer) != MF_ULTRALIGHT_C_ENCRYPTED_PACK_SIZE ||
@@ -680,9 +679,9 @@ static MfUltralightCommand
 
         mf_ultralight_3des_shift_data(rndA);
         mf_ultralight_3des_shift_data(instance->rndB);
-        if(memcmp(decoded_shifted_rndB, instance->rndB, sizeof(instance->rndB)) == 0) {
-            instance->auth_state = MfUltralightListenerAuthStateSuccess;
-        }
+        // A wrong RndB' gets a NAK, not ek(RndA') (MF0ICU2 §7.5.5)
+        if(memcmp(decoded_shifted_rndB, instance->rndB, sizeof(instance->rndB)) != 0) break;
+        instance->auth_state = MfUltralightListenerAuthStateSuccess;
 
         mf_ultralight_3des_encrypt(
             &instance->des_context, ck, iv, rndA, MF_ULTRALIGHT_C_AUTH_RND_BLOCK_SIZE, rndA);
@@ -704,9 +703,10 @@ static MfUltralightCommand
     MfUltralightCommand command = MfUltralightCommandNotProcessedNAK;
     FURI_LOG_T(TAG, "CMD_ULC_AUTH_1");
     do {
+        // Only UL-C has a 3DES key; its argument is fixed at 00h (MF0ICU2 §9.5)
         if(!mf_ultralight_support_feature(
-               instance->features, MfUltralightFeatureSupportAuthenticate) &&
-           bit_buffer_get_byte(buffer, 1) == 0x00)
+               instance->features, MfUltralightFeatureSupportAuthenticate) ||
+           bit_buffer_get_byte(buffer, 1) != 0x00)
             break;
 
         bit_buffer_reset(instance->tx_buffer);
@@ -753,6 +753,17 @@ static bool mf_ultralight_aes_listener_crypt(
     return error == 0;
 }
 
+// No read captures UIDRetrKey, so a dump holds the all-zero default unless edited
+static void
+    mf_ultralight_aes_listener_get_key(const MfUltralightListener* instance, uint8_t* key) {
+    // DataProtKey at pages 30h-33h, UIDRetrKey at 34h-37h, both in card byte order
+    const uint8_t* stored =
+        instance->data->page[MF_ULTRALIGHT_AES_DATA_KEY_PAGE + 4 * instance->aes_key_type].data;
+    for(size_t i = 0; i < MF_ULTRALIGHT_AES_KEY_SIZE; i++) {
+        key[i] = stored[MF_ULTRALIGHT_AES_KEY_SIZE - 1 - i];
+    }
+}
+
 static MfUltralightCommand
     mf_ultralight_aes_authenticate_handler_p2(MfUltralightListener* instance, BitBuffer* buffer) {
     MfUltralightCommand command = MfUltralightCommandNotProcessedNAK;
@@ -765,10 +776,11 @@ static MfUltralightCommand
     FURI_LOG_T(TAG, "CMD_ULAES_AUTH_2");
     do {
         if(bit_buffer_get_byte(buffer, 0) != 0xAF ||
-           bit_buffer_get_size_bytes(buffer) != MF_ULTRALIGHT_AES_AUTH_P2_CMD_SIZE)
+           bit_buffer_get_size_bytes(buffer) != MF_ULTRALIGHT_AES_AUTH_P2_CMD_SIZE ||
+           instance->aes_key_type == MfUltralightAesKeyTypeOriginality)
             break;
 
-        if(!mf_ultralight_aes_get_key(instance->data, key)) break;
+        mf_ultralight_aes_listener_get_key(instance, key);
 
         // Decrypt ek(RndA || RndB') -> RndA || RndB'
         const uint8_t* enc = bit_buffer_get_data(buffer) + 1;
@@ -783,32 +795,36 @@ static MfUltralightCommand
         uint8_t* rnd_a = decrypted;
         const uint8_t* rnd_b_prime = decrypted + MF_ULTRALIGHT_AES_BLOCK_SIZE;
 
-        // Verify the reader's RndB' equals our RndB rotated left by one byte.
+        // A wrong RndB' gets a NAK, not ek(RndA') (MF0AES20 §8.6.1)
         memcpy(expected, instance->aes_rnd_b, sizeof(expected));
         mf_ultralight_aes_rol16(expected);
-        if(mf_ultralight_aes_equal(rnd_b_prime, expected, sizeof(expected))) {
+        if(!mf_ultralight_aes_equal(rnd_b_prime, expected, sizeof(expected))) break;
+        // UIDRetrKey gives TRACEABLE, which unlocks no protected pages (MF0AES20 §8.4.5)
+        if(instance->aes_key_type == MfUltralightAesKeyTypeData) {
             instance->auth_state = MfUltralightListenerAuthStateSuccess;
-
-            // If the card enables secure messaging, derive the session key (same RndA/RndB the
-            // reader used) and enter MAC mode for all subsequent commands. derive expects the
-            // randoms rotated once (it un-rotates them), so rotate the originals here.
-            if(instance->data->page[MF_ULTRALIGHT_AES_CFG_PAGE].data[0] &
-               MF_ULTRALIGHT_AES_CFG_SEC_MSG_ACT) {
-                memcpy(rnd_a_rot, rnd_a, sizeof(rnd_a_rot));
-                memcpy(rnd_b_rot, instance->aes_rnd_b, sizeof(rnd_b_rot));
-                mf_ultralight_aes_rol16(rnd_a_rot);
-                mf_ultralight_aes_rol16(rnd_b_rot);
-                if(!mf_ultralight_aes_derive_session_key(
-                       key, rnd_a_rot, rnd_b_rot, instance->aes_cmac_key)) {
-                    instance->auth_state = MfUltralightListenerAuthStateIdle;
-                    break;
-                }
-                instance->aes_cmac_ctr = 0;
-                instance->aes_sec_msg = true;
-            }
         }
 
-        // Respond with ek(RndA') regardless: a wrong key yields an RndA' the reader will reject.
+        // If the card enables secure messaging, derive the session key (same RndA/RndB the
+        // reader used) and enter MAC mode for all subsequent commands. derive expects the
+        // randoms rotated once (it un-rotates them), so rotate the originals here.
+        if(instance->data->page[MF_ULTRALIGHT_AES_CFG_PAGE].data[0] &
+           MF_ULTRALIGHT_AES_CFG_SEC_MSG_ACT) {
+            memcpy(rnd_a_rot, rnd_a, sizeof(rnd_a_rot));
+            memcpy(rnd_b_rot, instance->aes_rnd_b, sizeof(rnd_b_rot));
+            mf_ultralight_aes_rol16(rnd_a_rot);
+            mf_ultralight_aes_rol16(rnd_b_rot);
+            if(!mf_ultralight_aes_derive_session_key(
+                   key, rnd_a_rot, rnd_b_rot, instance->aes_cmac_key)) {
+                instance->auth_state = MfUltralightListenerAuthStateIdle;
+                instance->aes_sec_msg = false;
+                instance->aes_cmac_ctr = 0;
+                mbedtls_platform_zeroize(instance->aes_cmac_key, sizeof(instance->aes_cmac_key));
+                break;
+            }
+            instance->aes_cmac_ctr = 0;
+            instance->aes_sec_msg = true;
+        }
+
         mf_ultralight_aes_rol16(rnd_a);
         if(!mf_ultralight_aes_listener_crypt(
                key,
@@ -850,20 +866,25 @@ static MfUltralightCommand
         instance->aes_cmac_ctr = 0;
         mbedtls_platform_zeroize(instance->aes_cmac_key, sizeof(instance->aes_cmac_key));
 
-        // The dump contains only DataProtKey. Reject UIDRetrKey and OriginalityKey selectors
-        // instead of authenticating those independent key domains with the wrong stored key.
-        if(bit_buffer_get_byte(buffer, 1) != MfUltralightAesKeyTypeData) break;
-        if(!mf_ultralight_aes_get_key(instance->data, key)) break;
+        // Arg 00h DataProtKey, 01h UIDRetrKey, 02h OriginalityKey (MF0AES20 Table 52)
+        const uint8_t key_type = bit_buffer_get_byte(buffer, 1);
+        if(key_type > MfUltralightAesKeyTypeOriginality) break;
+        instance->aes_key_type = key_type;
 
-        furi_hal_random_fill_buf(instance->aes_rnd_b, sizeof(instance->aes_rnd_b));
-
-        if(!mf_ultralight_aes_listener_crypt(
-               key,
-               MBEDTLS_AES_ENCRYPT,
-               sizeof(encrypted_rnd_b),
-               instance->aes_rnd_b,
-               encrypted_rnd_b))
-            break;
+        if(key_type == MfUltralightAesKeyTypeOriginality) {
+            // No dump holds NXP's OriginalityKey: answer noise, and part 2 NAKs
+            furi_hal_random_fill_buf(encrypted_rnd_b, sizeof(encrypted_rnd_b));
+        } else {
+            mf_ultralight_aes_listener_get_key(instance, key);
+            furi_hal_random_fill_buf(instance->aes_rnd_b, sizeof(instance->aes_rnd_b));
+            if(!mf_ultralight_aes_listener_crypt(
+                   key,
+                   MBEDTLS_AES_ENCRYPT,
+                   sizeof(encrypted_rnd_b),
+                   instance->aes_rnd_b,
+                   encrypted_rnd_b))
+                break;
+        }
 
         bit_buffer_reset(instance->tx_buffer);
         bit_buffer_append_byte(instance->tx_buffer, 0xAF);
@@ -970,6 +991,13 @@ static void mf_ultralight_listener_prepare_emulation(MfUltralightListener* insta
     mf_ultralight_dynamic_lock_bytes_prepare(instance);
 }
 
+// Woken from HALT, a card returns to HALT on an error (MF0ULx1 §8.4); NfcCommandSleep idles it
+static NfcCommand mf_ultralight_error_command(const MfUltralightListener* instance) {
+    return nfc_iso14443a_listener_is_woken_from_halt(instance->iso14443_3a_listener->nfc) ?
+               NfcCommandHalt :
+               NfcCommandSleep;
+}
+
 static NfcCommand mf_ultralight_command_postprocess(
     MfUltralightCommand mfu_command,
     MfUltralightListener* instance) {
@@ -984,7 +1012,6 @@ static NfcCommand mf_ultralight_command_postprocess(
         } else {
             mf_ultralight_listener_send_short_resp(instance, MF_ULTRALIGHT_CMD_ACK);
         }
-        command = NfcCommandContinue;
     } else if(mfu_command == MfUltralightCommandProcessedSilent) {
         command = NfcCommandReset;
     } else if(mfu_command != MfUltralightCommandProcessed) {
@@ -993,13 +1020,14 @@ static NfcCommand mf_ultralight_command_postprocess(
         instance->aes_sec_msg = false;
         instance->aes_cmac_ctr = 0;
         mbedtls_platform_zeroize(instance->aes_cmac_key, sizeof(instance->aes_cmac_key));
-        command = NfcCommandSleep;
 
         if(mfu_command == MfUltralightCommandNotProcessedNAK) {
             mf_ultralight_listener_send_short_resp(instance, MF_ULTRALIGHT_CMD_NACK);
         } else if(mfu_command == MfUltralightCommandNotProcessedAuthNAK) {
             mf_ultralight_listener_send_short_resp(instance, MF_ULTRALIGHT_CMD_AUTH_NAK);
         }
+        // Read the chip state after the NAK so the SPI read cannot delay it
+        command = mf_ultralight_error_command(instance);
     }
 
     return command;
@@ -1016,7 +1044,14 @@ static NfcCommand mf_ultralight_reset_listener_state(
     instance->aes_cmac_ctr = 0;
     mbedtls_platform_zeroize(instance->aes_cmac_key, sizeof(instance->aes_cmac_key));
     mbedtls_platform_zeroize(instance->aes_rnd_b, sizeof(instance->aes_rnd_b));
-    return NfcCommandSleep;
+
+    NfcCommand command = NfcCommandSleep;
+    if(event_type == Iso14443_3aListenerEventTypeHalted) {
+        command = NfcCommandHalt; // Only WUPA wakes the card (MF0ULx1 §8.4.1)
+    } else if(event_type == Iso14443_3aListenerEventTypeReceivedData) {
+        command = mf_ultralight_error_command(instance);
+    }
+    return command;
 }
 
 MfUltralightListener* mf_ultralight_listener_alloc(

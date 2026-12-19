@@ -134,8 +134,11 @@ static bool flipper_format_read_uint32(FlipperFormat* f,const char* key,uint32_t
     (void)f;(void)key;(void)value;(void)n;return false;
 }
 static bool flipper_format_rewind(FlipperFormat* f){(void)f;return true;}
-static bool flipper_format_update_hex(FlipperFormat* f,const char* key,const uint8_t* v,size_t n) {
+__attribute__((unused)) static bool flipper_format_update_hex(FlipperFormat* f,const char* key,const uint8_t* v,size_t n) {
     (void)f;(void)key;(void)v;(void)n;return true;
+}
+static bool subghz_block_generic_update_hex_u64(FlipperFormat* f,const char* key,uint64_t value) {
+    (void)f;(void)key;(void)value;return true;
 }
 static void subghz_protocol_encoder_came_twee_get_upload(SubGhzProtocolEncoderCameTwee* x) {
     assert((x->generic.data & 0x3FFFFF00000000ULL)==0x3FFF7200000000ULL);uploads++;

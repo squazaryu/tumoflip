@@ -255,14 +255,27 @@ class MfUltralightAesTest(unittest.TestCase):
         self.assertIn("MfUltralightAesKeyTypeUid", aes_branch)
         self.assertIn("AUTH_LIM", aes_branch)
 
-    def test_listener_rejects_unsupported_aes_key_slots(self) -> None:
+    def test_listener_selects_reviewed_aes_key_slot(self) -> None:
         handler = function_body(
             self.listener, "mf_ultralight_aes_authenticate_handler_p1("
         )
         slot_check = handler.index("bit_buffer_get_byte(buffer, 1)")
-        key_load = handler.index("mf_ultralight_aes_get_key", slot_check)
-        self.assertIn("MfUltralightAesKeyTypeData", handler[slot_check:key_load])
-        self.assertLess(slot_check, key_load)
+        first_key_load = handler.index("mf_ultralight_aes_listener_get_key", slot_check)
+        self.assertIn("key_type > MfUltralightAesKeyTypeOriginality", handler[slot_check:first_key_load])
+        self.assertIn("instance->aes_key_type = key_type", handler[slot_check:first_key_load])
+        self.assertIn("MfUltralightAesKeyTypeOriginality", handler[slot_check:first_key_load])
+        self.assertLess(slot_check, first_key_load)
+        self.assertIn("mf_ultralight_aes_listener_get_key(instance, key)", handler)
+
+        handler_p2 = function_body(
+            self.listener, "mf_ultralight_aes_authenticate_handler_p2("
+        )
+        self.assertIn(
+            "instance->aes_key_type == MfUltralightAesKeyTypeOriginality", handler_p2
+        )
+        self.assertIn("mf_ultralight_aes_listener_get_key(instance, key)", handler_p2)
+        self.assertIn("MfUltralightAesKeyTypeData", handler_p2)
+        self.assertIn("mbedtls_platform_zeroize(instance->aes_rnd_b", handler_p2)
 
     def test_manual_aes_warning_names_auth_limit_risk(self) -> None:
         self.assertIn("Wrong AES key uses\\none AUTH_LIM try", self.unlock_warn)

@@ -79,6 +79,12 @@ typedef struct HidMouseJiggler HidMouseJiggler;
 typedef struct HidMouseJigglerStealth HidMouseJigglerStealth;
 typedef struct {int type;int key;} InputEvent;
 enum {InputTypePress,InputKeyOk,InputKeyLeft,InputKeyRight,InputKeyUp,InputKeyDown};
+typedef struct {char text[64];} FuriString;
+__attribute__((unused)) static void furi_string_cat(FuriString* s,const char* t){(void)s;(void)t;}
+__attribute__((unused)) static void furi_string_cat_printf(FuriString* s,const char* f,...){(void)s;(void)f;}
+__attribute__((unused)) static uint32_t furi_get_tick(void){return 0;}
+#define MAX(a,b) ((a)>(b)?(a):(b))
+#define ROUND_UP_TO(a,b) (((a)/(b))+!!((a)%(b)))
 #define MOUSE_MOVE_SHORT 5
 #define INTERVAL_MIN_MINUTES 1
 #define INTERVAL_MAX_MINUTES 30
@@ -143,7 +149,7 @@ static void hid_hal_mouse_move(Hid* h,int8_t x,int8_t y) {
     {name}_free(&app);assert(!m.running && !timer.active);
 '''
                     fixture = fixture.replace("    return 0;\n}", arrows + "    return 0;\n}")
-                    run_c(fixture.replace("static uint32_t furi_ms_to_ticks", "__attribute__((unused)) static uint32_t furi_ms_to_ticks").replace("static void furi_timer_flush", "__attribute__((unused)) static void furi_timer_flush"))
+                    run_c(fixture.replace("static uint32_t furi_ms_to_ticks", "__attribute__((unused)) static uint32_t furi_ms_to_ticks").replace("static void furi_timer_flush", "__attribute__((unused)) static void furi_timer_flush").replace("static void format_duration_minutes", "__attribute__((unused)) static void format_duration_minutes"))
 
     def test_secplus_generation_frees_scratch_and_preserves_live_tx(self):
         for path in (
