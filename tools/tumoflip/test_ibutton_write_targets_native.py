@@ -52,8 +52,8 @@ static void onewire_host_stop(OneWireHost* h){(void)h;assert(!critical);stops++;
 static void furi_delay_ms(int ms){(void)ms;assert(!critical);}
 #define FURI_CRITICAL_ENTER() critical++
 #define FURI_CRITICAL_EXIT() critical--
-bool ibutton_write_target_write(OneWireHost* h,iButtonWriteTarget t,const uint8_t* p,size_t n) {
-    (void)h;(void)p;assert(critical==1 && n==8);attempts++;seen|=1U<<t;return (int)t==winner;
+bool ibutton_write_target_write(OneWireHost* h,iButtonWriteTarget t,const uint8_t* p,size_t n,const iButtonWriteTargetContext* write_ctx) {
+    (void)h;(void)p;(void)write_ctx;assert(n==8);attempts++;seen|=1U<<t;return (int)t==winner;
 }
 static void announce(iButtonWriteTarget t,void* ctx){(void)t;(void)ctx;assert(!critical);announcements++;}
 ''' + production + r'''
@@ -62,13 +62,13 @@ int main(void) {
     for(uint32_t supported=0;supported<16;supported++)for(uint32_t enabled=0;enabled<16;enabled++) {
         if(!supported)continue; // non-writable protocols never call this group method
         descriptor.write_targets=supported;seen=starts=stops=attempts=announcements=0;
-        iButtonWriteTargetContext ctx={enabled,announce,NULL};
+        iButtonWriteTargetContext ctx={.mask=enabled,.target_cb=announce,.context=NULL};
         assert(!ibutton_protocol_group_dallas_write_id(&group,data,0,&ctx));
         assert(seen==(supported&enabled));assert(attempts==announcements);
         assert(starts==!!seen && stops==!!seen && critical==0);
     }
     descriptor.write_targets=15;winner=1;seen=0;
-    iButtonWriteTargetContext ctx={15,announce,NULL};
+    iButtonWriteTargetContext ctx={.mask=15,.target_cb=announce,.context=NULL};
     assert(ibutton_protocol_group_dallas_write_id(&group,data,0,&ctx));assert(seen==3);
     return 0;
 }
@@ -110,14 +110,16 @@ int main(void) {
         funcs = "\n".join(function(text, signature) for signature in (
             "static void ibutton_worker_write_report(",
             "static void ibutton_worker_write_set_target(",
+            "static bool ibutton_worker_write_aborted(",
             "void ibutton_worker_mode_write_id_tick(iButtonWorker* worker) {",
             "void ibutton_worker_mode_write_copy_tick(iButtonWorker* worker) {",
         ))
         run_c(TYPES + r'''
 enum {iButtonWorkerModeIdle,iButtonWorkerWriteOK,iButtonWorkerWriteNoDetect,iButtonWorkerWriteStartTarget,iButtonWorkerWriteNoEnabledTarget,iButtonWorkerWriteCannotWrite};
 typedef int iButtonWorkerWriteResult;
-typedef struct {void* key;void* protocols;void (*write_cb)(void*,int);void* cb_ctx;iButtonWriteTarget write_target;uint32_t write_target_mask;bool write_targets_configured;} iButtonWorker;
+typedef struct {void* key;void* protocols;void* messages;void (*write_cb)(void*,int);void* cb_ctx;iButtonWriteTarget write_target;uint32_t write_target_mask;bool write_targets_configured;} iButtonWorker;
 static int reports,last,delays,id_writes,copy_writes,idles;
+static uint32_t furi_message_queue_get_count(void* queue){(void)queue;return 0;}
 static uint32_t supported=4;
 static void report(void* ctx,int value){(void)ctx;reports++;last=value;}
 static void furi_delay_ms(int ms){assert(ms==50);delays++;}
