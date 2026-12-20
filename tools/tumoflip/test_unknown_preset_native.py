@@ -77,6 +77,8 @@ static void subghz_txrx_rx(SubGhzTxRx* s,uint32_t f){(void)s;(void)f;starts++;}
 #define subghz_wardriving_txrx_get_setting subghz_txrx_get_setting
 #define subghz_wardriving_txrx_begin subghz_txrx_begin
 #define subghz_wardriving_txrx_rx subghz_txrx_rx
+#define subghz_wardriving_txrx_tx_block_take(...) ((void)0)
+#define subghz_wardriving_txrx_tx_block_wanted 0
 ''' + body + f'''
 int main(void){{
     Preset p={{.name="missing",.frequency=433920000}};SubGhzTxRx t={{.preset=&p}};

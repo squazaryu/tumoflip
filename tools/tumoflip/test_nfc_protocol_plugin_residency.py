@@ -36,7 +36,7 @@ class NfcProtocolPluginResidencyTests(unittest.TestCase):
 
     def test_plugin_scene_dispatch_is_abi_guarded(self):
         self.assertIn("extra_scenes", self.base)
-        self.assertIn("#define NFC_PROTOCOL_SUPPORT_PLUGIN_API_VERSION 3", self.base)
+        self.assertIn("#define NFC_PROTOCOL_SUPPORT_PLUGIN_API_VERSION 4", self.base)
         self.assertIn("nfc_protocol_support_extra_on_enter", self.support)
         self.assertIn("nfc_protocol_support_extra_on_event", self.support)
         self.assertIn("nfc_protocol_support_extra_on_exit", self.support)

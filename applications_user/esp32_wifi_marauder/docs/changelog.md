@@ -1,3 +1,13 @@
+## v0.8.0 (Tumoflip adaptation)
+
+- Ports the upstream 8.0 CLI/menu additions (CSI Motion, list save/load/add
+  targets, geofence, remote ID track) while keeping the local ESP32 menu order
+  and excluding unsupported upload/FoxHunt entries.
+- Consolidates console exit handling: script workers are freed before stopping,
+  and each command sends its mission-specific stop (or `stopscan`) exactly once.
+- Keeps the local long-press POI action, device-index validators, and the
+  Module One/ESP32 package category.
+
 ## v0.7.10 (Tumoflip adaptation)
 
 - Adds Airtag `spoof` and FindMy `sound` actions with validated decimal device indexes.

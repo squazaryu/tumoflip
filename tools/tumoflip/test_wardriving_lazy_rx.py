@@ -13,7 +13,13 @@ APP = ROOT / "applications_user/subghz_wardriving"
 
 
 def function(source, name):
-    match = re.search(r"^[\w *\n]+\b" + name + r"\([^;]*?\)\s*\{", source, re.M)
+    match = re.search(
+        r"^(?:[A-Za-z_][A-Za-z0-9_ \t\*]*\s+)?"
+        + re.escape(name)
+        + r"\([^;{]*?\)\s*\{",
+        source,
+        re.M,
+    )
     if not match:
         raise AssertionError(f"Missing lifecycle function: {name}")
     end = match.end()
@@ -35,7 +41,6 @@ class WardrivingLazyRxTest(unittest.TestCase):
     def test_actual_pipeline_lifecycle(self):
         source = (APP / "helpers/subghz_wardriving_txrx.c").read_text()
         names = [
-            "subghz_wardriving_txrx_environment_ensure",
             "subghz_wardriving_txrx_rx_pipeline_alloc",
             "subghz_wardriving_txrx_rx_pipeline_release",
             "subghz_wardriving_txrx_is_database_loaded",
@@ -88,12 +93,13 @@ class WardrivingLazyRxTest(unittest.TestCase):
                           function(source, "subghz_wardriving_txrx_" + name))
 
     def test_gps_and_worker_unchanged(self):
-        # Scope guard from b7ee21eb; no git history required in shallow CI clones.
+        # Scope guard from b7ee21eb, refreshed after the 0aecec2ee upstream app
+        # integration. The GPS adapter now fails closed when the UART is busy.
         expected = {
             "applications_user/subghz_wardriving/helpers/subghz_wardriving_gps_plugin.c":
-                "da2f9063107ab12547844b1bc4ab9d32f70ac6332d2a3565affe738a81f5f065",
+                "4b05b248511b75d9a816466f9284ec78fed05a8f2fb05b4805828100a2636d06",
             "applications_user/subghz_wardriving/helpers/subghz_wardriving_gps.c":
-                "7ae068874a5e0841ca8685c8f1aa21fe578456cd26c3dccca61a30d93e3bcf89",
+                "4263831017fbf1d2e18489090c61b86ca69054a4c528346bd3f91f0c29a5a96d",
             "lib/subghz/subghz_worker.c":
                 "8e2700e262d32de4df948ed447bd1fef8b056135e5020ec0ae3ecd79c76610ed",
         }

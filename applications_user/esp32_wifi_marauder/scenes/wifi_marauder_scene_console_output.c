@@ -33,11 +33,10 @@ bool _wifi_marauder_is_saving_enabled(WifiMarauderApp* app) {
     if(!app->ok_to_save_pcaps) {
         return false;
     }
-    // If it is a sniff/wardrive/btwardrive/evilportal function
+    // If it is a sniff/wardrive/evilportal function
     return app->is_command && app->selected_tx_string &&
            (strncmp("sniff", app->selected_tx_string, strlen("sniff")) == 0 ||
             strncmp("wardrive", app->selected_tx_string, strlen("wardrive")) == 0 ||
-            strncmp("btwardrive", app->selected_tx_string, strlen("btwardrive")) == 0 ||
             strncmp("evilportal", app->selected_tx_string, strlen("evilportal")) == 0);
 }
 
@@ -104,7 +103,7 @@ void wifi_marauder_scene_console_output_on_enter(void* context) {
             app->text_box_store_strlen += strlen(hint);
         }
         const char* stop = wifi_marauder_console_stop_command(app->selected_tx_string);
-        if(app->show_stopscan_tip && stop) {
+        if(app->stop_on_exit && stop) {
             const char* help_msg =
                 !strcmp(stop, "recon stop\n") ?
                     "Press BACK to stop Recon\n" : "Press BACK to send stopscan\n";
@@ -156,7 +155,7 @@ void wifi_marauder_scene_console_output_on_enter(void* context) {
             }
         }
 
-        // If it is a sniff/wardrive/btwardrive/evilportal function or script, open the capture file for recording
+        // If it is a sniff/wardrive/evilportal function or script, open the capture file for recording
         if(_wifi_marauder_is_saving_enabled(app)) {
             const char* folder = NULL;
             const char* extension = NULL;
@@ -242,12 +241,30 @@ bool wifi_marauder_scene_console_output_on_event(void* context, SceneManagerEven
 
 void wifi_marauder_scene_console_output_on_exit(void* context) {
     WifiMarauderApp* app = context;
+    const bool ran_script = app->script != NULL;
 
-    // Automatically stop the scan when exiting view
+    // Stop the worker before stopping any operation its final stage may have started.
+    if(app->script_worker) {
+        wifi_marauder_script_worker_free(app->script_worker);
+        app->script_worker = NULL;
+    }
+
+    // Automatically stop the scan when exiting view. Send the mission-specific
+    // stop when there is one; otherwise fall back to the generic stopscan.
+    const char* stop = NULL;
+    bool stopped = false;
     if(app->is_command) {
-        const char* stop = wifi_marauder_console_stop_command(app->selected_tx_string);
+        stop = wifi_marauder_console_stop_command(app->selected_tx_string);
         if(stop) {
             wifi_marauder_uart_tx(app->uart, (uint8_t*)stop, strlen(stop));
+            furi_delay_ms(50);
+            stopped = true;
+        }
+    }
+
+    if(app->stop_on_exit || ran_script) {
+        if(!stopped) {
+            wifi_marauder_uart_tx(app->uart, (uint8_t*)("stopscan\n"), strlen("stopscan\n"));
             furi_delay_ms(50);
         }
     }
@@ -255,11 +272,6 @@ void wifi_marauder_scene_console_output_on_exit(void* context) {
     // Unregister rx callback
     wifi_marauder_uart_set_handle_rx_data_cb(app->uart, NULL);
     wifi_marauder_uart_set_handle_rx_pcap_cb(app->uart, NULL);
-
-    if(app->script_worker) {
-        wifi_marauder_script_worker_free(app->script_worker);
-        app->script_worker = NULL;
-    }
 
     app->is_writing_pcap = false;
     if(app->capture_file && storage_file_is_open(app->capture_file)) {

@@ -40,6 +40,8 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_fiat_spa,
     &subghz_protocol_suzuki,
     &subghz_protocol_toyota,
+    &subghz_protocol_ppa,
+    &subghz_protocol_holtek_ht6p20b,
 };
 
 const SubGhzProtocolRegistry subghz_protocol_registry = {

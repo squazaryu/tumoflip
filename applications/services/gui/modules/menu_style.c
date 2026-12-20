@@ -16,10 +16,17 @@ const char* menu_style_get_name(MenuStyle style) {
     static const char* const names[MenuStyleCount] = {
         "List",
         "Matrix",
-        "Rail",
-        "Side List",
-        "Side Grid",
+        "DSi",
+        "Vertical",
+        "Wii Vertical",
         "Wii",
+        "PS4",
+        "C64",
+        "Compact",
+        "CoverFlow",
+        "Grid",
+        "Macintosh",
+        "3D",
     };
 
     return style < MenuStyleCount ? names[style] : names[MenuStyleList];

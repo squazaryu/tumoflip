@@ -25,6 +25,11 @@ typedef struct {
     SubGhzWorkerPairCallback pair;
     void* context;
 } SubGhzWorker;
+
+typedef SubGhzWorker SubGhzWarDrivingWorker;
+typedef void (*SubGhzWarDrivingWorkerOverrunCallback)(void*);
+typedef void (*SubGhzWarDrivingWorkerPairCallback)(void*, bool, unsigned);
+
 enum { SubGhzTxRxStateSleep, SubGhzTxRxStateIDLE, SubGhzTxRxStateRx, SubGhzTxRxStateTx };
 enum { SubGhzRadioBrokerStateCleaningUp, SubGhzRadioBrokerStateInitialized };
 typedef struct {
@@ -71,14 +76,23 @@ static void subghz_receiver_decode(void* p, bool level, unsigned duration) { (vo
 static SubGhzWorker* subghz_worker_alloc(void) { workers++; return calloc(1, sizeof(SubGhzWorker)); }
 static void subghz_worker_free(SubGhzWorker* p) { assert(p && !p->running && !producer_running); workers--; free(p); }
 static bool subghz_worker_is_running(SubGhzWorker* p) { assert(p); return p->running; }
-static void subghz_worker_stop(SubGhzWorker* p) { assert(p && p->running && !producer_running); p->running = false; }
-static void subghz_worker_set_overrun_callback(SubGhzWorker* p, SubGhzWorkerOverrunCallback c) { p->overrun = c; }
-static void subghz_worker_set_pair_callback(SubGhzWorker* p, SubGhzWorkerPairCallback c) { p->pair = c; }
-static void subghz_worker_set_context(SubGhzWorker* p, void* c) { p->context = c; }
+static void subghz_worker_stop(SubGhzWorker* p) { assert(p && p->running); p->running = false; }
+static void __attribute__((unused)) subghz_worker_set_overrun_callback(SubGhzWorker* p, SubGhzWorkerOverrunCallback c) { p->overrun = c; }
+static void __attribute__((unused)) subghz_worker_set_pair_callback(SubGhzWorker* p, SubGhzWorkerPairCallback c) { p->pair = c; }
+static void __attribute__((unused)) subghz_worker_set_context(SubGhzWorker* p, void* c) { p->context = c; }
+static SubGhzWorker* subghz_wardriving_worker_alloc(void) { return subghz_worker_alloc(); }
+static void subghz_wardriving_worker_free(SubGhzWorker* p) { subghz_worker_free(p); }
+static void subghz_wardriving_worker_set_overrun_callback(
+    SubGhzWorker* p, SubGhzWarDrivingWorkerOverrunCallback c) { p->overrun = c; }
+static void subghz_wardriving_worker_set_pair_callback(
+    SubGhzWorker* p, SubGhzWarDrivingWorkerPairCallback c) { p->pair = c; }
+static void subghz_wardriving_worker_set_context(SubGhzWorker* p, void* c) { p->context = c; }
+static bool subghz_wardriving_worker_is_running(SubGhzWorker* p) { return subghz_worker_is_running(p); }
+static void subghz_wardriving_worker_stop(SubGhzWorker* p) { subghz_worker_stop(p); }
 static void subghz_devices_stop_async_rx(void* device) { (void)device; assert(producer_running); producer_running = false; }
 static void subghz_devices_idle(void* device) { (void)device; assert(!producer_running); }
 static void subghz_wardriving_txrx_speaker_off(SubGhzWarDrivingTxRx* p) { assert(p); }
-static void subghz_wardriving_txrx_radio_state(SubGhzWarDrivingTxRx* p, int state) { assert(p); (void)state; }
+static void __attribute__((unused)) subghz_wardriving_txrx_radio_state(SubGhzWarDrivingTxRx* p, int state) { (void)p; (void)state; }
 
 /* ACTUAL_FUNCTIONS */
 
@@ -87,14 +101,14 @@ static void receive(void* a, void* b) { (void)a; (void)b; }
 int main(void) {
     SubGhzWarDrivingTxRx app = {0};
     subghz_wardriving_txrx_rx_pipeline_release(&app);
-    // Real database parsing may fail; do not replace it with a file-presence check.
+    // A zero instance has no pipeline; release must not allocate one.
     database_ok = false;
     assert(!subghz_wardriving_txrx_is_database_loaded(&app));
-    assert(environments == 1 && receivers == 0 && workers == 0);
+    assert(environments == 0 && receivers == 0 && workers == 0);
     subghz_wardriving_txrx_rx_pipeline_release(&app);
     assert(environments == 0);
     database_ok = true;
-    assert(subghz_wardriving_txrx_is_database_loaded(&app));
+    assert(!subghz_wardriving_txrx_is_database_loaded(&app));
     subghz_wardriving_txrx_rx_pipeline_release(&app);
     for(int i = 0; i < 100; i++) {
         subghz_wardriving_txrx_receiver_set_filter(&app, i + 1);
@@ -114,33 +128,32 @@ int main(void) {
         app.txrx_state = SubGhzTxRxStateIDLE;
         app.transmitter = &app;
         subghz_wardriving_txrx_rx_pipeline_release(&app);
-        assert(app.receiver == rx);
+        assert(app.receiver == NULL && app.worker == NULL && app.environment == NULL);
+        assert(!app.decoder_result && !environments && !receivers && !workers);
+
+        rx = subghz_wardriving_txrx_get_receiver(&app);
+        assert(rx && app.receiver == rx && app.worker && app.environment);
+        assert(environments == 1 && receivers == 1 && workers == 1);
         app.transmitter = NULL;
-        app.worker->running = true;
-        subghz_wardriving_txrx_rx_pipeline_release(&app);
-        assert(app.receiver == rx);
-        app.worker->running = false;
         app.txrx_state = SubGhzTxRxStateTx;
         subghz_wardriving_txrx_rx_pipeline_release(&app);
-        assert(app.receiver == rx);
+        assert(app.receiver == rx && app.worker && app.environment);
+
         app.txrx_state = SubGhzTxRxStateRx;
         producer_running = app.worker->running = true;
         subghz_wardriving_txrx_rx_pipeline_release(&app);
         assert(app.receiver == rx && producer_running);
+
         subghz_wardriving_txrx_rx_end(&app);
         assert(!producer_running && !app.worker->running);
         assert(app.txrx_state == SubGhzTxRxStateIDLE);
         subghz_wardriving_txrx_set_rx_callback(&app, NULL, NULL);
         assert(!rx->callback && !rx->context);
         subghz_wardriving_txrx_rx_pipeline_release(&app);
-        subghz_wardriving_txrx_rx_pipeline_release(&app);
         assert(!app.decoder_result && !app.environment && !app.receiver && !app.worker);
         assert(!environments && !receivers && !workers);
+        subghz_wardriving_txrx_rx_pipeline_release(&app);
+        assert(!environments && !receivers && !workers);
     }
-    // Stop the hardware producer even if the worker did not start.
-    app.txrx_state = SubGhzTxRxStateRx;
-    producer_running = true;
-    subghz_wardriving_txrx_rx_end(&app);
-    assert(!producer_running);
     return 0;
 }

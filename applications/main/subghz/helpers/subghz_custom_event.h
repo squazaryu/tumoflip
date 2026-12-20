@@ -67,6 +67,9 @@ typedef enum {
 
     SubGhzCustomEventByteInputDone,
     SubGhzCustomEventSceneFeaturePluginMissing,
+    SubGhzCustomEventWheelInputDone,
+    SubGhzCustomEventSceneReceiverInfoPrev,
+    SubGhzCustomEventSceneReceiverInfoNext,
 } SubGhzCustomEvent;
 
 typedef enum {
@@ -180,5 +183,15 @@ typedef enum {
 
     SetTypeNiceOCodeOne_433_92,
     SetTypeFaacTm,
+    // Append new selections to preserve the IDs shared with loadable scenes.
+    SetTypePecinin,
+    SetTypePhantomHiland,
+    SetTypeRosh,
+    SetTypeRossi,
+    SetTypePPA,
+    SetTypePPAStatic,
+    SetTypeHoltekHT6P20B,
+    SetTypeNeroRadio,
+    SetTypeCAMETwinFM,
     SetTypeMAX,
 } SetType;

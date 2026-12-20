@@ -120,6 +120,15 @@ static const char* submenu_names[SetTypeMAX] = {
     [SetTypeSecPlus_v2_315_00] = "Security+2.0 315MHz",
     [SetTypeSecPlus_v2_390_00] = "Security+2.0 390MHz",
     [SetTypeSecPlus_v2_433_00] = "Security+2.0 433MHz",
+    [SetTypePecinin] = "KL: Pecinin",
+    [SetTypePhantomHiland] = "KL:Phantom(Hiland)",
+    [SetTypeRosh] = "KL: Rosh",
+    [SetTypeRossi] = "KL: Rossi",
+    [SetTypePPA] = "PPA",
+    [SetTypePPAStatic] = "PPA Static",
+    [SetTypeHoltekHT6P20B] = "Holtek HT6P20B",
+    [SetTypeNeroRadio] = "Nero Radio",
+    [SetTypeCAMETwinFM] = "CAME TWIN FM 433MHz",
 };
 
 void subghz_scene_set_type_on_enter(void* context) {
@@ -333,6 +342,24 @@ bool subghz_scene_set_type_generate_protocol_from_infos(SubGhz* subghz) {
             gen_info.phoenix_v2.serial,
             gen_info.phoenix_v2.cnt);
         break;
+    case GenPPA:
+        generated_protocol = subghz_txrx_gen_ppa_protocol(
+            subghz->txrx,
+            gen_info.mod,
+            gen_info.freq,
+            gen_info.ppa.serial,
+            gen_info.ppa.btn,
+            gen_info.ppa.cnt);
+        break;
+    case GenNeroRadio:
+        generated_protocol = subghz_txrx_gen_nero_radio_protocol(
+            subghz->txrx,
+            gen_info.mod,
+            gen_info.freq,
+            gen_info.nero_radio.serial,
+            gen_info.nero_radio.btn,
+            gen_info.nero_radio.flags);
+        break;
     case GenUnsupported:
     default:
         subghz_scene_show_unsupported(subghz);
@@ -378,6 +405,8 @@ bool subghz_scene_set_type_proceed_advanced(SubGhz* subghz) {
     case GenNiceFlorS:
     case GenSecPlus2:
     case GenPhoenixV2:
+    case GenPPA:
+    case GenNeroRadio:
         scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSetSerial);
         break;
     case GenUnsupported:

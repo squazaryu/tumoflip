@@ -48,8 +48,11 @@ files that differed only by comment whitespace were synchronized and added to
 the drift manifest. The current checked surface is:
 
 - 80 common paths between core Sub-GHz and ARF FAP sources;
-- 34 byte-identical shared files tracked by
+- 33 byte-identical shared files tracked by
   `tools/tumoflip/subghz_drift_manifest.txt`;
+- `scenes/subghz_scene_signal_settings.c` is intentionally core-only: the core Signal
+  Editor adds WheelInput frequency/modulation editing, while `wheel_input` is resident
+  GUI API not exported to external FAPs, so ARF keeps the previous copy;
 - 44 intentionally diverged files.
 
 The remaining diverged files include ARF profile adapters, app entry points,

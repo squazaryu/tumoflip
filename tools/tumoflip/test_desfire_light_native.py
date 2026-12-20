@@ -118,7 +118,7 @@ int main(void){
     def test_light_identity_unknown_size_and_legacy_enum_values(self):
         source = production(
             "lib/nfc/protocols/mf_desfire/mf_desfire.c",
-            "static MfDesfireType mf_desfire_get_type_from_version(",
+            "MfDesfireType mf_desfire_get_type_from_version(",
         )
         source += "\n" + production(
             "lib/nfc/protocols/mf_desfire/mf_desfire.c",

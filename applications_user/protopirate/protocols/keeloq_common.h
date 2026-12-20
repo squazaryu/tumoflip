@@ -64,7 +64,7 @@ static inline uint32_t
     return x;
 }
 
-/**
+/** 
  * Simple Learning Decrypt
  * @param data - keeloq encrypt data
  * @param key - manufacture (64bit)
@@ -79,7 +79,7 @@ static inline uint32_t
     return x;
 }
 
-/**
+/** 
  * Normal Learning
  * @param data - serial number (28bit)
  * @param key - manufacture (64bit)
@@ -100,7 +100,7 @@ static inline uint64_t
     return ((uint64_t)k2 << 32) | k1; // key - shifrovanoya
 }
 
-/**
+/** 
  * Magic_xor_type1 Learning
  * @param data - serial number (28bit)
  * @param xor - magic xor (64bit)

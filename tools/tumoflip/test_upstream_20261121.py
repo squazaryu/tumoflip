@@ -87,7 +87,7 @@ RENAME_SUPPORT = r'''
 #define SUBGHZ_APP_FOLDER "/ext/subghz"
 #define SUBGHZ_APP_FILENAME_EXTENSION ".sub"
 typedef struct {char text[384];} FuriString;
-typedef int TextInput,DateTime,ValidatorIsFile;
+typedef int TextInput,DateTime,ValidatorIsFile,FlipperFormat;
 typedef struct {const char* name;} Protocol;
 typedef struct {Protocol* protocol;} SubGhzProtocolDecoderBase;
 typedef struct {bool protocol_file_names;} LastSettings;
@@ -116,6 +116,10 @@ bool subghz_path_is_file(FuriString* s){return strstr(s->text,".sub")!=NULL;}
 SubGhzProtocolDecoderBase* subghz_txrx_get_decoder(void* txrx){
  (void)txrx;return protocol_available?&decoder:NULL;
 }
+FlipperFormat* subghz_txrx_get_fff_data(void* txrx){(void)txrx;return NULL;}
+bool flipper_format_rewind(FlipperFormat* f){return f!=NULL;}
+bool flipper_format_read_string(FlipperFormat* f,const char* key,FuriString* out){(void)f;(void)key;(void)out;return false;}
+bool furi_string_empty(const FuriString* s){return !s || !s->text[0];}
 unsigned scene_manager_get_scene_state(void* scene,unsigned id){
  (void)scene;return id==SubGhzSceneReadRAW?raw_state:save_state;
 }

@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-#define RPC_BUFFER_SIZE (1024)
+#define RPC_BUFFER_SIZE (8192)
 
 #define RECORD_RPC "rpc"
 

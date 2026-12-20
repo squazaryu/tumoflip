@@ -75,3 +75,7 @@
 !nearby_files/**
 !weather_editor/
 !weather_editor/**
+!tpms/
+!tpms/**
+!nrf24_mouse_jacker_ms/
+!nrf24_mouse_jacker_ms/**

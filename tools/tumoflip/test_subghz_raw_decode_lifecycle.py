@@ -208,15 +208,17 @@ class SubGhzRawDecodeLifecycleTest(unittest.TestCase):
         core_save = source(
             "applications/main/subghz/scenes/subghz_scene_save_success.c"
         )
+        self.assertIn("subghz_decode_raw_worker_free(subghz);", core_decode)
+        core_helpers = source("applications/main/subghz/subghz_i.c")
         self.assertIn(
-            "if(subghz->decode_raw_file_worker_encoder != NULL)", core_decode
+            "if(!subghz->decode_raw_file_worker_encoder) return;", core_helpers
         )
         self.assertIn(
             "subghz_file_encoder_worker_free(subghz->decode_raw_file_worker_encoder)",
-            core_decode,
+            core_helpers,
         )
         self.assertIn(
-            "subghz->decode_raw_file_worker_encoder = NULL;", core_decode
+            "subghz->decode_raw_file_worker_encoder = NULL;", core_helpers
         )
         self.assertIn("subghz_scene_decode_raw_cleanup(subghz)", core_save)
 

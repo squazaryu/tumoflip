@@ -82,6 +82,7 @@ bool flipper_format_rewind(FlipperFormat* f){
     f->cursor=0;f->rewinds++;
     return !f->fail_rewind && (!f->fail_rewind_at || f->rewinds!=f->fail_rewind_at);
 }
+#define subghz_block_generic_update_hex_u64(f,k,v) ((void)(f),(void)(k),(void)(v),true)
 bool flipper_format_read_uint32(FlipperFormat* f,const char* name,uint32_t* value,unsigned n){
     assert(n==1);
     if(strcmp(name,"TE")==0){assert(f->cursor==0);f->cursor=1;

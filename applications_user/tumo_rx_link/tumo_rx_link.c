@@ -256,10 +256,13 @@ int32_t tumo_rx_link_app(void* context) {
     view_port_input_callback_set(app->viewport, rx_link_input, app);
     gui_add_view_port(app->gui, app->viewport, GuiLayerFullscreen);
     bool running = true;
+    uint32_t last_draw = 0;
+    bool force_draw = true;
     while(running) {
         InputEvent event;
         if(furi_message_queue_get(app->input, &event, 10) == FuriStatusOk &&
            rx_link_actionable_input(&event)) {
+            force_draw = true;
             if(event.key == InputKeyBack) {
                 running = false;
                 break;
@@ -287,10 +290,16 @@ int32_t tumo_rx_link_app(void* context) {
         app->state.uart_errors = app->parser.errors > UINT32_MAX - app->dropped_uart_bytes ?
                                      UINT32_MAX :
                                      app->parser.errors + app->dropped_uart_bytes;
-        furi_mutex_acquire(app->mutex, FuriWaitForever);
-        app->display = app->state;
-        furi_mutex_release(app->mutex);
-        view_port_update(app->viewport);
+        const uint32_t now = furi_get_tick();
+        // Keep redraws at ~10 Hz so an idle view cannot starve the USB CLI thread.
+        if(force_draw || (uint32_t)(now - last_draw) >= 100) {
+            furi_mutex_acquire(app->mutex, FuriWaitForever);
+            app->display = app->state;
+            furi_mutex_release(app->mutex);
+            view_port_update(app->viewport);
+            last_draw = now;
+            force_draw = false;
+        }
     }
     rx_link_stop_io(app);
     view_port_enabled_set(app->viewport, false);

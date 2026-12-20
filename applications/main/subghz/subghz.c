@@ -23,7 +23,7 @@ static void
                furi_string_get_cstr(subghz->sidecar_path),
                "subghz",
                &result->value.location)) {
-            FURI_LOG_W(TAG, "Could not write optional location sidecar");
+            FURI_LOG_W(TAG, "Sidecar write failed");
         }
     }
 }
@@ -246,6 +246,13 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
             subghz->view_dispatcher,
             SubGhzViewIdReceiver,
             subghz_view_receiver_get_view(subghz->subghz_receiver));
+
+        // Receiver Info
+        subghz->subghz_receiver_info = subghz_view_receiver_info_alloc();
+        view_dispatcher_add_view(
+            subghz->view_dispatcher,
+            SubGhzViewIdReceiverInfo,
+            subghz_view_receiver_info_get_view(subghz->subghz_receiver_info));
     }
     // Popup
     subghz->popup = popup_alloc();
@@ -265,6 +272,13 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
             subghz->view_dispatcher,
             SubGhzViewIdByteInput,
             byte_input_get_view(subghz->byte_input));
+
+        // Wheel Input
+        subghz->wheel_input = wheel_input_alloc();
+        view_dispatcher_add_view(
+            subghz->view_dispatcher,
+            SubGhzViewIdWheelInput,
+            wheel_input_get_view(subghz->wheel_input));
 
         // Custom Widget
         subghz->widget = widget_alloc();
@@ -379,6 +393,10 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
         view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdReceiver);
         subghz_view_receiver_free(subghz->subghz_receiver);
 
+        // Receiver Info
+        view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdReceiverInfo);
+        subghz_view_receiver_info_free(subghz->subghz_receiver_info);
+
         // TextInput
         view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdTextInput);
         text_input_free(subghz->text_input);
@@ -386,6 +404,10 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
         // ByteInput
         view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdByteInput);
         byte_input_free(subghz->byte_input);
+
+        // Wheel Input
+        view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdWheelInput);
+        wheel_input_free(subghz->wheel_input);
 
         // Custom Widget
         view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdWidget);
@@ -548,6 +570,8 @@ int32_t subghz_app(void* p) {
     furi_hal_power_suppress_charge_enter();
 
     view_dispatcher_run(subghz->view_dispatcher);
+    // loader close stops the loop without leaving the current scene
+    scene_manager_stop(subghz->scene_manager);
 
     furi_hal_power_suppress_charge_exit();
 

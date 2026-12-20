@@ -28,6 +28,12 @@ class CiBuildIdentityTests(unittest.TestCase):
                 self.assertEqual(identity(version, ref="release-panel007-stable"),
                                  (SHA[:8], "release-panel007-stable"))
 
+    def test_named_dev_release_candidate_uses_full_installation_identity(self):
+        self.assertEqual(identity("t-dev-012-001", ref="release-t-dev-012-001"),
+                         ("t-dev-012-001", "release-t-dev-012-001"))
+        self.assertEqual(identity("t-dev-012-001", ref="release-t-dev-012-002"),
+                         (SHA[:8], "release-t-dev-012-002"))
+
     def test_invalid_source_sha_is_rejected(self):
         for sha in ("", "12345678", "z" * 40, SHA + "\n"):
             with self.subTest(sha=sha):

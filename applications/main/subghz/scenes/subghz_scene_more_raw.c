@@ -5,7 +5,7 @@
 
 // Keep the installed FW Packages path and require the direct-launch contract.
 #define RAW_EDIT_PATH    EXT_PATH("apps/ARF Tools/subghz_raw_edit.fap")
-#define RAW_EDIT_VERSION ((1U << 16) | 9U)
+#define RAW_EDIT_VERSION ((1U << 16) | 10U)
 
 enum SubmenuIndex {
     SubmenuIndexAutoDecode,

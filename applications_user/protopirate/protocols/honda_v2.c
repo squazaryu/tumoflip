@@ -156,16 +156,16 @@ const SubGhzProtocol honda_v2_protocol = {
     .flag = SubGhzProtocolFlag_315 | SubGhzProtocolFlag_433 | SubGhzProtocolFlag_FM |
             SubGhzProtocolFlag_Decodable | SubGhzProtocolFlag_Load | SubGhzProtocolFlag_Save |
             SubGhzProtocolFlag_Send,
-    #if PROTOPIRATE_WITH_DECODER
+#if PROTOPIRATE_WITH_DECODER
     .decoder = &subghz_protocol_honda_v2_decoder,
-    #else
+#else
     .decoder = NULL,
-    #endif
-    #if PROTOPIRATE_WITH_ENCODER
+#endif
+#if PROTOPIRATE_WITH_ENCODER
     .encoder = &subghz_protocol_honda_v2_encoder,
-    #else
+#else
     .encoder = NULL,
-    #endif
+#endif
 };
 
 static bool honda_v2_is_short(uint32_t duration) {
@@ -404,8 +404,6 @@ static bool honda_v2_encoder_add_bit(
 }
 
 static bool honda_v2_build_upload(SubGhzProtocolEncoderHondaV2* instance) {
-    furi_check(instance);
-
     size_t index = 0;
     const uint32_t te_short = subghz_protocol_honda_v2_const.te_short;
 
@@ -463,9 +461,7 @@ static bool honda_v2_build_upload(SubGhzProtocolEncoderHondaV2* instance) {
 
 void* subghz_protocol_decoder_honda_v2_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
-    SubGhzProtocolDecoderHondaV2* instance =
-        calloc(1, sizeof(SubGhzProtocolDecoderHondaV2));
-    furi_check(instance);
+    SubGhzProtocolDecoderHondaV2* instance = calloc(1, sizeof(SubGhzProtocolDecoderHondaV2));
 
     instance->base.protocol = &honda_v2_protocol;
     instance->generic.protocol_name = instance->base.protocol->name;
@@ -474,13 +470,11 @@ void* subghz_protocol_decoder_honda_v2_alloc(SubGhzEnvironment* environment) {
 }
 
 void subghz_protocol_decoder_honda_v2_free(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderHondaV2* instance = context;
     free(instance);
 }
 
 void subghz_protocol_decoder_honda_v2_reset(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderHondaV2* instance = context;
 
     instance->decoder.parser_step = HondaV2DecoderStepReset;
@@ -495,7 +489,6 @@ void subghz_protocol_decoder_honda_v2_reset(void* context) {
 }
 
 void subghz_protocol_decoder_honda_v2_feed(void* context, bool level, uint32_t duration) {
-    furi_check(context);
     SubGhzProtocolDecoderHondaV2* instance = context;
 
     switch(instance->decoder.parser_step) {
@@ -561,7 +554,6 @@ void subghz_protocol_decoder_honda_v2_feed(void* context, bool level, uint32_t d
 }
 
 uint8_t subghz_protocol_decoder_honda_v2_get_hash_data(void* context) {
-    furi_check(context);
     SubGhzProtocolDecoderHondaV2* instance = context;
 
     SubGhzBlockDecoder decoder = {
@@ -579,7 +571,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_honda_v2_serialize(
     void* context,
     FlipperFormat* flipper_format,
     SubGhzRadioPreset* preset) {
-    furi_check(context);
     SubGhzProtocolDecoderHondaV2* instance = context;
 
     SubGhzProtocolStatus ret =
@@ -604,10 +595,8 @@ SubGhzProtocolStatus subghz_protocol_decoder_honda_v2_serialize(
     return ret;
 }
 
-SubGhzProtocolStatus subghz_protocol_decoder_honda_v2_deserialize(
-    void* context,
-    FlipperFormat* flipper_format) {
-    furi_check(context);
+SubGhzProtocolStatus
+    subghz_protocol_decoder_honda_v2_deserialize(void* context, FlipperFormat* flipper_format) {
     SubGhzProtocolDecoderHondaV2* instance = context;
 
     SubGhzProtocolStatus ret = subghz_block_generic_deserialize_check_count_bit(
@@ -661,8 +650,7 @@ SubGhzProtocolStatus subghz_protocol_decoder_honda_v2_deserialize(
             &instance->check);
 
         instance->generic.data = instance->key;
-        instance->generic.data_count_bit =
-            subghz_protocol_honda_v2_const.min_count_bit_for_found;
+        instance->generic.data_count_bit = subghz_protocol_honda_v2_const.min_count_bit_for_found;
         instance->generic.serial = instance->serial;
         instance->generic.btn = instance->button;
         instance->generic.cnt = instance->count;
@@ -672,7 +660,6 @@ SubGhzProtocolStatus subghz_protocol_decoder_honda_v2_deserialize(
 }
 
 void subghz_protocol_decoder_honda_v2_get_string(void* context, FuriString* output) {
-    furi_check(context);
     SubGhzProtocolDecoderHondaV2* instance = context;
 
     furi_string_cat_printf(
@@ -728,9 +715,7 @@ static uint64_t honda_v2_build_key(uint32_t signature, uint32_t serial, uint32_t
 
 void* subghz_protocol_encoder_honda_v2_alloc(SubGhzEnvironment* environment) {
     UNUSED(environment);
-    SubGhzProtocolEncoderHondaV2* instance =
-        calloc(1, sizeof(SubGhzProtocolEncoderHondaV2));
-    furi_check(instance);
+    SubGhzProtocolEncoderHondaV2* instance = calloc(1, sizeof(SubGhzProtocolEncoderHondaV2));
 
     instance->base.protocol = &honda_v2_protocol;
     instance->generic.protocol_name = instance->base.protocol->name;
@@ -744,14 +729,11 @@ void* subghz_protocol_encoder_honda_v2_alloc(SubGhzEnvironment* environment) {
 }
 
 void subghz_protocol_encoder_honda_v2_free(void* context) {
-    furi_check(context);
     pp_encoder_free(context);
 }
 
-SubGhzProtocolStatus subghz_protocol_encoder_honda_v2_deserialize(
-    void* context,
-    FlipperFormat* flipper_format) {
-    furi_check(context);
+SubGhzProtocolStatus
+    subghz_protocol_encoder_honda_v2_deserialize(void* context, FlipperFormat* flipper_format) {
     SubGhzProtocolEncoderHondaV2* instance = context;
     SubGhzProtocolStatus ret = SubGhzProtocolStatusError;
 
@@ -830,8 +812,8 @@ SubGhzProtocolStatus subghz_protocol_encoder_honda_v2_deserialize(
             break;
         }
 
-        instance->key = honda_v2_build_key(
-            instance->command_signature, instance->serial, instance->count);
+        instance->key =
+            honda_v2_build_key(instance->command_signature, instance->serial, instance->count);
 
         pp_u64_to_bytes_be(instance->key, key_bytes);
         instance->tail = honda_v2_calculate_tail(instance->count);
@@ -845,8 +827,7 @@ SubGhzProtocolStatus subghz_protocol_encoder_honda_v2_deserialize(
             &instance->check);
 
         instance->generic.data = instance->key;
-        instance->generic.data_count_bit =
-            subghz_protocol_honda_v2_const.min_count_bit_for_found;
+        instance->generic.data_count_bit = subghz_protocol_honda_v2_const.min_count_bit_for_found;
         instance->generic.serial = instance->serial;
         instance->generic.btn = instance->button;
         instance->generic.cnt = instance->count;

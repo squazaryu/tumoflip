@@ -24,7 +24,8 @@ That list is only for default SubGHz app, apps like *Weather Station* have their
 - BFT Mitto `433.92MHz` `AM650` (64 bits, Dynamic, KeeLoq based with Seed taken from serial)
 - Erreka - `433.92MHz` `AM650` (KeeLoq, 64 bits) (8bit serial part in Hop - secure learning with Seed)
 - CAME Atomo `433.92MHz, 868MHz` `AM650` (62 bits, Dynamic) (TOPD4REN, TOP44RBN, TOP42R, TOP44R)
-- CAME TWEE `433.92MHz` `AM650` (54 bits, Pseudo-Dynamic) (+ TOP44FGN) (aka New Fixed Code)
+- CAME TWEE `433.92MHz` `AM650` / `FM238` (54 bits, Pseudo-Dynamic; 16-parcel table incl. 0xF, full 46-bit prefix/trail decode, 3- and 4-button banks) (+ TOP44FGN) (aka New Fixed Code)
+- CAME TWIN FM `433.92MHz` `FM238` (54 bits, CAME TWEE decoder; Add Manually **CAME TWIN FM 433MHz**)
 - CAME `433.92MHz, 868MHz` `AM650` (12, 24 bits, Static)
 - Ditec GOL4 `433.92MHz` `AM650` (54 bits, Dynamic) (should be compatible with BIXLG4, BIXLS2, BIXLP2) - (right arrow emulates button `0` (hidden button))
 - Prastel `433.92MHz, 868MHz` `AM650` (25 bits, Static)
@@ -91,6 +92,7 @@ That list is only for default SubGHz app, apps like *Weather Station* have their
 ### Generic any branded remotes
 - Holtek `AM650` (40 bits, Static)
 - Holtek HT12X `AM650` (12 bits, Static)
+- Holtek HT6P20B `315MHz, 433.92MHz` `AM650` (28 bits, Static; also covers PPA Static) - Add Manually: **Holtek HT6P20B**
 - Princeton (PT2262, PT****) `315MHz, 433.92MHz, Any other frequency` `AM650` (24 bits, Static)
 - SMC5326 `315MHz, 433.92MHz, Any other frequency` `AM650` (25 bits, Static)
 - Hay21 `433.92MHz` `AM650` (21 bits, Dynamic)
@@ -138,6 +140,10 @@ The following manufacturers have KeeLoq support in Unleashed firmware:
 - Nice Smilo - `433.92MHz` `AM650` (KeeLoq, 64 bits) (8bit serial part in Hop - simple learning)
 - Normstahl - `433.92MHz` `AM650` (KeeLoq, 64 bits)
 - Novoferm - `433.92MHz` `AM650` (KeeLoq, 64 bits)
+- Pecinin (KeeLoq, 64 bits) (12bit serial part in Hop - simple learning) (no button code in Fix)
+- Phantom / Hiland - `433.92MHz` `AM650` (KeeLoq, 64 bits) (HCS300, 10bit serial part in Hop - normal learning) (the 12bit discriminator is kept in `Seed`: its low 10 bits are `serial & 0x3FF`, the top 2 differ per remote and the receiver ignores them)
+- Rosh (KeeLoq, 64 bits) (12bit serial part in Hop - simple learning)
+- Rossi (KeeLoq, 64 bits) (12bit serial part in Hop - simple learning)
 - Sommer `434.42MHz, 868.80MHz` `FSK12K (or FSK476)` (KeeLoq, 64 bits) (normal learning) (TX03-868-4, Pearl, and maybe other models are supported (SOMloq))
 - Steelmate - `433.92MHz` `AM650` (KeeLoq, 64 bits) (12bit serial part in Hop - normal learning)
 - Stilmatic (R-Tech) - `433.92MHz` `AM650` (KeeLoq, 64 bits) (12bit serial part in Hop - normal learning) (receiver checks for 10bit only (unverified))
