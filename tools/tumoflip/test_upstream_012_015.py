@@ -79,6 +79,15 @@ class Upstream012015Tests(unittest.TestCase):
         self.assertNotIn("desktop_api_get_settings", app)
         self.assertIn("LOADER_MENU_CONFIG_PATH", config)
         self.assertIn("LOADER_MENU_CONFIG_MAX_PINNED", config)
+        self.assertIn("LOADER_MENU_CONFIG_MODULE_ONE_NAME", config)
+        self.assertIn("LOADER_MENU_CONFIG_COCKPIT_NAME", config)
+        self.assertIn("loader_menu_config_external_hidden", config)
+        self.assertIn('strcmp(name, "Clock") == 0', config)
+        self.assertIn('strcmp(name, "JS Runner") == 0', config)
+        self.assertIn("strcmp(item->name, MODULE_ONE_MENU_NAME) == 0", loader)
+        self.assertIn("strcmp(path, ARF_TOOLS_MENU_NAME) == 0", loader)
+        self.assertIn("LOADER_MENU_CONFIG_COCKPIT_NAME", app)
+        self.assertIn("LOADER_MENU_CONFIG_MODULE_ONE_NAME", app)
         for icon in ("clock_10px.png", "gpio_10px.png"):
             self.assertTrue(
                 (REPO_ROOT / "applications/settings/main_menu_settings/icons" / icon).is_file()

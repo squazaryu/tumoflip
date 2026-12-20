@@ -58,9 +58,25 @@ typedef enum {
     LoaderMenuConfigReadFailed, /**< Nothing could be read of the file: the default menu */
 } LoaderMenuConfigRead;
 
-/** Built-in slots: Apps, the internal apps, the menu .faps and Settings, in default order */
+/** Local Tumoflip menu entries that are not upstream slots */
+#define LOADER_MENU_CONFIG_MODULE_ONE_NAME "8/1"
+#define LOADER_MENU_CONFIG_COCKPIT_NAME   "Cockpit"
+
+static inline bool loader_menu_config_external_hidden(const char* name) {
+    return strcmp(name, "Clock") == 0 || strcmp(name, "JS Runner") == 0;
+}
+
+static inline size_t loader_menu_config_external_visible_count(void) {
+    size_t count = 0;
+    for(size_t i = 0; i < FLIPPER_EXTERNAL_APPS_COUNT; i++) {
+        if(!loader_menu_config_external_hidden(FLIPPER_EXTERNAL_APPS[i].name)) count++;
+    }
+    return count;
+}
+
+/** Built-in slots: Apps, 8/1, the internal apps, the visible external apps and Settings */
 static inline size_t loader_menu_config_slot_count(void) {
-    return 1 + FLIPPER_APPS_COUNT + FLIPPER_EXTERNAL_APPS_COUNT + 1;
+    return 1 + 1 + FLIPPER_APPS_COUNT + loader_menu_config_external_visible_count() + 1;
 }
 
 /** Name of a built-in slot, and its icon unless the slot is Apps or Settings */
@@ -68,14 +84,22 @@ static inline const char* loader_menu_config_slot(size_t slot, const Icon** icon
     *icon = NULL;
     if(slot == 0) return LOADER_APPLICATIONS_NAME;
     slot--;
+    if(slot == 0) return LOADER_MENU_CONFIG_MODULE_ONE_NAME;
+    slot--;
     if(slot < FLIPPER_APPS_COUNT) {
         *icon = FLIPPER_APPS[slot].icon;
         return FLIPPER_APPS[slot].name;
     }
     slot -= FLIPPER_APPS_COUNT;
-    if(slot < FLIPPER_EXTERNAL_APPS_COUNT) {
-        *icon = FLIPPER_EXTERNAL_APPS[slot].icon;
-        return FLIPPER_EXTERNAL_APPS[slot].name;
+    for(size_t i = 0; i < FLIPPER_EXTERNAL_APPS_COUNT; i++) {
+        const char* name = FLIPPER_EXTERNAL_APPS[i].name;
+        if(loader_menu_config_external_hidden(name)) continue;
+        if(slot == 0) {
+            if(strcmp(name, "Sub-GHz Remote") == 0) return LOADER_MENU_CONFIG_COCKPIT_NAME;
+            *icon = FLIPPER_EXTERNAL_APPS[i].icon;
+            return name;
+        }
+        slot--;
     }
     return LOADER_MENU_CONFIG_SETTINGS_NAME;
 }

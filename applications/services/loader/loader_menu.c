@@ -60,7 +60,6 @@ typedef struct {
     LoaderMenuApp* app;
     size_t count;
     const char* settings_name;
-    bool module_one_added;
 } LoaderMenuBuild;
 
 static int32_t loader_menu_thread(void* p);
@@ -109,6 +108,7 @@ static void loader_menu_start(const char* name) {
 }
 
 static bool loader_menu_is_external_name(const char* name) {
+    if(strcmp(name, ARF_TOOLS_MENU_NAME) == 0) return true;
     for(size_t i = 0; i < FLIPPER_EXTERNAL_APPS_COUNT; i++) {
         if(strcmp(FLIPPER_EXTERNAL_APPS[i].name, name) == 0) return true;
     }
@@ -127,7 +127,7 @@ static void loader_menu_apps_callback(void* context, uint32_t index) {
 static void loader_menu_external_apps_callback(void* context, uint32_t index) {
     UNUSED(context);
     const char* path = (const char*)index;
-    if(strcmp(path, "Sub-GHz Remote") == 0) {
+    if(strcmp(path, "Sub-GHz Remote") == 0 || strcmp(path, ARF_TOOLS_MENU_NAME) == 0) {
         path = MODULE_ONE_COCKPIT_APP_PATH;
     }
     loader_menu_start(path);
@@ -172,19 +172,6 @@ static void loader_menu_free_pinned_apps(LoaderMenuApp* app) {
     }
 }
 
-static void loader_menu_add_module_one(LoaderMenuBuild* build) {
-    menu_add_item(
-        build->app->primary_menu,
-        MODULE_ONE_MENU_NAME,
-        loader_asset_pack_get_icon(
-            build->app->asset_pack, LoaderAssetPackIconModuleOne, &A_ModuleOne_14),
-        0,
-        loader_menu_module_one_callback,
-        build->app);
-    build->count++;
-    build->module_one_added = true;
-}
-
 static void loader_menu_add_builtin(LoaderMenuBuild* build, const LoaderMenuConfigItem* item) {
     const Icon* icon = item->app_icon; // NULL: menu_add_item() gives Apps the default icon
     MenuItemCallback callback = loader_menu_is_external_name(item->name) ?
@@ -196,7 +183,13 @@ static void loader_menu_add_builtin(LoaderMenuBuild* build, const LoaderMenuConf
         callback = loader_menu_switch_to_settings;
         build->settings_name = item->name;
         build->app->settings_index = (uint32_t)item->name;
-    } else if(strcmp(item->name, "Sub-GHz Remote") == 0) {
+    } else if(strcmp(item->name, MODULE_ONE_MENU_NAME) == 0) {
+        icon = loader_asset_pack_get_icon(
+            build->app->asset_pack, LoaderAssetPackIconModuleOne, &A_ModuleOne_14);
+        callback = loader_menu_module_one_callback;
+    } else if(
+        strcmp(item->name, "Sub-GHz Remote") == 0 ||
+        strcmp(item->name, ARF_TOOLS_MENU_NAME) == 0) {
         label = ARF_TOOLS_MENU_NAME;
         icon = loader_asset_pack_get_icon(
             build->app->asset_pack, LoaderAssetPackIconModuleOne, &A_ModuleOne_14);
@@ -209,9 +202,6 @@ static void loader_menu_add_builtin(LoaderMenuBuild* build, const LoaderMenuConf
         callback,
         build->app);
     build->count++;
-    if(!item->locked && strcmp(item->name, LOADER_APPLICATIONS_NAME) == 0) {
-        loader_menu_add_module_one(build);
-    }
 }
 
 static void loader_menu_add_pinned(LoaderMenuBuild* build, const LoaderMenuConfigItem* item) {
@@ -274,9 +264,6 @@ static void loader_menu_build_menu(LoaderMenuApp* app) {
     // was read shows
     loader_menu_config_load(storage, loader_menu_add_config_item, &build, NULL);
     furi_record_close(RECORD_STORAGE);
-    if(!build.module_one_added) {
-        loader_menu_add_module_one(&build);
-    }
 }
 
 static void loader_menu_rebuild_menu(LoaderMenuApp* app) {

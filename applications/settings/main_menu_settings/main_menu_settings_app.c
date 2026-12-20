@@ -156,7 +156,9 @@ static MainMenuIconMode main_menu_icon_mode_from_digit(uint8_t digit) {
 static const Icon* main_menu_settings_icon_for_name(const char* name) {
     if(strcmp(name, LOADER_APPLICATIONS_NAME) == 0) return &I_Apps_10px;
     if(strcmp(name, "Sub-GHz") == 0) return &I_sub1_10px;
-    if(strcmp(name, "Sub-GHz Remote") == 0) return &I_subrem_10px;
+    if(strcmp(name, "Sub-GHz Remote") == 0 || strcmp(name, LOADER_MENU_CONFIG_COCKPIT_NAME) == 0)
+        return &I_subrem_10px;
+    if(strcmp(name, LOADER_MENU_CONFIG_MODULE_ONE_NAME) == 0) return &I_Apps_10px;
     if(strcmp(name, "125 kHz RFID") == 0) return &I_125_10px;
     if(strcmp(name, "NFC") == 0) return &I_Nfc_10px;
     if(strcmp(name, "Infrared") == 0) return &I_ir_10px;

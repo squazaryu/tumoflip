@@ -195,7 +195,7 @@ rollback rules, checksums, and catalog baseline policy.
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
 | **Stable** | `t-flppr-fw-012` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-012-015` | Main Menu settings, iButton RW1990 low-power write, Saved Read preset restore, Filter Scout 1.7; API `88.26` | [Dev notes](docs/releases/t-dev-012-015.md) |
+| **Dev** | `t-dev-012-016` | Main Menu settings aligned to the local menu layout (8/1, Cockpit, hidden Clock/JS Runner); RW1990 fix, Read preset restore, Filter Scout 1.7; API `88.26` | [Dev notes](docs/releases/t-dev-012-016.md) |
 
 Stable 012 adds configurable native Status/Energy/SD/Time panels, optional
 auto-switching, quick-settings diagnostics and a confirmed iPhone panel editor.
@@ -285,7 +285,7 @@ Download the update package from the
 the normal qFlipper or Flipper SD-card update flow. The selected build artifact is:
 
 ```text
-flipper-z-f7-update-t-dev-012-015.tgz
+flipper-z-f7-update-t-dev-012-016.tgz
 ```
 
 ## Compatibility notes
