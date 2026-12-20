@@ -56,9 +56,12 @@ rebuilt from the matching FW Packages catalog.
 1. Back up `/int` and important SD captures/settings/app data.
 2. Install **Firmware → Stable → t-flppr-fw-013**, including its native
    resources.
-3. Install **FW Packages → Stable010** after its separate publication and
-   catalog activation; per-file hashes let the companion skip files already
-   matching.
+3. Install **FW Packages → Stable010** (`fw-packages-stable-010`, manifest release
+   `af6f6fd42c3910841ec6821f610c04b7cbd64ca907737957b131215cadeae63d`); it was
+   published from the verified Stable013 manifest/ZIP and activated in the
+   control plane on 20 December 2026 (146 files: 144 native plus the two
+   preserved `utergrooll` datasets). Per-file hashes let the companion skip
+   files already matching.
 4. Reconnect and verify the firmware version, API `88.26`, then open Main Menu
    settings to confirm the local layout (`8/1`, `Cockpit`, no Clock/JS Runner).
 
@@ -72,6 +75,10 @@ existing user files are not deleted by the updater.
 - Local pre-release line passed the full host suite (**1562 tests, 0 failures,
   1 skip**), full firmware/updater/SDK/FAP builds, and
   `validate_release.py --min-c2-gap 4096`.
+- Matching catalog: `fw-packages-stable-010` (GitHub release id `489940478`,
+  control-plane activation commit `ba3a723ff796d36d32aed539070cec89fcb645b3`)
+  validated with 352 control-plane tests; its ZIP preserves the two Stable009
+  data overlays byte-for-byte.
 - Hardware-dependent checks are not marked passed by CI. Manual acceptance of
   RW1990.1 blank writing, Filter Scout TP timing against an Iron Logic reader,
   RF Receive/Receiver Info preset restore, and Main Menu settings UI behaviour
