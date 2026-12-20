@@ -10,6 +10,8 @@
 #include <lib/subghz/protocols/faac_slh.h>
 #include <lib/subghz/protocols/keeloq_common.h>
 #include <lib/subghz/protocols/kia_v1.h>
+#include <lib/subghz/protocols/freezer.h>
+#include <lib/subghz/protocols/elplast.h>
 #include <lib/subghz/environment.h>
 #include <gui/modules/loading.h>
 #include <flipper_format/flipper_format_i.h>
@@ -1386,6 +1388,8 @@ MU_TEST_SUITE(subghz) {
     MU_RUN_TEST(subghz_encoder_hollarm_test);
     MU_RUN_TEST(subghz_encoder_reversrb2_test);
     MU_RUN_TEST(subghz_encoder_legrand_test);
+    MU_RUN_TEST(subghz_encoder_freezer_test);
+    MU_RUN_TEST(subghz_encoder_elplast_test);
 
     MU_RUN_TEST(subghz_decoder_kia_v1_crc_metadata_test);
 
