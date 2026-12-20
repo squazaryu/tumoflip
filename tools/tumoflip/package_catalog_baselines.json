@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "stable": {
-    "release_tag": "v1.0.4",
-    "firmware_version": "t-flppr-fw-004",
-    "api": "88.0",
+    "release_tag": "v1.0.13",
+    "firmware_version": "t-flppr-fw-013",
+    "api": "88.26",
     "target": 7
   },
   "dev": {

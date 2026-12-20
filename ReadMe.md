@@ -29,7 +29,7 @@ The project is independent. We selectively integrate upstream improvements and
 keep Tumoflip-specific changes, release identities, and package contracts in
 this repository.
 
-> **Current stable:** `t-flppr-fw-012` (`v1.0.12`) · API `88.23` · Flipper Zero F7
+> **Current stable:** `t-flppr-fw-013` (`v1.0.13`) · API `88.26` · Flipper Zero F7
 >
 > Previous immutable rollback: `t-flppr-fw-008` (`v1.0.8`) · API `88.7`.
 >
@@ -194,8 +194,15 @@ rollback rules, checksums, and catalog baseline policy.
 
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
-| **Stable** | `t-flppr-fw-012` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
+| **Stable** | `t-flppr-fw-013` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
 | **Dev** | `t-dev-012-016` | Main Menu settings aligned to the local menu layout (8/1, Cockpit, hidden Clock/JS Runner); RW1990 fix, Read preset restore, Filter Scout 1.7; API `88.26` | [Dev notes](docs/releases/t-dev-012-016.md) |
+
+Stable 013 promotes the working Dev 012-016 line: Main Menu settings with the
+local Tumoflip layout, Filter Scout 1.7, iButton RW1990 low-power write, Read
+preset restore, NFC emulation fixes, Sub-GHz/UI additions and flash reductions.
+It keeps the 4096-byte C2 reserve and advances the public API to `88.26`. See
+[Stable013 notes](docs/releases/t-flppr-fw-013.md) for installation, the matching
+Stable010 package catalog and the remaining hardware-dependent checks.
 
 Stable 012 adds configurable native Status/Energy/SD/Time panels, optional
 auto-switching, quick-settings diagnostics and a confirmed iPhone panel editor.
@@ -270,8 +277,8 @@ proof of a fix for the historic idle OOM symptom. Older releases stay immutable.
 
 1. Install or update [TumoCompanion](https://github.com/squazaryu/TumoCompanion).
 2. Connect the Flipper Zero over BLE.
-3. Open **Updates → Firmware → Stable** and select `t-flppr-fw-012` with native resources.
-4. Then install **FW Packages → Stable 009** after catalog activation.
+3. Open **Updates → Firmware → Stable** and select `t-flppr-fw-013` with native resources.
+4. Then install **FW Packages → Stable 010** after catalog activation.
 5. TumoCompanion1.13.0 adds the optional **Settings → Flipper desktop** editor;
    the firmware's native **Settings → Desktop** controls remain available.
 
@@ -285,13 +292,14 @@ Download the update package from the
 the normal qFlipper or Flipper SD-card update flow. The selected build artifact is:
 
 ```text
-flipper-z-f7-update-t-dev-012-016.tgz
+flipper-z-f7-update-t-flppr-fw-013.tgz
 ```
 
 ## Compatibility notes
 
 - Target: Flipper Zero F7 (`target 7`).
-- Firmware API: Stable `v1.0.12`/`v1.0.11`/`v1.0.10`, Dev `t-dev-011-006` and rollback Dev `t-dev-009-039` use `88.23`;
+- Firmware API: Stable `v1.0.13` and Dev `t-dev-012-016` use `88.26`; earlier Stable
+  `v1.0.12`/`v1.0.11`/`v1.0.10`, Dev `t-dev-011-006` and rollback Dev `t-dev-009-039` use `88.23`;
   immutable stable `v1.0.8` remains `88.7`.
   Each release manifest records its compatible package API. API numbers are
   local to this fork.
