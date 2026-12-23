@@ -21,17 +21,18 @@ class Upstream012015Tests(unittest.TestCase):
         self.assertIn("Function,-,onewire_host_set_timings_short_write_0,void,OneWireHost*", symbols)
         self.assertNotIn("Function,+,onewire_host_wait_for_low", symbols)
 
-    def test_filter_scout_is_1_7_with_bound_tp_timing(self) -> None:
+    def test_filter_scout_is_current_with_bound_tp_timing(self) -> None:
         manifest = (REPO_ROOT / "applications_user/filter_scout/application.fam").read_text(
             encoding="utf-8"
         )
         rules = (REPO_ROOT / "applications_user/filter_scout/scout_rules.c").read_text(
             encoding="utf-8"
         )
-        self.assertIn('fap_version="1.7"', manifest)
+        self.assertIn('fap_version="1.10"', manifest)
         self.assertIn("SCOUT_IL_TP_SECTOR", rules)
         self.assertIn("SCOUT_IL_TP_AUTH_MIN_US", rules)
         self.assertIn("SCOUT_IL_TP_AUTH_MAX_US", rules)
+        self.assertIn("ScoutVerdictStoppedAtUid", rules)
 
     def test_read_preset_is_restored_after_receiver_info(self) -> None:
         for relative in (

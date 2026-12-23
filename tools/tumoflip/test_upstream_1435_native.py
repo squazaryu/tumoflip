@@ -235,7 +235,7 @@ int main(void) {
         text = path.read_text()
         header = source("lib/ibutton/ibutton_write_targets.h")
         self.assertIn("IBUTTON_WRITE_TARGET_MASK_ALL", header)
-        self.assertIn("ibutton_write_target_write", text)
+        self.assertIn("ibutton_write_targets_write", text)
 
     def test_number_input_confirm_agrees_with_range_and_empty_state(self):
         text = source("applications/services/gui/modules/number_input.c")

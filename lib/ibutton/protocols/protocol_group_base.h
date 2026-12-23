@@ -36,7 +36,7 @@ typedef void (*iButtonProtocolGroupApplyFunc)(
     iButtonProtocolData*,
     iButtonProtocolLocalId);
 
-typedef size_t (*iButtonProtocolGropuGetSizeFunc)(iButtonProtocolGroupData*);
+typedef size_t (*iButtonProtocolGroupGetSizeFunc)(iButtonProtocolLocalId);
 
 typedef uint32_t (
     *iButtonProtocolGroupGetFeaturesFunc)(iButtonProtocolGroupData*, iButtonProtocolLocalId);
@@ -49,18 +49,31 @@ typedef bool (*iButtonProtocolGroupGetIdFunc)(
     iButtonProtocolLocalId*,
     const char*);
 
+/**
+ * Look for a key on the reader and tell its protocol.
+ *
+ * Once it returns true, read() must follow: it takes the data, into a zeroed buffer of the size the
+ * protocol needs, and leaves the reader idle.
+ */
+typedef bool (*iButtonProtocolGroupDetectFunc)(iButtonProtocolGroupData*, iButtonProtocolLocalId*);
+
+/** False if the key was gone before it was read; data it sent with an error still counts as read. */
 typedef bool (*iButtonProtocolGroupReadFunc)(
     iButtonProtocolGroupData*,
     iButtonProtocolData*,
-    iButtonProtocolLocalId*);
+    iButtonProtocolLocalId);
 
 typedef bool (*iButtonProtocolGroupWriteFunc)(
     iButtonProtocolGroupData*,
     iButtonProtocolData*,
     iButtonProtocolLocalId);
 
-typedef iButtonWriteTargetMask (
-    *iButtonProtocolGroupGetTargetsFunc)(iButtonProtocolGroupData*, iButtonProtocolLocalId);
+/** Blanks that can carry this very key: none for data that is no frame at all, as a Metakom code
+ * with odd parity. A Dallas ROM with a wrong CRC has some: people write those on purpose. */
+typedef iButtonWriteTargetMask (*iButtonProtocolGroupGetTargetsFunc)(
+    iButtonProtocolGroupData*,
+    const iButtonProtocolData*,
+    iButtonProtocolLocalId);
 
 typedef bool (*iButtonProtocolGroupWriteIdFunc)(
     iButtonProtocolGroupData*,
@@ -87,15 +100,17 @@ typedef struct {
     iButtonProtocolGroupAllocFunc alloc;
     iButtonProtocolGroupFreeFunc free;
 
-    iButtonProtocolGropuGetSizeFunc get_max_data_size;
+    iButtonProtocolGroupGetSizeFunc get_data_size;
     iButtonProtocolGroupGetIdFunc get_id_by_name;
     iButtonProtocolGroupGetFeaturesFunc get_features;
 
     iButtonProtocolGroupGetStringFunc get_manufacturer;
     iButtonProtocolGroupGetStringFunc get_name;
 
+    iButtonProtocolGroupDetectFunc detect;
     iButtonProtocolGroupReadFunc read;
     iButtonProtocolGroupGetTargetsFunc get_write_targets;
+
     iButtonProtocolGroupWriteIdFunc write_id;
     iButtonProtocolGroupWriteFunc write_copy;
 

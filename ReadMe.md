@@ -8,7 +8,7 @@
 
 [![Stable release](https://img.shields.io/github/v/release/squazaryu/tumoflip?label=stable&color=brightgreen)](https://github.com/squazaryu/tumoflip/releases/latest)
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/squazaryu/tumoflip/release.yml?branch=main&label=build)](https://github.com/squazaryu/tumoflip/actions/workflows/release.yml)
-![Firmware API](https://img.shields.io/badge/Firmware%20API-88.26-8b5cf6)
+![Firmware API](https://img.shields.io/badge/Firmware%20API-88.27-8b5cf6)
 ![Target](https://img.shields.io/badge/Target-Flipper%20Zero%20F7-f97316)
 [![License](https://img.shields.io/badge/License-GPLv3-2563eb)](LICENSE)
 
@@ -68,7 +68,7 @@ control. This table is a practical orientation, not a benchmark.
 | 🧭 | **Desktop** | Custom Wii, Wii Vertical, DSi, and Vertical layouts; Module One and ARF Tools folders; favorites for apps, scripts, and folders. |
 | 📱 | **Companion** | BLE App Bridge, RTC sync, package and firmware transfer activity, device verification, and iOS-first workflows. |
 | 🧩 | **Packages** | Separate Base, ARF, Module One, and Protocol Packs catalogs with content-addressed manifests and independent releases. Nearby Files is delivered as a Base package. |
-| 🛠️ | **Developer** | Dev source API 88.26, JS Runner as an FAP, SDK archives, release validation, acceptance telemetry, and reproducible build metadata. |
+| 🛠️ | **Developer** | Dev source API 88.27, JS Runner as an FAP, SDK archives, release validation, acceptance telemetry, and reproducible build metadata. |
 
 ## Architecture at a glance
 
@@ -195,7 +195,7 @@ rollback rules, checksums, and catalog baseline policy.
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
 | **Stable** | `t-flppr-fw-013` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-012-016` | Main Menu settings aligned to the local menu layout (8/1, Cockpit, hidden Clock/JS Runner); RW1990 fix, Read preset restore, Filter Scout 1.7; API `88.26` | [Dev notes](docs/releases/t-dev-012-016.md) |
+| **Dev** | `t-dev-013-001` | iButton blank/write-target port (Arctic Bear, RW057CM, RW057C+/RW23, TM01x erase, descriptor refactor, Search ROM fallback); Filter Scout 1.10; API `88.27` | [Dev notes](docs/releases/t-dev-013-001.md) |
 
 Stable 013 promotes the working Dev 012-016 line: Main Menu settings with the
 local Tumoflip layout, Filter Scout 1.7, iButton RW1990 low-power write, Read
@@ -292,13 +292,13 @@ Download the update package from the
 the normal qFlipper or Flipper SD-card update flow. The selected build artifact is:
 
 ```text
-flipper-z-f7-update-t-flppr-fw-013.tgz
+flipper-z-f7-update-t-dev-013-001.tgz
 ```
 
 ## Compatibility notes
 
 - Target: Flipper Zero F7 (`target 7`).
-- Firmware API: Stable `v1.0.13` and Dev `t-dev-012-016` use `88.26`; earlier Stable
+- Firmware API: Dev `t-dev-013-001` uses `88.27`; Stable `v1.0.13` uses `88.26`; earlier Stable
   `v1.0.12`/`v1.0.11`/`v1.0.10`, Dev `t-dev-011-006` and rollback Dev `t-dev-009-039` use `88.23`;
   immutable stable `v1.0.8` remains `88.7`.
   Each release manifest records its compatible package API. API numbers are

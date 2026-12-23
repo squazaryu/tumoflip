@@ -47,6 +47,7 @@ extern const size_t scout_kb_blanks_count;
 
 extern const char* const scout_kb_other_text;
 extern const char* const scout_kb_like_text;
+extern const char* const scout_kb_uid_text;
 extern const char* const scout_kb_about_text;
 
 /** @return whether the blank is for this reader and passes every filter in found. */
@@ -60,6 +61,9 @@ void scout_kb_chips_cat(char* out, size_t size, uint32_t filters, uint32_t marke
 /** @return the index in scout_kb_blanks of the nth blank (from 0) that fits, as Tags lists
  *  them, or scout_kb_blanks_count past the last. */
 size_t scout_kb_nth_fitting(ScoutReader reader, uint32_t found, size_t n);
+
+/** @return how many blanks fit: the rows of Tags. */
+size_t scout_kb_count_fitting(ScoutReader reader, uint32_t found);
 
 /** @return whether the blank is for this reader, passes every filter in passed and fails every
  *  one in caught: a tag that did so may be one. */

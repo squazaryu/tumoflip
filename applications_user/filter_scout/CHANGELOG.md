@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.10
+
+- **Left** no longer scans again: it is the way out in most apps, and here it cleared the results. **Right** does it on the scan screen (DONE shows `OK Results` above `▶ Again`), and **Scan again** or **Test again**, the last row, on the results: Up from the first row reaches it
+- Results: the tab says how many tags fit (`3 tags`), and an unknown filter gets a question mark instead of the dash that also means `no`
+- A filter's page says its answer at the top right: `x2`, `not seen` or `unknown` for a reader, `passes`, `caught` or `unknown` for a tag
+- Scan screen: a quiet reader shows `OK Results` in place of the frame count: OK already worked there, but nothing said so
+- Test tag: the title is the reader picked, so a 7-byte UID no longer cuts it to `Test t..`. Next to `Iron Logic` such a UID doesn't fit: it takes the title's place
+- A double press of **OK** on a row that starts a scan no longer ends the scan at once with `No reader seen`
+- Lists without a footer show four rows, not three
+
+## 1.9
+
+- Readers that stop at the UID now end the scan, in beta. Some select the tag and ask for nothing more; the scan used to run on forever, and Results said `Reader did not finish`. Now, with a Vizit or an Iron Logic scan, 10 s after the first select with nothing but polling, selects and `HALT`s from the reader, Results says `Reader stopped at the UID`. Any other frame after that select, a whole command before it, or a frame broken after it or lost, rules it out: readers that read sectors also send bare selects for a while once they accepted a tag, up to 6.5 s in the traces at hand. In a Vizit scan on firmware before API 88.33 a `HALT` rules it out too, as Gen1 may follow it unseen. When lost frames alone are in the way, Results says `Missed N frames`
+- Such a reader may need only the UID, or may not want this tag: the frames can't tell, the door can. So its filters show `?`, not `no`, a **Door opened?** row on Results opens a page on what each answer means, and Tags lists every blank for the card type scanned with, `Only if the UID is enough`; a tag's page says `not known here` after the filters it fails
+- The scan screen says `Keep holding` while a reader has only selected the tag: a Flipper taken away then looks the same
+- Filter guide: a **UID only** page. It rests on two traces, likely of one reader model
+
+## 1.8
+
+- Vizit readers that send no password now get results. Older ones read pages 0-15 and halt the tag, with no `PWD_AUTH`, and the scan used to wait for a password that never came: it never ended on its own, Results said `Reader did not finish` and Tags gave no list. With no password, a poll is now full (`Polls: N (M full)`) once it reads pages 0-15 and ends with a `HALT`, or a NAK to a command other than a read, so the scan ends a second after the reader goes quiet, or once it reads the tag again. A poll that reads less is still not full: Gen1's `HALT`, or a newer reader's `READ` of page 3 cut short before its password, whose filters never ran. Of the two older readers sniffed, one runs Gen1 alone and the other no filter: every blank in Tags passes both
+
 ## 1.7
 
 - Iron Logic's TP no longer shows on readers that just go straight to `AUTH`. 1.6 counted TP at any first `AUTH` with nothing before it, and readers of other makes with no filters do that too: 13 in the traces at hand, to block 1, 7-8 ms after the SAK, or block 12, 4.9 ms after it. TP's goes to sector 14, 3.9 ms after the SAK. Now the emulation judges the first frame after each select, timed from the SAK: TP shows for an `AUTH` to sector 14, 3.6-4.0 ms after it, on any select. Any other `AUTH` with nothing before it leaves TP at `?` and is held all the same, as are the reader's next ones, until a select starts with a probe in its first 4 ms: TP is off then, and they go through. As in 1.6, no `AUTH` goes through before a probe. A reader still held a poll later ends the scan

@@ -1,6 +1,7 @@
 // Host test for the rules, no Flipper needed (see README for the build line).
-// Vizit frames are copied byte for byte from PM3 sniffs of a Vizit reader, CRC included; the
-// Iron Logic ones (IL_*) are made up.
+// The Vizit frames named up top are copied byte for byte from PM3 sniffs of Vizit readers, CRC
+// included, but for READ_DATA; RX_CRC()'s and those built inline are made up, as are the Iron
+// Logic ones (IL_*).
 
 #include "../scout_iso14443a.h"
 #include "../scout_kb.h"
@@ -82,6 +83,14 @@ static uint32_t feed(ScoutRules* rules, ScoutFrame f) {
 #define OTP_RESTORE RX(0xA2, 0x03, 0xCC, 0x3B, 0xF5, 0x8C, 0xDA, 0xED)
 #define HALT        RX(0x50, 0x00, 0x57, 0xCD)
 #define NAK         frame(ScoutFrameTypeTx, 4, (uint8_t[]){0x00}, 1)
+// Readers that send no password read pages 0-15 (sniffs of 2026-12-21)
+#define READ_P0     RX(0x30, 0x00, 0x02, 0xA8)
+#define READ_P4     RX(0x30, 0x04, 0x26, 0xEE)
+#define READ_P8     RX(0x30, 0x08, 0x4A, 0x24)
+#define READ_P12    RX(0x30, 0x0C, 0x6E, 0x62)
+// 4 pages and CRC, zeroed: of a reply, the rules read only its length and a NAK's nibble
+#define READ_DATA \
+    frame(ScoutFrameTypeTx, 18U * 8U, (uint8_t[SCOUT_FRAME_DATA_MAX]){0}, SCOUT_FRAME_DATA_MAX)
 
 // Sent while the tag is halted: firmware with API 88.33 traces these
 static ScoutFrame unanswered(ScoutFrame f) {
@@ -276,7 +285,7 @@ static void test_interrupted_poll_is_incomplete(void) {
     feed(&rules, GET_VERSION);
     CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
 
-    // A HALT in a later poll without its own PACK does not finish it either
+    // A HALT in a later poll without its own PACK or pages 0-15 does not finish it either
     feed(&rules, activated);
     feed(&rules, HALT);
     CHECK(rules.checks == 0);
@@ -312,14 +321,169 @@ static void test_ack_does_not_end_poll(void) {
     CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
 }
 
-static void test_read_and_halt_is_incomplete(void) {
+static void read_answered(ScoutRules* rules, ScoutFrame read) {
+    feed(rules, read);
+    feed(rules, READ_DATA);
+}
+
+// A no-password reader's poll up to its end: a select, then pages 0-15
+static void read_pages(ScoutRules* rules) {
+    feed(rules, activated);
+    read_answered(rules, READ_P0);
+    read_answered(rules, READ_P4);
+    read_answered(rules, READ_P8);
+    read_answered(rules, READ_P12);
+}
+
+static void read_only_poll(ScoutRules* rules) {
+    read_pages(rules);
+    feed(rules, HALT);
+}
+
+static void test_read_without_password(void) {
     ScoutRules rules;
     vizit_reset(&rules);
     CHECK(scout_rules_verdict(&rules) == ScoutVerdictNoReader);
+    read_only_poll(&rules);
+    CHECK(rules.checks == 1);
+    CHECK(scout_rules_found(&rules) == 0);
+    CHECK(scout_rules_others(&rules) == 0);
+    CHECK(scout_rules_verdict(&rules) == ScoutVerdictOk);
+    // The halted tag sleeps on, so the reader only polls: the scan ends once it is quiet
+    CHECK(!scout_rules_done(&rules, false));
+    CHECK(scout_rules_done(&rules, true));
+    // Or once it reads the tag again, the Flipper taken away and back
+    read_only_poll(&rules);
+    CHECK(rules.checks == 2);
+    CHECK(scout_rules_done(&rules, false));
+
+    // One FAST_READ of them all does too
     feed(&rules, activated);
-    feed(&rules, READ_P3);
+    feed(&rules, RX_CRC(0x3A, 0x00, 0x0F));
     feed(&rules, HALT);
+    CHECK(rules.checks == 3);
+    CHECK(scout_rules_others(&rules) == 0);
+}
+
+// The other reader sniffed runs Gen1 first: its HALT, before any READ, ends no check
+static void test_gen1_then_read_without_password(void) {
+    ScoutRules rules;
+    vizit_reset(&rules);
+    for(int cycle = 1; cycle <= 2; cycle++) {
+        feed(&rules, activated);
+        feed(&rules, HALT);
+        feed(&rules, GEN1);
+        feed(&rules, unanswered(HALT));
+        CHECK(rules.checks == cycle - 1);
+        read_only_poll(&rules);
+        CHECK(rules.checks == cycle);
+        // It wakes the tag each cycle, so it may never go quiet: the second read ends the scan
+        CHECK(scout_rules_done(&rules, false) == (cycle == 2));
+    }
+    CHECK(rules.polls == 4);
+    CHECK(scout_rules_found(&rules) == SCOUT_FILTER_BIT(ScoutFilterGen1));
+    CHECK(scout_rules_verdict(&rules) == ScoutVerdictOk);
+    const char* names[NAMES_MAX];
+    CHECK(fitting(ScoutReaderVizit, scout_rules_found(&rules), names) == 3);
+}
+
+// The RD-5F's poll cut short after its READ, before the password: its filters never ran
+static void test_read_and_halt_is_incomplete(void) {
+    ScoutRules rules;
+    vizit_reset(&rules);
+    for(int poll = 0; poll < 2; poll++) {
+        feed(&rules, activated);
+        read_answered(&rules, READ_P3);
+        feed(&rules, HALT);
+    }
+    CHECK(rules.checks == 0);
     CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
+    CHECK(!scout_rules_done(&rules, true));
+
+    // Pages 0-7 alone, or reads the tag left unanswered, leave the poll short too
+    feed(&rules, activated);
+    read_answered(&rules, READ_P0);
+    read_answered(&rules, READ_P4);
+    feed(&rules, unanswered(READ_P8));
+    feed(&rules, unanswered(READ_P12));
+    feed(&rules, unanswered(HALT));
+    feed(&rules, HALT);
+    CHECK(rules.checks == 0);
+
+    // All 16 must come, pages past 15 never stand in for them, and a FAST_READ with no last page
+    // reads none
+    feed(&rules, activated);
+    read_answered(&rules, READ_P0);
+    read_answered(&rules, READ_P4);
+    read_answered(&rules, READ_P8);
+    read_answered(&rules, RX_CRC(0x3A, 0x0C, 0x0E));
+    feed(&rules, HALT);
+    feed(&rules, activated);
+    feed(&rules, RX_CRC(0x3A, 0x0C, 0x2F));
+    feed(&rules, HALT);
+    feed(&rules, activated);
+    feed(&rules, RX_CRC(0x3A, 0x00));
+    feed(&rules, HALT);
+    CHECK(rules.checks == 0);
+}
+
+// A NAK to a READ, or to a frame too garbled to tell, means a page never came
+static void test_read_nak_is_incomplete(void) {
+    ScoutRules rules;
+    vizit_reset(&rules);
+    read_pages(&rules);
+    feed(&rules, RX_CRC(0x30, 0x10));
+    feed(&rules, NAK);
+    // Were the HALT answered, it still ends no check: the NAK ended the poll
+    feed(&rules, HALT);
+    CHECK(rules.checks == 0);
+
+    read_pages(&rules);
+    // OTP_ZERO with a bad CRC
+    feed(&rules, RX(0xA2, 0x03, 0x00, 0x00, 0x00, 0x00, 0xEB, 0xA3));
+    feed(&rules, NAK);
+    CHECK(rules.checks == 0);
+    CHECK(rules.garbled == 1);
+
+    // Taken away before its HALT: the next poll's HALT is Gen1's, not the end of the read
+    read_pages(&rules);
+    feed(&rules, activated);
+    feed(&rules, HALT);
+    CHECK(rules.checks == 0);
+    CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
+}
+
+// With no password, the NAK to the OTP write test's WRITE ends the poll as it does past one
+static void test_nak_after_reads_ends_poll(void) {
+    ScoutRules rules;
+    vizit_reset(&rules);
+    read_pages(&rules);
+    CHECK(feed(&rules, OTP_ZERO) == SCOUT_FILTER_BIT(ScoutFilterOtp));
+    feed(&rules, NAK);
+    feed(&rules, unanswered(HALT));
+    CHECK(rules.checks == 1);
+    // Were the HALT answered, the poll still counts once
+    feed(&rules, HALT);
+    CHECK(rules.checks == 1);
+    CHECK(scout_rules_verdict(&rules) == ScoutVerdictOk);
+}
+
+// A reader that sends a password is through only past it, though it read pages 0-15
+static void test_reads_then_password_needs_pack(void) {
+    ScoutRules rules;
+    vizit_reset(&rules);
+    // The PACK lost or not traced
+    read_pages(&rules);
+    feed(&rules, PWD_AUTH);
+    feed(&rules, HALT);
+    CHECK(rules.checks == 0);
+    // Refused, on firmware that kept the tag awake after the NAK
+    read_pages(&rules);
+    feed(&rules, PWD_AUTH);
+    feed(&rules, NAK);
+    feed(&rules, HALT);
+    CHECK(rules.checks == 0);
+    CHECK(scout_rules_verdict(&rules) == ScoutVerdictAuthFailed);
 }
 
 static void test_wrong_password(void) {
@@ -1206,6 +1370,7 @@ static void test_tags_row_to_blank(void) {
         for(uint32_t found = 0; found <= filters; found++) {
             if(found & ~filters) continue;
             const size_t n = fitting(reader, found, names);
+            CHECK(scout_kb_count_fitting(reader, found) == n);
             for(size_t row = 0; row < n && row < NAMES_MAX; row++) {
                 const size_t index = scout_kb_nth_fitting(reader, found, row);
                 CHECK(index < scout_kb_blanks_count && scout_kb_blanks[index].name == names[row]);
@@ -2066,6 +2231,195 @@ static void test_il_tp_next(void) {
     }
 }
 
+static void reader_reset(ScoutRules* rules, int reader) {
+    if(reader == ScoutReaderVizit) {
+        vizit_reset(rules);
+    } else {
+        il_reset(rules);
+    }
+}
+
+// Two traces (2026-12-21, 2026-12-22), likely of one reader model: a select, then only REQAs,
+// which the chip answers itself and never reports
+static void test_stopped_at_uid(void) {
+    for(int reader = 0; reader < ScoutReaderCount; reader++) {
+        ScoutRules rules;
+        reader_reset(&rules, reader);
+        // No reader: time alone settles nothing
+        scout_rules_uid_wait_over(&rules);
+        CHECK(!scout_rules_only_uid(&rules));
+        CHECK(scout_rules_verdict(&rules) == ScoutVerdictNoReader);
+
+        reader_reset(&rules, reader);
+        feed(&rules, activated);
+        CHECK(scout_rules_only_uid(&rules));
+        CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
+        CHECK(!scout_rules_done(&rules, true));
+        scout_rules_uid_wait_over(&rules);
+        CHECK(scout_rules_verdict(&rules) == ScoutVerdictStoppedAtUid);
+        CHECK(scout_rules_done(&rules, false));
+        // Every filter unknown, yet every blank listed: Tags says "only if the UID is enough"
+        CHECK(scout_rules_watched(&rules) == 0);
+        CHECK(scout_rules_may_check(&rules) == 0);
+        const char* names[NAMES_MAX];
+        CHECK(fitting(reader, 0, names) == (reader == ScoutReaderVizit ? 3 : 8));
+
+        CHECK(scout_rules_conclusive(&rules));
+        // Alone in the way, the lost frame is what the user gets told
+        rules.dropped = 1;
+        CHECK(scout_rules_verdict(&rules) == ScoutVerdictMissedFrames);
+        CHECK(!scout_rules_conclusive(&rules) && !scout_rules_done(&rules, true));
+        feed(&rules, RX_CRC(0xE0, 0x81));
+        CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
+    }
+}
+
+// What a reader that only wants the UID may send as well
+static void test_stopped_at_uid_with(void) {
+    const ScoutFrame harmless[] = {
+        activated,
+        HALT,
+        unanswered(HALT),
+        RX_SHORT(0x26),
+        RX_SHORT(0x52),
+        unanswered(RX_SHORT(0x26)),
+        frame(ScoutFrameTypeRxUnanswered, 8, (uint8_t[]){0x52}, 1),
+        RX(0x93, 0x20),
+        unanswered(RX(0x95, 0x20)),
+        unanswered(RX(0x97, 0x20)),
+        frame(ScoutFrameTypeRx, 27, (uint8_t[]){0x93, 0x33, 0xF3, 0x06}, 4),
+        unanswered(RX(0x93, 0x70, 0xF3, 0x56, 0xA7, 0x80, 0x82, 0x7E, 0x6D)),
+    };
+    const ScoutFrame past[] = {
+        GEN1,
+        RX_SHORT(0x50),
+        unanswered(RX_SHORT(0x20)),
+        IL_AUTH,
+        unanswered(IL_AUTH),
+        GET_VERSION,
+        READ_P0,
+        PWD_AUTH,
+        IL_RATS,
+        RX(0x26), // 8 bits, answered: no REQA
+        RX(0x93, 0x70, 0xF3, 0x56, 0xA7, 0x80, 0x82, 0x7E, 0x6C),
+        RX(0x93, 0x00, 0x00, 0x00),
+        RX(0x93, 0x21),
+        RX(0x50, 0x00, 0x57, 0xCC), // broken: may have been anything
+        RX(0xE0, 0x80, 0x00, 0x00),
+    };
+    for(int reader = 0; reader < ScoutReaderCount; reader++) {
+        ScoutRules rules;
+        reader_reset(&rules, reader);
+        feed(&rules, activated);
+        scout_rules_uid_wait_over(&rules);
+        for(size_t i = 0; i < sizeof(harmless) / sizeof(harmless[0]); i++) {
+            feed(&rules, harmless[i]);
+            if(scout_rules_verdict(&rules) != ScoutVerdictStoppedAtUid) printf("  %zu\n", i);
+            CHECK(scout_rules_verdict(&rules) == ScoutVerdictStoppedAtUid);
+        }
+        // Its REQAs to the selected tag are polling, not commands to report
+        CHECK(scout_rules_others(&rules) == 0);
+        for(size_t i = 0; i < sizeof(past) / sizeof(past[0]); i++) {
+            reader_reset(&rules, reader);
+            feed(&rules, activated);
+            feed(&rules, past[i]);
+            feed(&rules, activated);
+            scout_rules_uid_wait_over(&rules);
+            if(scout_rules_only_uid(&rules)) printf("  past %zu\n", i);
+            CHECK(!scout_rules_only_uid(&rules));
+            CHECK(scout_rules_verdict(&rules) != ScoutVerdictStoppedAtUid);
+        }
+    }
+}
+
+// On its way to the reader the Flipper hears clipped frames: with no UID taken, none is past it
+static void test_uid_noise_before_select(void) {
+    for(int reader = 0; reader < ScoutReaderCount; reader++) {
+        ScoutRules rules;
+        reader_reset(&rules, reader);
+        feed(&rules, frame(ScoutFrameTypeRxUnanswered, 5, (uint8_t[]){0x06}, 1));
+        feed(&rules, unanswered(RX(0xE0, 0x80, 0x00, 0x00))); // whole bytes, bad CRC
+        feed(&rules, activated);
+        scout_rules_uid_wait_over(&rules);
+        CHECK(scout_rules_verdict(&rules) == ScoutVerdictStoppedAtUid);
+        feed(&rules, frame(ScoutFrameTypeRxUnanswered, 5, (uint8_t[]){0x06}, 1));
+        CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
+    }
+}
+
+// A scan started mid-cycle hears a filter or another command before its first select
+static void test_uid_command_before_select(void) {
+    const ScoutFrame vizit[] = {GEN1, unanswered(GET_VERSION), unanswered(READ_P0)};
+    const ScoutFrame il[] = {unanswered(IL_RATS), unanswered(IL_AUTH), unanswered(IL_ENC_WRITE)};
+    for(size_t i = 0; i < 6U; i++) {
+        ScoutRules rules;
+        reader_reset(&rules, i < 3U ? ScoutReaderVizit : ScoutReaderIronLogic);
+        feed(&rules, i < 3U ? vizit[i] : il[i - 3U]);
+        feed(&rules, activated);
+        scout_rules_uid_wait_over(&rules);
+        if(scout_rules_only_uid(&rules)) printf("  case %zu\n", i);
+        CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
+        // A lost frame is then not all that is in the way
+        rules.dropped = 1;
+        CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
+    }
+}
+
+// Vizit's Gen1 goes to the halted tag: firmware that can't see it must not call the HALT the end.
+// Iron Logic sends nothing there
+static void test_uid_halt_on_old_firmware(void) {
+    ScoutRules rules;
+    scout_rules_reset(&rules, ScoutReaderVizit, true, 0, false);
+    feed(&rules, activated);
+    scout_rules_uid_wait_over(&rules);
+    CHECK(scout_rules_verdict(&rules) == ScoutVerdictStoppedAtUid);
+    feed(&rules, HALT);
+    CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
+
+    scout_rules_reset(&rules, ScoutReaderIronLogic, false, SCOUT_SAK_MFC_1K, false);
+    feed(&rules, activated);
+    feed(&rules, HALT);
+    scout_rules_uid_wait_over(&rules);
+    CHECK(scout_rules_verdict(&rules) == ScoutVerdictStoppedAtUid);
+}
+
+// A scan started as Iron Logic checks the card is still there: bare selects, then its pass
+static void test_uid_then_pass(void) {
+    ScoutRules rules;
+    il_reset(&rules);
+    for(int i = 0; i < 50; i++)
+        feed(&rules, activated);
+    CHECK(scout_rules_verdict(&rules) == ScoutVerdictIncomplete);
+    feed(&rules, IL_AUTH);
+    scout_rules_uid_wait_over(&rules);
+    CHECK(scout_rules_verdict(&rules) == ScoutVerdictOk);
+}
+
+// The frame after the emulation's ATQA comes from the watch alone
+static void test_uid_watch(void) {
+    const struct {
+        ScoutFrame watch;
+        bool only_uid;
+    } cases[] = {
+        {IL_WATCH(.seen = ScoutWatchNone), true},
+        {IL_WATCH(.seen = ScoutWatchBroken), true}, // the field went
+        {IL_WATCH(.bits = 16, .data = {0x93, 0x20}), true},
+        {IL_NO_PAUSE, true},
+        {IL_WATCH(.seen = ScoutWatchBroken, .lost = true), false},
+        {IL_WATCH(.lost = true), false}, // a frame that didn't decode
+        {IL_WATCH(.bits = 32, .data = {0x60, 0x00}), false},
+        {IL_PAUSE, false},
+        {IL_WATCH(.seen = ScoutWatchStray, .width_x10 = 92), false},
+    };
+    for(size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        ScoutRules rules;
+        il_reqa(&rules);
+        feed(&rules, cases[i].watch);
+        if(scout_rules_only_uid(&rules) != cases[i].only_uid) printf("  case %zu\n", i);
+        CHECK(scout_rules_only_uid(&rules) == cases[i].only_uid);
+    }
+}
+
 int main(void) {
     test_genuine_flow();
     test_second_hit_is_not_new();
@@ -2078,7 +2432,12 @@ int main(void) {
     test_interrupted_poll_is_incomplete();
     test_nak_after_password_ends_poll();
     test_ack_does_not_end_poll();
+    test_read_without_password();
+    test_gen1_then_read_without_password();
     test_read_and_halt_is_incomplete();
+    test_read_nak_is_incomplete();
+    test_nak_after_reads_ends_poll();
+    test_reads_then_password_needs_pack();
     test_wrong_password();
     test_new_poll_cancels_pending_auth();
     test_reader_frame_cancels_pending_auth();
@@ -2134,6 +2493,13 @@ int main(void) {
     test_il_tp_tell();
     test_il_tp_held();
     test_il_tp_next();
+    test_stopped_at_uid();
+    test_stopped_at_uid_with();
+    test_uid_noise_before_select();
+    test_uid_command_before_select();
+    test_uid_halt_on_old_firmware();
+    test_uid_then_pass();
+    test_uid_watch();
 
     if(failures) {
         printf("%d check(s) failed\n", failures);
