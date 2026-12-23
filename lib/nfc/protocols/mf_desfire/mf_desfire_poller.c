@@ -78,7 +78,6 @@ static NfcCommand mf_desfire_poller_handler_read_version(MfDesfirePoller* instan
         instance->state = MfDesfirePollerStateReadFreeMemory;
     } else {
         FURI_LOG_E(TAG, "Err: read version");
-        iso14443_4a_poller_halt(instance->iso14443_4a_poller);
         instance->state = MfDesfirePollerStateReadFailed;
     }
 
@@ -94,6 +93,8 @@ static NfcCommand mf_desfire_poller_handler_read_free_memory(MfDesfirePoller* in
         instance->state = MfDesfirePollerStateReadMasterKeySettings;
     } else if(instance->error == MfDesfireErrorNotPresent) {
         FURI_LOG_D(TAG, "Read free memory is not present");
+        // The reset restarts only the 3A layer: without this the 4A layer would skip RATS
+        iso14443_4a_poller_halt(instance->iso14443_4a_poller);
         instance->state = MfDesfirePollerStateReadMasterKeySettings;
         command = NfcCommandReset;
     } else if(mf_desfire_error_is_refusal(instance->error)) {
@@ -101,7 +102,6 @@ static NfcCommand mf_desfire_poller_handler_read_free_memory(MfDesfirePoller* in
         instance->state = MfDesfirePollerStateReadMasterKeySettings;
     } else {
         FURI_LOG_E(TAG, "Err: read free memory");
-        iso14443_4a_poller_halt(instance->iso14443_4a_poller);
         instance->state = MfDesfirePollerStateReadFailed;
     }
 
@@ -121,7 +121,6 @@ static NfcCommand mf_desfire_poller_handler_read_master_key_settings(MfDesfirePo
         instance->state = MfDesfirePollerStateReadMasterKeyVersion;
     } else {
         FURI_LOG_E(TAG, "Err: read master key settings");
-        iso14443_4a_poller_halt(instance->iso14443_4a_poller);
         instance->state = MfDesfirePollerStateReadFailed;
     }
 
@@ -141,7 +140,6 @@ static NfcCommand mf_desfire_poller_handler_read_master_key_version(MfDesfirePol
         instance->data->master_key_settings.max_keys = 0;
     } else {
         FURI_LOG_E(TAG, "Err: read master key version");
-        iso14443_4a_poller_halt(instance->iso14443_4a_poller);
         instance->state = MfDesfirePollerStateReadFailed;
         return NfcCommandContinue;
     }
@@ -164,7 +162,6 @@ static NfcCommand mf_desfire_poller_handler_read_application_ids(MfDesfirePoller
         instance->state = MfDesfirePollerStateReadSuccess;
     } else {
         FURI_LOG_E(TAG, "Err: read app ids");
-        iso14443_4a_poller_halt(instance->iso14443_4a_poller);
         instance->state = MfDesfirePollerStateReadFailed;
     }
 
@@ -177,9 +174,12 @@ static NfcCommand mf_desfire_poller_handler_read_applications(MfDesfirePoller* i
     if(instance->error == MfDesfireErrorNone) {
         FURI_LOG_D(TAG, "Read applications success");
         instance->state = MfDesfirePollerStateReadSuccess;
+    } else if(mf_desfire_error_is_refusal(instance->error)) {
+        // From the last application; the loop already skips a refusal in an earlier one
+        FURI_LOG_W(TAG, "Read applications refused: %d", instance->error);
+        instance->state = MfDesfirePollerStateReadSuccess;
     } else {
         FURI_LOG_E(TAG, "Err: read apps");
-        iso14443_4a_poller_halt(instance->iso14443_4a_poller);
         instance->state = MfDesfirePollerStateReadFailed;
     }
 
@@ -189,6 +189,7 @@ static NfcCommand mf_desfire_poller_handler_read_applications(MfDesfirePoller* i
 static NfcCommand mf_desfire_poller_handler_read_fail(MfDesfirePoller* instance) {
     FURI_LOG_D(TAG, "Read Failed");
     iso14443_4a_poller_halt(instance->iso14443_4a_poller);
+    instance->mf_desfire_event.type = MfDesfirePollerEventTypeReadFailed;
     instance->mf_desfire_event.data->error = instance->error;
     NfcCommand command = instance->callback(instance->general_event, instance->context);
     instance->state = MfDesfirePollerStateIdle;
@@ -244,6 +245,8 @@ static NfcCommand mf_desfire_poller_run(NfcGenericEvent event, void* context) {
     if(iso14443_4a_event->type == Iso14443_4aPollerEventTypeReady) {
         command = mf_desfire_poller_read_handler[instance->state](instance);
     } else if(iso14443_4a_event->type == Iso14443_4aPollerEventTypeError) {
+        // The next activation may be another card, so never resume a half-done read
+        instance->state = MfDesfirePollerStateIdle;
         instance->mf_desfire_event.type = MfDesfirePollerEventTypeReadFailed;
         command = instance->callback(instance->general_event, instance->context);
     }
