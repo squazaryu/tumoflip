@@ -19,6 +19,14 @@ extern "C" {
 #define LFRFID_T5577_PSKCF_RF_2            0
 #define LFRFID_T5577_PSKCF_RF_4            0x00000400
 #define LFRFID_T5577_PSKCF_RF_8            0x00000800
+// PSK carrier is a two bit field, so RF/2 is the value zero rather than a bit, and
+// both bits set is a combination the chip leaves reserved.
+#define LFRFID_T5577_PSKCF_MASK            0x00000C00
+// Modulation occupies bits 12..16 of block 0 and, in basic mode, the bit rate bits 18..20; the
+// named values below are field values, so isolating either field needs its mask.
+#define LFRFID_T5577_MODULATION_MASK       0x0001F000
+#define LFRFID_T5577_BITRATE_MASK          0x001C0000
+#define LFRFID_T5577_BITRATE_SHIFT         18
 #define LFRFID_T5577_MODULATION_DIRECT     0
 #define LFRFID_T5577_MODULATION_PSK1       0x00001000
 #define LFRFID_T5577_MODULATION_PSK2       0x00002000
@@ -40,6 +48,62 @@ extern "C" {
 #define LFRFID_T5577_BITRATE_RF_100        0x00180000
 #define LFRFID_T5577_BITRATE_RF_128        0x001C0000
 #define LFRFID_T5577_TESTMODE_DISABLED     0x60000000
+// Extended mode (X_MODE, master key 6 or 9 in bits 28..31): bits 18..23 hold n, rate RF/(2n + 2)
+#define LFRFID_T5577_X_BITRATE(rf)         ((((rf) - 2) / 2) << LFRFID_T5577_BITRATE_SHIFT)
+
+/** Modulation a configuration word asks for, as a field rather than a bit.
+ *
+ * Has to be compared whole: DIPHASE is MANCHESTER|BIPHASE, so testing the Manchester bit
+ * on its own accepts the two protocols that write diphase.
+ */
+static inline uint32_t t5577_config_modulation(uint32_t block0) {
+    return block0 & LFRFID_T5577_MODULATION_MASK;
+}
+
+/** Bit rate a configuration word asks for, as a field. Basic mode only. */
+static inline uint32_t t5577_config_bitrate(uint32_t block0) {
+    return block0 & LFRFID_T5577_BITRATE_MASK;
+}
+
+/** PSK carrier a configuration word asks for. RF/2 is the field's zero. */
+static inline uint32_t t5577_config_psk_carrier(uint32_t block0) {
+    return block0 & LFRFID_T5577_PSKCF_MASK;
+}
+
+/** Blocks a configuration word says the chip broadcasts. */
+static inline uint8_t t5577_config_max_block(uint32_t block0) {
+    return (uint8_t)((block0 >> LFRFID_T5577_MAXBLOCK_SHIFT) & LFRFID_T5577_MAXBLOCK_MASK);
+}
+
+/** Whether a configuration word asks for a password.
+ *
+ * Answer-on-request counts. The bit that protects writes is LFRFID_T5577_PWD, but a chip with
+ * LFRFID_T5577_AOR set says nothing at all until a password frame wakes it, so a reader without
+ * one gets no further than a reader turned away - and t5577_detect_both() already keeps a
+ * password on exactly this test.
+ */
+static inline bool t5577_config_needs_password(uint32_t block0) {
+    return (block0 & (LFRFID_T5577_PWD | LFRFID_T5577_AOR)) != 0;
+}
+
+/** Whether a block holds the factory traceability data.
+ *
+ * Page 1 blocks 1 and 2 are programmed at manufacture and locked, so a genuine chip refuses to
+ * change them: the year and quarter, the wafer and the die the chip came off. Some clones do
+ * allow the write, which is the only case in which putting them back means anything - and the
+ * reason a refusal there is the chip behaving correctly rather than a write that failed.
+ */
+static inline bool t5577_block_is_trace(uint8_t page, uint8_t block) {
+    return page == 1 && (block == 1 || block == 2);
+}
+
+/** The block the chip takes its password from.
+ *
+ * Writing it replaces the word the chip will ask for, so every frame sent after it has to carry
+ * the new one - which is why a write order puts it back before block 0 turns protection on,
+ * rather than anywhere in particular among the data blocks.
+ */
+#define LFRFID_T5577_PASSWORD_BLOCK 7
 
 typedef struct {
     uint32_t block[LFRFID_T5577_BLOCK_COUNT];
