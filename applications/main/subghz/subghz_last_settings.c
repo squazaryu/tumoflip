@@ -205,6 +205,7 @@ void subghz_last_settings_load(SubGhzLastSettings* instance, size_t preset_count
     instance->protocol_pack_group = SubGhzProtocolPackGroupCore;
     instance->leds_and_amp = true;
     instance->protocol_filter[0] = '\0';
+    instance->protocol_file_names = true;
 
     Storage* storage = furi_record_open(RECORD_STORAGE);
     FlipperFormat* fff_data_file = flipper_format_file_alloc(storage);

@@ -14,7 +14,7 @@ App(
         "subghz_radio_broker",
     ],
     sources=["*.c"],
-    stack_size=6 * 1024,
+    stack_size=8 * 1024,
     icon="A_Plugins_14",
     fap_icon="icon.png",
     fap_icon_assets="icons",

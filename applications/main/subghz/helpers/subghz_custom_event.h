@@ -67,6 +67,9 @@ typedef enum {
 
     SubGhzCustomEventByteInputDone,
     SubGhzCustomEventSceneFeaturePluginMissing,
+    SubGhzCustomEventWheelInputDone,
+    SubGhzCustomEventSceneReceiverInfoPrev,
+    SubGhzCustomEventSceneReceiverInfoNext,
 } SubGhzCustomEvent;
 
 typedef enum {
@@ -187,5 +190,8 @@ typedef enum {
     SetTypeRossi,
     SetTypePPA,
     SetTypePPAStatic,
+    SetTypeHoltekHT6P20B,
+    SetTypeNeroRadio,
+    SetTypeCAMETwinFM,
     SetTypeMAX,
 } SetType;

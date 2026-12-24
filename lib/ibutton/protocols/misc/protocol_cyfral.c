@@ -230,7 +230,7 @@ static bool protocol_cyfral_decoder_feed(ProtocolCyfral* proto, bool level, uint
     return decoded;
 }
 
-static uint32_t protocol_cyfral_encoder_encode(const uint16_t data) {
+uint32_t protocol_cyfral_encode(const uint16_t data) {
     uint32_t value = 0;
     for(int8_t i = 0; i <= 7; i++) {
         switch((data >> (i * 2)) & 0b00000011) {
@@ -260,7 +260,7 @@ static uint32_t protocol_cyfral_encoder_encode(const uint16_t data) {
 
 static bool protocol_cyfral_encoder_start(ProtocolCyfral* proto) {
     proto->encoder.index = 0;
-    proto->encoder.data = protocol_cyfral_encoder_encode(proto->data);
+    proto->encoder.data = protocol_cyfral_encode(proto->data);
     return true;
 }
 
@@ -336,23 +336,30 @@ static void protocol_cyfral_render_brief_data(ProtocolCyfral* proto, FuriString*
     protocol_cyfral_render_uid(proto, result);
 }
 
-const ProtocolBase ibutton_protocol_misc_cyfral = {
-    .name = "Cyfral",
-    .manufacturer = "Cyfral",
-    .data_size = CYFRAL_DATA_SIZE,
-    .alloc = (ProtocolAlloc)protocol_cyfral_alloc,
-    .free = (ProtocolFree)protocol_cyfral_free,
-    .get_data = (ProtocolGetData)protocol_cyfral_get_data,
-    .decoder =
+const iButtonProtocolMiscBase ibutton_protocol_misc_cyfral = {
+    .base =
         {
-            .start = (ProtocolDecoderStart)protocol_cyfral_decoder_start,
-            .feed = (ProtocolDecoderFeed)protocol_cyfral_decoder_feed,
+            .name = "Cyfral",
+            .manufacturer = "Cyfral",
+            .data_size = CYFRAL_DATA_SIZE,
+            .alloc = (ProtocolAlloc)protocol_cyfral_alloc,
+            .free = (ProtocolFree)protocol_cyfral_free,
+            .get_data = (ProtocolGetData)protocol_cyfral_get_data,
+            .decoder =
+                {
+                    .start = (ProtocolDecoderStart)protocol_cyfral_decoder_start,
+                    .feed = (ProtocolDecoderFeed)protocol_cyfral_decoder_feed,
+                },
+            .encoder =
+                {
+                    .start = (ProtocolEncoderStart)protocol_cyfral_encoder_start,
+                    .yield = (ProtocolEncoderYield)protocol_cyfral_encoder_yield,
+                },
+            .render_uid = (ProtocolRenderData)protocol_cyfral_render_uid,
+            .render_brief_data = (ProtocolRenderData)protocol_cyfral_render_brief_data,
         },
-    .encoder =
-        {
-            .start = (ProtocolEncoderStart)protocol_cyfral_encoder_start,
-            .yield = (ProtocolEncoderYield)protocol_cyfral_encoder_yield,
-        },
-    .render_uid = (ProtocolRenderData)protocol_cyfral_render_uid,
-    .render_brief_data = (ProtocolRenderData)protocol_cyfral_render_brief_data,
+    .blank_key_type = iButtonBlankKeyTypeCyfral,
+    // A Cyfral code carries no check digit, so every value that can be typed is a valid key.
+    .is_valid = NULL,
+    .render_error = NULL,
 };

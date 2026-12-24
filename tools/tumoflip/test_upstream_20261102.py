@@ -99,7 +99,7 @@ int main(void) {
 
     def test_came_twee_saved_frame_is_validated_before_upload(self):
         text = (PROTOCOLS / 'came_twee.c').read_text()
-        table = re.search(r'static const uint32_t came_twee_magic_numbers_xor\[15\] = \{.*?\};', text, re.S).group()
+        table = re.search(r'static const uint32_t came_twee_magic_numbers_xor\[16\] = \{.*?\};', text, re.S).group()
         native(r'''
 #include <assert.h>
 #include <stdint.h>
@@ -107,65 +107,102 @@ int main(void) {
 #include <stdbool.h>
 #define COUNT_OF(a) (sizeof(a)/sizeof((a)[0]))
 #define furi_assert assert
-typedef struct {uint64_t data;uint32_t serial,btn,cnt;} SubGhzBlockGeneric;
-typedef struct {SubGhzBlockGeneric generic;struct {unsigned repeat,front;bool is_running;} encoder;} SubGhzProtocolEncoderCameTwee;
+#define SUBGHZ_CUSTOM_BTN_OK 0U
+#define TAG "CameTwee"
+#define FURI_LOG_D(...) ((void)0)
+#define FURI_LOG_E(...) ((void)0)
+#define CAME_TWEE_FRAME_PREFIX 0x3FFF72UL
+#define CAME_TWEE_FRAME_PREFIX_SH 32
+#define CAME_TWEE_BTN_MASK 0x0FU
+#define CAME_TWEE_BTN_SHIFT 4U
+#define CAME_TWEE_CH_MASK 0x3FFFFUL
+typedef struct {uint64_t data;uint32_t serial,btn,cnt;uint16_t data_count_bit;} SubGhzBlockGeneric;
+typedef struct {SubGhzBlockGeneric generic;struct {unsigned repeat,front;bool is_running;} encoder;uint16_t min_front;bool min_reached;bool stop_on_release;} SubGhzProtocolEncoderCameTwee;
 typedef struct {SubGhzBlockGeneric generic;} SubGhzProtocolDecoderCameTwee;
 typedef struct {uint64_t data;int status;} FlipperFormat;
 typedef int SubGhzProtocolStatus;
-enum {SubGhzProtocolStatusError=-1,SubGhzProtocolStatusOk,SubGhzProtocolStatusErrorParserOthers};
+enum {SubGhzProtocolStatusError=-1,SubGhzProtocolStatusOk,SubGhzProtocolStatusErrorParserOthers,SubGhzProtocolStatusErrorParserKey};
+typedef struct {bool endless_tx;} SubGhzBlockGenericGlobal;
+static SubGhzBlockGenericGlobal subghz_block_generic_global;
 static const struct {unsigned min_count_bit_for_found;} subghz_protocol_came_twee_const={54};
 static unsigned uploads;
+static uint32_t came_twee_orig_serial=0; static bool came_twee_orig_valid=false; static bool came_twee_temp_active=false;
 static int subghz_block_generic_deserialize_check_count_bit(SubGhzBlockGeneric* g,FlipperFormat* f,unsigned bits) {
     assert(bits==54);g->data=f->data;return f->status;
 }
 static bool flipper_format_read_uint32(FlipperFormat* f,const char* key,uint32_t* value,size_t n) {
     (void)f;(void)key;(void)value;(void)n;return false;
 }
+static bool flipper_format_rewind(FlipperFormat* f){(void)f;return true;}
+__attribute__((unused)) static bool flipper_format_update_hex(FlipperFormat* f,const char* key,const uint8_t* v,size_t n) {
+    (void)f;(void)key;(void)v;(void)n;return true;
+}
+static bool subghz_block_generic_update_hex_u64(FlipperFormat* f,const char* key,uint64_t value) {
+    (void)f;(void)key;(void)value;return true;
+}
 static void subghz_protocol_encoder_came_twee_get_upload(SubGhzProtocolEncoderCameTwee* x) {
-    assert((x->generic.data&15)<15);uploads++;
+    assert((x->generic.data & 0x3FFFFF00000000ULL)==0x3FFF7200000000ULL);uploads++;
 }
 static uint64_t subghz_protocol_blocks_reverse_key(uint64_t x,unsigned n) {
     uint64_t y=0;for(unsigned i=0;i<n;i++){y=(y<<1)|(x&1);x>>=1;}return y;
 }
+static uint8_t subghz_custom_btn_get(void){return SUBGHZ_CUSTOM_BTN_OK;}
+static void subghz_custom_btn_set_original(uint8_t b){(void)b;}
+static void subghz_custom_btn_set_max(uint8_t b){(void)b;}
+static bool subghz_block_generic_global_button_override_get(uint8_t* b){(void)b;return false;}
+static void subghz_protocol_came_twee_sync_orig(uint32_t s,uint8_t b){(void)s;(void)b;}
+static uint8_t subghz_protocol_came_twee_orig_btn_tag(uint8_t b){return b;}
+static uint8_t subghz_protocol_came_twee_get_max_btns(uint32_t s){(void)s;return 4;}
+static uint32_t subghz_protocol_came_twee_apply_override_btn(uint32_t s,uint8_t b){(void)b;return s;}
+static uint32_t subghz_protocol_came_twee_get_custom_low18(uint32_t s){return s;}
 ''' + table + '\n' + '\n'.join(function(text, name) for name in [
             'subghz_protocol_came_twee_remote_controller',
             'subghz_protocol_encoder_came_twee_deserialize',
+            'subghz_protocol_encoder_came_twee_stop',
             'subghz_protocol_decoder_came_twee_deserialize',
         ]) + r'''
 int main(void) {
     SubGhzProtocolEncoderCameTwee e={0};SubGhzProtocolDecoderCameTwee d={0};
-    FlipperFormat f={.data=0x3fff720000000fULL,.status=SubGhzProtocolStatusOk};
-    assert(subghz_protocol_encoder_came_twee_deserialize(&e,&f)==SubGhzProtocolStatusErrorParserOthers);
-    assert(!e.encoder.is_running&&!uploads);
-    assert(subghz_protocol_decoder_came_twee_deserialize(&d,&f)==SubGhzProtocolStatusErrorParserOthers);
-    for(unsigned i=0;i<15;i++) {
-        f.data=0x3fff7200000000ULL|i;
-        assert(subghz_protocol_decoder_came_twee_deserialize(&d,&f)==SubGhzProtocolStatusOk);
-        assert(subghz_protocol_encoder_came_twee_deserialize(&e,&f)==SubGhzProtocolStatusOk);
-        assert(e.encoder.is_running&&e.encoder.front==0);
-    }
-    f.status=SubGhzProtocolStatusError;
+    FlipperFormat f={.data=0,.status=SubGhzProtocolStatusError};
     assert(subghz_protocol_decoder_came_twee_deserialize(&d,&f)==SubGhzProtocolStatusError);
     assert(subghz_protocol_encoder_came_twee_deserialize(&e,&f)==SubGhzProtocolStatusError);
-    assert(uploads==15);return 0;
+    assert(!e.encoder.is_running&&!uploads);
+    for(unsigned i=0;i<16;i++) {
+        const uint32_t serial=0x0ABCDF00U;
+        f.data=0x3FFF7200000000ULL|(serial^came_twee_magic_numbers_xor[i]);
+        f.status=SubGhzProtocolStatusOk;
+        assert(subghz_protocol_decoder_came_twee_deserialize(&d,&f)==SubGhzProtocolStatusOk);
+        assert(subghz_protocol_encoder_came_twee_deserialize(&e,&f)==SubGhzProtocolStatusOk);
+        assert(e.encoder.is_running&&e.encoder.front==0&&!e.min_reached);
+        subghz_protocol_encoder_came_twee_stop(&e);
+        assert(!e.encoder.is_running);
+    }
+    assert(uploads==16);return 0;
 }
 ''')
 
-    def test_came_twee_does_not_index_parcel_f_outside_table(self):
+    def test_came_twee_table_covers_parcel_f(self):
         text=(PROTOCOLS/'came_twee.c').read_text()
-        table=re.search(r'static const uint32_t came_twee_magic_numbers_xor\[15\] = \{.*?\};',text,re.S).group()
+        table=re.search(r'static const uint32_t came_twee_magic_numbers_xor\[16\] = \{.*?\};',text,re.S).group()
         native(r'''
 #include <assert.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
 #define COUNT_OF(a) (sizeof(a)/sizeof((a)[0]))
+#define CAME_TWEE_BTN_MASK 0x0FU
+#define CAME_TWEE_BTN_SHIFT 4U
 typedef struct{uint64_t data;uint32_t serial,btn,cnt;}SubGhzBlockGeneric;
 static uint64_t subghz_protocol_blocks_reverse_key(uint64_t x,unsigned n){uint64_t y=0;for(unsigned i=0;i<n;i++){y=(y<<1)|(x&1);x>>=1;}return y;}
 ''' + table + '\n' + function(text,'subghz_protocol_came_twee_remote_controller') + r'''
-int main(void){SubGhzBlockGeneric g={.data=0x3fff720000000fULL,.serial=123,.btn=4,.cnt=5};
- subghz_protocol_came_twee_remote_controller(&g);assert(g.serial==123&&g.btn==4&&g.cnt==5);
- for(unsigned i=0;i<15;i++){g.data=0x3fff7200000000ULL|i;subghz_protocol_came_twee_remote_controller(&g);assert(g.serial==((uint32_t)g.data^came_twee_magic_numbers_xor[i]));}
+int main(void){
+ for(unsigned i=0;i<16;i++) assert(came_twee_magic_numbers_xor[i]!=0);
+ for(unsigned i=0;i<16;i++){
+  SubGhzBlockGeneric g={0};
+  g.data=0x3fff7200000000ULL|i;
+  subghz_protocol_came_twee_remote_controller(&g);
+  assert(g.serial==((uint32_t)g.data^came_twee_magic_numbers_xor[i]));
+ }
  return 0;}
 ''')
 

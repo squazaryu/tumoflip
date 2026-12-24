@@ -8,7 +8,7 @@
 
 [![Stable release](https://img.shields.io/github/v/release/squazaryu/tumoflip?label=stable&color=brightgreen)](https://github.com/squazaryu/tumoflip/releases/latest)
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/squazaryu/tumoflip/release.yml?branch=main&label=build)](https://github.com/squazaryu/tumoflip/actions/workflows/release.yml)
-![Firmware API](https://img.shields.io/badge/Firmware%20API-88.25-8b5cf6)
+![Firmware API](https://img.shields.io/badge/Firmware%20API-88.27-8b5cf6)
 ![Target](https://img.shields.io/badge/Target-Flipper%20Zero%20F7-f97316)
 [![License](https://img.shields.io/badge/License-GPLv3-2563eb)](LICENSE)
 
@@ -29,7 +29,7 @@ The project is independent. We selectively integrate upstream improvements and
 keep Tumoflip-specific changes, release identities, and package contracts in
 this repository.
 
-> **Current stable:** `t-flppr-fw-012` (`v1.0.12`) · API `88.23` · Flipper Zero F7
+> **Current stable:** `t-flppr-fw-013` (`v1.0.13`) · API `88.26` · Flipper Zero F7
 >
 > Previous immutable rollback: `t-flppr-fw-008` (`v1.0.8`) · API `88.7`.
 >
@@ -68,7 +68,7 @@ control. This table is a practical orientation, not a benchmark.
 | 🧭 | **Desktop** | Custom Wii, Wii Vertical, DSi, and Vertical layouts; Module One and ARF Tools folders; favorites for apps, scripts, and folders. |
 | 📱 | **Companion** | BLE App Bridge, RTC sync, package and firmware transfer activity, device verification, and iOS-first workflows. |
 | 🧩 | **Packages** | Separate Base, ARF, Module One, and Protocol Packs catalogs with content-addressed manifests and independent releases. Nearby Files is delivered as a Base package. |
-| 🛠️ | **Developer** | Dev source API 88.25, JS Runner as an FAP, SDK archives, release validation, acceptance telemetry, and reproducible build metadata. |
+| 🛠️ | **Developer** | Dev source API 88.27, JS Runner as an FAP, SDK archives, release validation, acceptance telemetry, and reproducible build metadata. |
 
 ## Architecture at a glance
 
@@ -194,8 +194,15 @@ rollback rules, checksums, and catalog baseline policy.
 
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
-| **Stable** | `t-flppr-fw-012` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-012-010` | PPA/PPA Static, MFC nonce modes and key logging, loader-close fixes and Filter Scout 1.4; API `88.25` | [Dev notes](docs/releases/t-dev-012-010.md) |
+| **Stable** | `t-flppr-fw-013` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
+| **Dev** | `t-dev-013-001` | iButton blank/write-target port (Arctic Bear, RW057CM, RW057C+/RW23, TM01x erase, descriptor refactor, Search ROM fallback); Filter Scout 1.10; API `88.27` | [Dev notes](docs/releases/t-dev-013-001.md) |
+
+Stable 013 promotes the working Dev 012-016 line: Main Menu settings with the
+local Tumoflip layout, Filter Scout 1.7, iButton RW1990 low-power write, Read
+preset restore, NFC emulation fixes, Sub-GHz/UI additions and flash reductions.
+It keeps the 4096-byte C2 reserve and advances the public API to `88.26`. See
+[Stable013 notes](docs/releases/t-flppr-fw-013.md) for installation, the matching
+Stable010 package catalog and the remaining hardware-dependent checks.
 
 Stable 012 adds configurable native Status/Energy/SD/Time panels, optional
 auto-switching, quick-settings diagnostics and a confirmed iPhone panel editor.
@@ -270,8 +277,8 @@ proof of a fix for the historic idle OOM symptom. Older releases stay immutable.
 
 1. Install or update [TumoCompanion](https://github.com/squazaryu/TumoCompanion).
 2. Connect the Flipper Zero over BLE.
-3. Open **Updates → Firmware → Stable** and select `t-flppr-fw-012` with native resources.
-4. Then install **FW Packages → Stable 009** after catalog activation.
+3. Open **Updates → Firmware → Stable** and select `t-flppr-fw-013` with native resources.
+4. Then install **FW Packages → Stable 010** after catalog activation.
 5. TumoCompanion1.13.0 adds the optional **Settings → Flipper desktop** editor;
    the firmware's native **Settings → Desktop** controls remain available.
 
@@ -285,13 +292,14 @@ Download the update package from the
 the normal qFlipper or Flipper SD-card update flow. The selected build artifact is:
 
 ```text
-flipper-z-f7-update-t-dev-012-010.tgz
+flipper-z-f7-update-t-dev-013-001.tgz
 ```
 
 ## Compatibility notes
 
 - Target: Flipper Zero F7 (`target 7`).
-- Firmware API: Stable `v1.0.12`/`v1.0.11`/`v1.0.10`, Dev `t-dev-011-006` and rollback Dev `t-dev-009-039` use `88.23`;
+- Firmware API: Dev `t-dev-013-001` uses `88.27`; Stable `v1.0.13` uses `88.26`; earlier Stable
+  `v1.0.12`/`v1.0.11`/`v1.0.10`, Dev `t-dev-011-006` and rollback Dev `t-dev-009-039` use `88.23`;
   immutable stable `v1.0.8` remains `88.7`.
   Each release manifest records its compatible package API. API numbers are
   local to this fork.

@@ -11,7 +11,7 @@ void filter_scout_scene_guide_reader_on_enter(void* context) {
     const ScoutReader reader = filter_scout_scene_guide_reader_get(app);
     const uint32_t filters = scout_rules_reader_filters(reader);
 
-    scout_menu_reset(app->menu, scout_kb_readers[reader].name, NULL, NULL);
+    scout_menu_reset(app->menu, scout_kb_readers[reader].name, NULL);
     for(size_t i = 0; i < ScoutFilterCount; i++) {
         if(filters & SCOUT_FILTER_BIT(i)) {
             scout_menu_add(app->menu, ScoutGlyphInfo, scout_kb_filters[i].name, "");
@@ -29,7 +29,8 @@ bool filter_scout_scene_guide_reader_on_event(void* context, SceneManagerEvent e
 
     const ScoutReader reader = filter_scout_scene_guide_reader_get(app);
     uint32_t page;
-    if(!filter_scout_row_page(reader, event.event, FilterScoutPageTags + reader, &page)) {
+    if(!filter_scout_row_page(
+           scout_rules_reader_filters(reader), event.event, FilterScoutPageTags + reader, &page)) {
         return false;
     }
 

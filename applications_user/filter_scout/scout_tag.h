@@ -40,6 +40,26 @@ extern "C" {
 #define SCOUT_TAG_MASK_FIRST   (SCOUT_TAG_PLUS0_STEP - 4U)
 #define SCOUT_TAG_MASK_LAST    (SCOUT_TAG_PLUS0_STEP + 21U)
 
+/** Iron Logic's MF3 rejects a card only when all three match: its nT in SCOUT_TAG_MF3_NT_SLOT,
+ *  its READ data in SCOUT_TAG_MF3_READ_SLOT, and a NAK to RATS. Proxmark3 timings of 14 tags
+ *  against the reader. */
+#define SCOUT_TAG_MF3_NT_SLOT   (6U)
+#define SCOUT_TAG_MF3_READ_SLOT (1U)
+/** The mask steps each sign is last heard in, two a slot. The nT is last heard a step or two
+ *  after a NAK in the same slot (OTP 2.0's n+0 at 16 or 17), and moves a slot between app
+ *  launches (the clones' n+6 at 27 and at 29): so the nT window takes in the slots either side. */
+#define SCOUT_TAG_MF3_NT_FIRST  (SCOUT_TAG_PLUS0_STEP + 1U + 2U * (SCOUT_TAG_MF3_NT_SLOT - 1U))
+#define SCOUT_TAG_MF3_NT_LAST   (SCOUT_TAG_MF3_NT_FIRST + 5U)
+#define SCOUT_TAG_MF3_NAK_FIRST (SCOUT_TAG_PLUS0_STEP + 2U * SCOUT_TAG_MF3_READ_SLOT)
+#define SCOUT_TAG_MF3_NAK_LAST  (SCOUT_TAG_MF3_NAK_FIRST + 1U)
+/** Without a key: a READ with no AUTH, whose NAK 4 comes in the same slot as the READ data on
+ *  every tag timed. Block 4: block 0 drew a stray +1 from genuine cards now and then. */
+#define SCOUT_TAG_MF3_BLOCK     (4U)
+// A last step at the sweep's bound is only a bound: no window may reach it
+_Static_assert(
+    SCOUT_TAG_MF3_NAK_FIRST > SCOUT_TAG_MASK_FIRST && SCOUT_TAG_MF3_NT_LAST < SCOUT_TAG_MASK_LAST,
+    "MF3's windows inside the sweep");
+
 typedef enum {
     ScoutTagReplyNone, /**< Silent until the frame wait ran out. */
     ScoutTagReplyData, /**< A frame, maybe a short one (ACK/NAK). */
@@ -57,6 +77,7 @@ typedef struct {
     uint8_t uid[SCOUT_TAG_UID_MAX];
     uint8_t uid_len;
     uint8_t cl1[5]; /**< The answer to 93 20: UID0-3 + BCC, or 88 + UID0-2 + BCC. */
+    uint8_t sak; /**< The last level's. */
 } ScoutTagCard;
 
 /** A run counts when the tag was selected and the NFC chip never failed. */
@@ -103,7 +124,7 @@ typedef enum {
 
 /** REQA, the lone pause, then the blind SELECT; recovery = REQA and SELECT again. */
 typedef struct {
-    bool selected; /**< The reader's flow selected the tag, then 50(7), 40(7); not in pause[]. */
+    bool selected; /**< The reader's flow selected the tag; not in pause[]. */
     bool hal_fail;
     bool atqa;
     ScoutTagFrame sak; /**< To the blind SELECT: a genuine card stays silent. */
@@ -119,6 +140,8 @@ typedef struct {
     uint8_t last; /**< SCOUT_TAG_MASK_FIRST - 1 when the first step already cut it. */
     uint8_t probed; /**< Runs at SCOUT_TAG_PLUS1_STEP, up to the first early one. nT only. */
     bool early; /**< One of them cut the nT: it came before slot +1. */
+    /** NAK sweep: the last reply with no mask, whose code MF3 reads. */
+    ScoutTagFrame control;
 } ScoutTagSweep;
 
 typedef struct {
@@ -129,13 +152,29 @@ typedef struct {
     ScoutTagRun version[SCOUT_TAG_RUNS]; /**< To GET_VERSION. */
     ScoutTagOtpRun otp;
     // Iron Logic
-    ScoutTagRun emu[SCOUT_TAG_RUNS]; /**< To 50(7). */
-    ScoutTagRun il_gen1[SCOUT_TAG_RUNS]; /**< To 40(7), after 50(7) as the reader sends it. */
+    ScoutTagRun il_gen1[SCOUT_TAG_RUNS]; /**< To 50(7), else to the 40(7) after it. */
     ScoutTagPauseRun otp1[SCOUT_TAG_RUNS];
     ScoutTagPauseRun pause[SCOUT_TAG_RUNS]; /**< A fresh field with no select: info only. */
     ScoutTagSweep nt; /**< nT, the answer to AUTH. */
     ScoutTagSweep sak; /**< The SAK, which ISO sets at +0 for every tag. */
+    ScoutTagRun rats[SCOUT_TAG_RUNS]; /**< To RATS, right after the select. */
+    ScoutTagSweep nak; /**< The NAK to READ SCOUT_TAG_MF3_BLOCK with no AUTH. */
 } ScoutTagTest;
+
+/** One of MF3's three signs, each needed to reject a card. */
+typedef enum {
+    ScoutTagSignUnknown,
+    ScoutTagSignMatch, /**< As the rejected clones answer. */
+    ScoutTagSignDiffers, /**< Not so: MF3 lets the card through, whatever the other two say. */
+} ScoutTagSign;
+
+typedef struct {
+    uint8_t nt; /**< ScoutTagSign: the nT within a slot of SCOUT_TAG_MF3_NT_SLOT. */
+    uint8_t read; /**< ScoutTagSign: a NAK 4 in SCOUT_TAG_MF3_READ_SLOT. */
+    uint8_t rats; /**< ScoutTagSign: a NAK, in any run. */
+    uint8_t rats_naks; /**< Counted runs that NAKed RATS. */
+    uint8_t rats_runs; /**< Counted runs. */
+} ScoutTagMf3;
 
 typedef enum {
     ScoutTagUnknown, /**< No run counted. */
@@ -152,7 +191,7 @@ typedef struct {
     uint8_t first_pass; /**< Run index, valid when k > 0. */
 } ScoutTagScore;
 
-/** The filters of test->reader, the ones Test tag runs. */
+/** The filters of test->reader Test tag runs: all but SCOUT_FILTERS_DATA. */
 uint32_t scout_tag_filters(const ScoutTagTest* test);
 
 ScoutTagScore scout_tag_score(const ScoutTagTest* test, ScoutFilter filter);
@@ -160,11 +199,20 @@ ScoutTagScore scout_tag_score(const ScoutTagTest* test, ScoutFilter filter);
 /** Pause on a fresh field: passed = silent to the SELECT, as a genuine card is. */
 ScoutTagScore scout_tag_sees_pause(const ScoutTagTest* test);
 
+/** Answered with no mask by the tag timed, the NFC chip working: its steps can be read. */
+bool scout_tag_sweep_valid(const ScoutTagSweep* sweep);
+
 /** The sweep's slot relative to +0: 1 = a slot late. Only for an answered sweep. */
 int32_t scout_tag_slot(const ScoutTagSweep* sweep);
 
 /** The first step already cut the reply: its slot or sooner. */
 bool scout_tag_sweep_floor(const ScoutTagSweep* sweep);
+
+/** MF3's three signs: Caught when all match, Pass when one differs. */
+ScoutTagMf3 scout_tag_mf3(const ScoutTagTest* test);
+
+/** MF3 sends its RATS to SAK 08 cards alone: how it judges another is unknown. */
+bool scout_tag_mf3_testable(const ScoutTagTest* test);
 
 /** The tag sent something, even a broken frame. */
 bool scout_tag_frame_answered(const ScoutTagFrame* frame);

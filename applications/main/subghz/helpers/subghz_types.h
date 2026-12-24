@@ -85,6 +85,8 @@ typedef enum {
     SubGhzViewIdFrequencyAnalyzer,
     SubGhzViewIdReadRAW,
     SubGhzViewIdNumberInput,
+    SubGhzViewIdWheelInput,
+    SubGhzViewIdReceiverInfo,
 
 } SubGhzViewId;
 

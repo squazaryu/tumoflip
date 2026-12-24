@@ -74,9 +74,14 @@ class ArfCustomEmulateTest(unittest.TestCase):
             REPO_ROOT
             / "applications/main/subghz/scenes/subghz_scene_receiver_info.c"
         ).read_text(encoding="utf-8")
+        view = (
+            REPO_ROOT
+            / "applications/main/subghz/views/receiver_info.c"
+        ).read_text(encoding="utf-8")
 
         self.assertIn("SubGhzCustomEventSceneReceiverInfoTxFullDpad", event_header)
-        self.assertIn('GuiButtonTypeLeft,\n                "Full"', scene)
+        self.assertIn("SubGhzCustomEventSceneReceiverInfoTxFullDpad", view)
+        self.assertIn('elements_button_left(canvas, "Full")', view)
         handoff = scene.split(
             "event.event == SubGhzCustomEventSceneReceiverInfoTxFullDpad", 1
         )[1]

@@ -208,11 +208,14 @@ void furi_hal_rtc_deinit_early(void) {
 }
 
 void furi_hal_rtc_init(void) {
-    LL_RTC_InitTypeDef RTC_InitStruct;
-    RTC_InitStruct.HourFormat = LL_RTC_HOURFORMAT_24HOUR;
-    RTC_InitStruct.AsynchPrescaler = 127;
-    RTC_InitStruct.SynchPrescaler = 255;
-    LL_RTC_Init(RTC, &RTC_InitStruct);
+    if(LL_RTC_GetHourFormat(RTC) != LL_RTC_HOURFORMAT_24HOUR ||
+       LL_RTC_GetAsynchPrescaler(RTC) != 127 || LL_RTC_GetSynchPrescaler(RTC) != 255) {
+        LL_RTC_InitTypeDef RTC_InitStruct;
+        RTC_InitStruct.HourFormat = LL_RTC_HOURFORMAT_24HOUR;
+        RTC_InitStruct.AsynchPrescaler = 127;
+        RTC_InitStruct.SynchPrescaler = 255;
+        LL_RTC_Init(RTC, &RTC_InitStruct);
+    }
 
     if(LL_RCC_IsActiveFlag_IWDGRST() || LL_RCC_IsActiveFlag_WWDGRST()) {
         tumoflip_crash_journal_record(TumoflipCrashKindWatchdog, version_get_githash(NULL));

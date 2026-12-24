@@ -57,12 +57,12 @@ class UpstreamInputHardeningTests(unittest.TestCase):
 
     def test_ibutton_group_lookup_rejects_negative_ids(self) -> None:
         text = source("lib/ibutton/ibutton_protocols.c")
-        body = function_body(text, "static void ibutton_protocols_get_group_by_id(")
+        body = function_body(text, "static iButtonProtocolGroupId ibutton_protocols_get_group_id(")
         self.assertTrue(
-            "furi_check(local_id >= 0);" in body,
+            "furi_check(*id >= 0);" in body,
             "negative protocol IDs must not index a group",
         )
-        self.assertLess(body.index("furi_check(local_id >= 0);"), body.index("for("))
+        self.assertLess(body.index("furi_check(*id >= 0);"), body.index("for("))
 
     def test_desfire_access_rights_fit_the_destination_before_reading(self) -> None:
         text = source("lib/nfc/protocols/mf_desfire/mf_desfire_i.c")
@@ -88,7 +88,7 @@ class UpstreamInputHardeningTests(unittest.TestCase):
 
     def test_public_lfrfid_ids_do_not_change_silently_at_api_88_14(self) -> None:
         api = source("targets/f7/api_symbols.csv")
-        self.assertEqual(api.splitlines()[1], "Version,+,88.25,,")
+        self.assertEqual(api.splitlines()[1], "Version,+,88.27,,")
         text = source("lib/lfrfid/protocols/lfrfid_protocols.h")
         match = re.search(r"typedef enum \{(.*?)\} LFRFIDProtocol;", text, re.DOTALL)
         self.assertIsNotNone(match)

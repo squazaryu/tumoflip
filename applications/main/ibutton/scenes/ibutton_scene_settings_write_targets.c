@@ -36,9 +36,7 @@ void ibutton_scene_settings_write_targets_on_enter(void* context) {
     if(error == PluginManagerErrorNone) {
         settings_plugin = plugin_manager_get_ep(settings_plugin_manager, 0);
         // Version match does not promise the page is there.
-        if(settings_plugin &&
-           (!settings_plugin->write_targets || !settings_plugin->write_targets->on_enter ||
-            !settings_plugin->write_targets->on_save)) {
+        if(settings_plugin && !settings_plugin->write_targets) {
             FURI_LOG_E(TAG, "%s loaded but carries no page", IBUTTON_SETTINGS_PLUGIN_PATH);
             settings_plugin = NULL;
         }

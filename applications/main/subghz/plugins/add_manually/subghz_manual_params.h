@@ -28,6 +28,7 @@ static const SubGhzManualBand subghz_manual_bands[] = {
     {315000000, "AM650", "315.00"},
     {390000000, "AM650", "390.00"},
     {430500000, "AM650", "430.50"},
+    {433920000, "FM238", "433.92"},
 };
 
 typedef struct {
@@ -67,6 +68,10 @@ static inline bool subghz_manual_timing(const char* name, SubGhzManualTiming* li
     }
     if(strcmp(name, "Faac TM") == 0) {
         *limits = (SubGhzManualTiming){101, 999, 0, 0};
+        return true;
+    }
+    if(strcmp(name, "Holtek_HT6P20B") == 0) {
+        *limits = (SubGhzManualTiming){270, 700, 0, 0};
         return true;
     }
     return false;

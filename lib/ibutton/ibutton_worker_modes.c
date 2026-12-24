@@ -9,6 +9,9 @@
 
 #include "ibutton_protocols.h"
 
+// For the 5 V supply, which a write switches on as it starts; a read gives it as long
+#define IBUTTON_WORKER_WRITE_FIRST_WAIT_MS 100
+
 static void ibutton_worker_mode_idle_start(iButtonWorker* worker);
 static void ibutton_worker_mode_idle_tick(iButtonWorker* worker);
 static void ibutton_worker_mode_idle_stop(iButtonWorker* worker);
@@ -126,13 +129,14 @@ void ibutton_worker_mode_emulate_stop(iButtonWorker* worker) {
 
 // One spelling for the four places a write reports, and the only place that reads the
 // callback pointer.
-static void ibutton_worker_write_report(iButtonWorker* worker, iButtonWorkerWriteResult result) {
+void ibutton_worker_write_report(iButtonWorker* worker, iButtonWorkerWriteResult result) {
     if(worker->write_cb) worker->write_cb(worker->cb_ctx, result);
 }
 
 void ibutton_worker_mode_write_common_start(iButtonWorker* worker) {
     // Not carried over from the previous write, which was a different blank.
     worker->write_target = iButtonWriteTargetMax;
+    worker->wait = IBUTTON_WORKER_WRITE_FIRST_WAIT_MS;
 
     Power* power = furi_record_open(RECORD_POWER);
     power_enable_otg(power, true);
@@ -145,13 +149,20 @@ static void ibutton_worker_write_set_target(iButtonWriteTarget target, void* con
     iButtonWorker* worker = context;
 
     worker->write_target = target;
-    if(!worker->write_cb || !worker->write_targets_configured) return;
+    if(!worker->write_cb) return;
 
     ibutton_worker_write_report(worker, iButtonWorkerWriteStartTarget);
-    // The next attempt masks the scheduler for most of a second, so the app and GUI threads
+    // The next attempt may mask the scheduler for most of a second, so the app and GUI threads
     // have to be scheduled and the frame drawn before it starts, or the screen stays on the
     // previous blank type for the whole attempt. Empirical.
     furi_delay_ms(50);
+}
+
+// Any message means the app wants something else: stop, or another mode
+static bool ibutton_worker_write_aborted(void* context) {
+    iButtonWorker* worker = context;
+
+    return furi_message_queue_get_count(worker->messages) > 0;
 }
 
 void ibutton_worker_mode_write_id_tick(iButtonWorker* worker) {
@@ -164,10 +175,7 @@ void ibutton_worker_mode_write_id_tick(iButtonWorker* worker) {
     if((supported & worker->write_target_mask) == 0) {
         // Terminal, unlike every other result here: nothing can change while this screen is
         // up, so reporting it once per tick would rebuild the screen once a second forever.
-        ibutton_worker_write_report(
-            worker,
-            worker->write_targets_configured ? iButtonWorkerWriteNoEnabledTarget :
-                                               iButtonWorkerWriteCannotWrite);
+        ibutton_worker_write_report(worker, iButtonWorkerWriteNoEnabledTarget);
         ibutton_worker_switch_mode(worker, iButtonWorkerModeIdle);
         return;
     }
@@ -176,6 +184,7 @@ void ibutton_worker_mode_write_id_tick(iButtonWorker* worker) {
         .mask = worker->write_target_mask,
         .target_cb = ibutton_worker_write_set_target,
         .context = worker,
+        .abort_cb = ibutton_worker_write_aborted,
     };
 
     const bool success =
