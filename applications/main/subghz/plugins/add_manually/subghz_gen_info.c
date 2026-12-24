@@ -429,7 +429,17 @@ void subghz_scene_set_type_fill_generation_infos(GenInfo* infos_dest, SetType ty
             .mod = "AM650",
             .freq = 433920000,
             .data.name = subghz_protocol_came_twee.name,
-            .data.key = 0x003FFF7200000000 | ((key & 0x0FFFFFF0) ^ 0xE0E0E0EE), // ????
+            .data.key = 0x003FFF7200000000 | ((key & 0x0FFFFF00) ^ 0xE0E0E0EE),
+            .data.bits = 54,
+            .data.te = 0};
+        break;
+    case SetTypeCAMETwinFM:
+        gen_info = (GenInfo){
+            .type = GenData,
+            .mod = "FM238",
+            .freq = 433920000,
+            .data.name = subghz_protocol_came_twee.name,
+            .data.key = 0x003FFF7200000000 | ((key & 0x0FFFFF00) ^ 0xE0E0E0EE),
             .data.bits = 54,
             .data.te = 0};
         break;
@@ -822,6 +832,26 @@ void subghz_scene_set_type_fill_generation_infos(GenInfo* infos_dest, SetType ty
             .data.key = ((key & SUBGHZ_PROTOCOL_PPA_SERIAL_MASK) << 6) | 0x15,
             .data.bits = 28,
             .data.te = 0};
+        break;
+    case SetTypeHoltekHT6P20B:
+        gen_info = (GenInfo){
+            .type = GenData,
+            .mod = "AM650",
+            .freq = 433920000,
+            .data.name = SUBGHZ_PROTOCOL_HOLTEK_HT6P20B_NAME,
+            .data.key = ((key & SUBGHZ_PROTOCOL_HOLTEK_HT6P20B_SERIAL_MASK) << 6) | 0x15,
+            .data.bits = 28,
+            .data.te = 500,
+            .data.gt = 0};
+        break;
+    case SetTypeNeroRadio:
+        gen_info = (GenInfo){
+            .type = GenNeroRadio,
+            .mod = "AM650",
+            .freq = 434420000,
+            .nero_radio.serial = key & 0x00FFFFFF,
+            .nero_radio.btn = 0x01,
+            .nero_radio.flags = 0x04};
         break;
     default:
         gen_info.type = GenUnsupported;

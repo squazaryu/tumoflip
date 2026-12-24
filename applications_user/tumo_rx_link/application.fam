@@ -5,7 +5,7 @@ App(
     targets=["f7"],
     entry_point="tumo_rx_link_app",
     requires=["gui", "subghz_radio_broker", "expansion"],
-    stack_size=4 * 1024,
+    stack_size=6 * 1024,
     fap_category="Module One/Signals",
     fap_dist_path="apps/Module One/Signals/tumo_rx_link.fap",
     fap_version="0.1.0",

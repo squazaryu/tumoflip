@@ -1,5 +1,54 @@
 # Changelog
 
+## 1.10
+
+- **Left** no longer scans again: it is the way out in most apps, and here it cleared the results. **Right** does it on the scan screen (DONE shows `OK Results` above `▶ Again`), and **Scan again** or **Test again**, the last row, on the results: Up from the first row reaches it
+- Results: the tab says how many tags fit (`3 tags`), and an unknown filter gets a question mark instead of the dash that also means `no`
+- A filter's page says its answer at the top right: `x2`, `not seen` or `unknown` for a reader, `passes`, `caught` or `unknown` for a tag
+- Scan screen: a quiet reader shows `OK Results` in place of the frame count: OK already worked there, but nothing said so
+- Test tag: the title is the reader picked, so a 7-byte UID no longer cuts it to `Test t..`. Next to `Iron Logic` such a UID doesn't fit: it takes the title's place
+- A double press of **OK** on a row that starts a scan no longer ends the scan at once with `No reader seen`
+- Lists without a footer show four rows, not three
+
+## 1.9
+
+- Readers that stop at the UID now end the scan, in beta. Some select the tag and ask for nothing more; the scan used to run on forever, and Results said `Reader did not finish`. Now, with a Vizit or an Iron Logic scan, 10 s after the first select with nothing but polling, selects and `HALT`s from the reader, Results says `Reader stopped at the UID`. Any other frame after that select, a whole command before it, or a frame broken after it or lost, rules it out: readers that read sectors also send bare selects for a while once they accepted a tag, up to 6.5 s in the traces at hand. In a Vizit scan on firmware before API 88.33 a `HALT` rules it out too, as Gen1 may follow it unseen. When lost frames alone are in the way, Results says `Missed N frames`
+- Such a reader may need only the UID, or may not want this tag: the frames can't tell, the door can. So its filters show `?`, not `no`, a **Door opened?** row on Results opens a page on what each answer means, and Tags lists every blank for the card type scanned with, `Only if the UID is enough`; a tag's page says `not known here` after the filters it fails
+- The scan screen says `Keep holding` while a reader has only selected the tag: a Flipper taken away then looks the same
+- Filter guide: a **UID only** page. It rests on two traces, likely of one reader model
+
+## 1.8
+
+- Vizit readers that send no password now get results. Older ones read pages 0-15 and halt the tag, with no `PWD_AUTH`, and the scan used to wait for a password that never came: it never ended on its own, Results said `Reader did not finish` and Tags gave no list. With no password, a poll is now full (`Polls: N (M full)`) once it reads pages 0-15 and ends with a `HALT`, or a NAK to a command other than a read, so the scan ends a second after the reader goes quiet, or once it reads the tag again. A poll that reads less is still not full: Gen1's `HALT`, or a newer reader's `READ` of page 3 cut short before its password, whose filters never ran. Of the two older readers sniffed, one runs Gen1 alone and the other no filter: every blank in Tags passes both
+
+## 1.7
+
+- Iron Logic's TP no longer shows on readers that just go straight to `AUTH`. 1.6 counted TP at any first `AUTH` with nothing before it, and readers of other makes with no filters do that too: 13 in the traces at hand, to block 1, 7-8 ms after the SAK, or block 12, 4.9 ms after it. TP's goes to sector 14, 3.9 ms after the SAK. Now the emulation judges the first frame after each select, timed from the SAK: TP shows for an `AUTH` to sector 14, 3.6-4.0 ms after it, on any select. Any other `AUTH` with nothing before it leaves TP at `?` and is held all the same, as are the reader's next ones, until a select starts with a probe in its first 4 ms: TP is off then, and they go through. As in 1.6, no `AUTH` goes through before a probe. A reader still held a poll later ends the scan
+- TP's page shows the `AUTH` the reader went straight to: its block, and how long after the SAK it came. After Advanced scan, the note that your tag is safe shows for a reader held too, under `AUTH held`. OTP 2's page says when the app held every `AUTH` for TP
+- TP's state is sent again when the app's queue had no room for it, so the results can't show TP held while the emulation let `AUTH`s through
+
+## 1.6
+
+- Iron Logic's TP filter, in beta, worked out from one reader's traces. The reader keeps a counter for each tag: each time it lets the tag in, it writes the tag a new value, encrypted, and it rejects a tag with an old one. With TP on, the reader runs no other filter and sends the tag nothing before its first `AUTH`, where every other setting sends a `REQA` at least: the app counts TP at the scan's first `AUTH` if nothing reached the tag before it, with a SAK 08 dump. No tag fails TP, so it rules no tag out in Tags, whose footer names TP only once seen; Test tag doesn't run it. Once it sees TP, the emulation lets no `AUTH` through until the scan ends, so the reader can't write it a new value and Advanced scan on a tag's dump leaves the tag as it was; the scan ends there, and after Advanced scan a screen says so. With a dump of another SAK, TP stays `?` and nothing holds the reader off
+- Iron Logic: the Emulator filter is gone, part of Gen1 now. The reader sends `50` and `40` together, with one setting, so no scan can tell them apart. Gen1 counts once a poll, at either; Test tag sends the `50`, then the `40` only to a tag that stayed silent, and an answer to either is caught
+- Iron Logic's OTP 1 is the RF pause itself, not the time it adds before the `SELECT`. After the emulation's `ATQA` the app watches the field straight off the NFC chip's pins for the pause and takes the `SELECT` there too: a pause alone, 0.5-8 µs on the pin, is OTP 1, a `SELECT` with no pause before it means OTP 1 is off, and anything else leaves it at `?`. OTP 1's page shows the last pause alone: its width and how long before the reader's next frame it came. A reader with OTP 1 alone, which sends a `REQA` where Gen1 sends `50` and `40`, now shows it too: before, OTP 1 stayed `?` there. OTP 1 no longer needs API 88.33
+- Thanks to @xMasterX for the proof of concept OTP 1's watch is built on: it was first to catch the lone pause off the NFC chip's pins after the `ATQA`
+- Pause or not, the emulation now ignores the `SELECT` after its `ATQA` to OTP 1's `REQA`, as it already did after Gen1's `50`, so the reader polls again
+- Test tag runs OTP 1 as a reader with OTP 1 alone: select, up to two `REQA`s until an `ATQA`, the pause and the `SELECT`, with no `50` or `40` first. A tag that goes quiet after a `50` got through before; such a tag passes only readers with Gen1 on as well
+- Scan and Test tag screens: a chip not known yet is dotted on every reader, Vizit's too, in place of a `?` after its name. The Tags footer always has room for its lone `?`
+- OTP 2's page and the README tell OTP 2 from OTP 2+, which readers usually have on with it. Alone, OTP 2 spoils the first `AUTH` on purpose, then tries block 1 the same way, and never reads the tag; the sector 2 write the app counts is OTP 2+'s, so a reader with OTP 2 alone stays at `?`
+
+## 1.5
+
+- Iron Logic's **MF3** filter, the fifth: the reader sends `RATS` right after the first SAK, then selects the card again, and later rejects a card by three signs together: its nonce 6 slots after +0, its `READ` data in slot +1, and a NAK to the `RATS`. MF-3 (CUID) blanks, and some OTP (FUID) batches, show all three; genuine cards and the other blanks differ in at least one. The signs come from Proxmark3 timings of 14 tags against a reader
+- Scan reader counts MF3 at a `RATS` to the selected card. In every trace so far, the reader sends it only to cards whose SAK is `08`: with a dump of another SAK, MF3 shows `?`, and the `RATS` the reader's SmartMX option sends SAK `28` cards goes to Other commands. Before, the `RATS` showed under Other commands. A `RATS` the card left unanswered, or a broken frame, leaves MF3 `?` until a whole one is seen
+- Test tag runs MF3 with no key: 3 `RATS`, then a `READ` of block 4 with no `AUTH`, whose NAK comes in the slot of the `READ` data on every tag timed. Caught when the nonce (from OTP 2's sweep) is within a slot of +6, the NAK 4 in +1, and `RATS` got a NAK in any run. The nonce is timed only that closely: the same tag reads a slot apart from one start of the app to the next. An emulator set to send its `READ` data late is not caught. One NAK heard counts, with the code heard unmasked (the mask can shift a NAK: 5 comes as 2), silence only when every run is silent, and with no mask a reply too broken to read never counts. MF3 is `?` for a tag whose SAK isn't `08`
+- Tags: MF-3 (CUID) fails MF3; Zero, MF-8, OTP 2.0, MF-3.2, MF-4 and Gen4 pass it. `*` now marks only OTP (FUID), counted as passing MF3, which some batches fail
+- Scan screen: Iron Logic's five chips fit only without their `?`, so an unknown chip there gets a dotted frame. Tags footer with spaces (`EMU Gen1 OTP1 OTP2? MF3`), so five checks fit with up to two `?`: the lone `?` goes once two checks are marked, and a footer still too wide starts at the left edge
+- Test tag results: a filter that caught the tag in only some runs shows `2/3` by its cross, as `caught 2/3` ran into Vizit's longer names. The footer lists what caught the tag with spaces (`Caught: Gen1 OTP2`), so four fit, or says `Caught by all 5`
+- A tag's page lists the filters it fails first, the reason Tags lists it, then the ones it passes; a tag that fails none says `Passes every filter`
+- MF3's guide and Test tag pages say the reader sends `RATS` only to SAK `08` cards, and the Test tag text is shorter
+
 ## 1.4
 
 - **Test tag**, on the start screen: pick Vizit or Iron Logic, hold a tag to the Flipper's back, and the app runs that reader's filters on it the way the reader does, then shows which ones catch it

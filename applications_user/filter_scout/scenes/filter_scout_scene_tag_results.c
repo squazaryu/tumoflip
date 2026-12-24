@@ -1,7 +1,7 @@
 #include "../filter_scout_i.h"
 
 // Test tag's results: a row per filter of the reader picked, then the tags that behave the same
-// way
+// way, then Test again
 
 static void filter_scout_scene_tag_results_value(
     const ScoutTagTest* test,
@@ -32,7 +32,8 @@ static void filter_scout_scene_tag_results_value(
     } else if(score->outcome == ScoutTagCaught) {
         strlcpy(text, "caught", sizeof(text));
     } else {
-        snprintf(text, sizeof(text), "caught %u/%u", score->n - score->k, score->n);
+        // The row's cross says caught: "caught 2/3" would run into Vizit's longer names
+        snprintf(text, sizeof(text), "%u/%u", score->n - score->k, score->n);
     }
     strlcpy(value, text, size);
 }
@@ -45,14 +46,15 @@ static ScoutGlyph filter_scout_scene_tag_results_glyph(const ScoutTagScore* scor
     case ScoutTagMixed:
         return ScoutGlyphCross;
     default:
-        return ScoutGlyphDash;
+        return ScoutGlyphUnknown;
     }
 }
 
-// "Caught: Gen1+OTP2", or how many it passed. caught: in any run. A page 3 not restored comes
-// first: the tag needs it back
+// "Caught: Gen1 OTP2", or how many it passed. caught: in any run. A page 3 not restored comes
+// first: the tag needs it back. Caught by all is a count, as passing all is
 static void filter_scout_scene_tag_results_footer(
     const ScoutTagTest* test,
+    uint32_t filters,
     uint32_t passed,
     uint32_t caught,
     char* out,
@@ -61,21 +63,16 @@ static void filter_scout_scene_tag_results_footer(
         strlcpy(out, FILTER_SCOUT_UNRESTORED, size);
         return;
     }
-    if(caught) {
-        size_t len = strlcpy(out, "Caught: ", size);
-        const char* separator = "";
-        for(size_t i = 0; i < ScoutFilterCount && len < size; i++) {
-            if(!(caught & SCOUT_FILTER_BIT(i))) continue;
-            len += snprintf(out + len, size - len, "%s%s", separator, scout_kb_filters[i].chip);
-            separator = "+";
-        }
-        return;
-    }
-    const int32_t total = __builtin_popcount(scout_tag_filters(test));
-    const int32_t pass = __builtin_popcount(passed);
-    if(pass == total) {
+    const int32_t total = __builtin_popcount(filters);
+    if(caught == filters) {
+        snprintf(out, size, "Caught by all %ld", (long)total);
+    } else if(caught) {
+        strlcpy(out, "Caught: ", size);
+        scout_kb_chips_cat(out, size, caught, 0);
+    } else if(__builtin_popcount(passed) == total) {
         snprintf(out, size, "Passes all %ld", (long)total);
     } else {
+        const int32_t pass = __builtin_popcount(passed);
         snprintf(out, size, "Passes %ld, %ld unknown", (long)pass, (long)(total - pass));
     }
 }
@@ -85,7 +82,7 @@ void filter_scout_scene_tag_results_on_enter(void* context) {
     const ScoutTagTest* test = &app->tag;
     char title[SCOUT_TAG_UID_TEXT_MAX];
     scout_tag_uid_format(&test->card, title, sizeof(title));
-    scout_menu_reset(app->menu, title, "Again", NULL);
+    scout_menu_reset(app->menu, title, NULL);
 
     char value[SCOUT_MENU_VALUE_MAX];
     const uint32_t filters = scout_tag_filters(test);
@@ -114,9 +111,11 @@ void filter_scout_scene_tag_results_on_enter(void* context) {
         strlcpy(value, "?", sizeof(value));
     }
     scout_menu_add(app->menu, ScoutGlyphTag, "Looks like", value);
+    // Last, so one Up from the first row reaches it
+    scout_menu_add(app->menu, ScoutGlyphAgain, "Test again", "");
 
     char footer[SCOUT_MENU_FOOTER_MAX];
-    filter_scout_scene_tag_results_footer(test, passed, stopped, footer, sizeof(footer));
+    filter_scout_scene_tag_results_footer(test, filters, passed, stopped, footer, sizeof(footer));
     scout_menu_set_footer(app->menu, footer);
     scout_menu_set_selected(
         app->menu, scene_manager_get_scene_state(app->scene_manager, FilterScoutSceneTagResults));
@@ -131,7 +130,8 @@ bool filter_scout_scene_tag_results_on_event(void* context, SceneManagerEvent ev
     scene_manager_set_scene_state(
         app->scene_manager, FilterScoutSceneTagResults, scout_menu_get_selected(app->menu));
 
-    if(event.event == SCOUT_MENU_EVENT_LEFT_TAB) {
+    const uint32_t filters = scout_tag_filters(&app->tag);
+    if(filter_scout_row_is_again(filters, event.event)) {
         // The test takes the results' place on the stack: Back still leads home
         scene_manager_search_and_switch_to_another_scene(
             app->scene_manager, FilterScoutSceneTagTest);
@@ -139,7 +139,7 @@ bool filter_scout_scene_tag_results_on_event(void* context, SceneManagerEvent ev
     }
 
     uint32_t page;
-    if(!filter_scout_row_page(app->tag.reader, event.event, FilterScoutPageOther, &page)) {
+    if(!filter_scout_row_page(filters, event.event, FilterScoutPageOther, &page)) {
         return false;
     }
     scene_manager_set_scene_state(

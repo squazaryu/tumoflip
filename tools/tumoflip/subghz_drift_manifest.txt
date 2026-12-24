@@ -29,7 +29,8 @@ scenes/subghz_scene_protocol_pack_info.c
 scenes/subghz_scene_saved.c
 scenes/subghz_scene_set_key.c
 scenes/subghz_scene_show_error.c
-scenes/subghz_scene_signal_settings.c
+# Core Signal Editor adds WheelInput frequency/modulation editing (wheel_input is
+# resident-firmware GUI API, not exported to external FAPs); ARF keeps the prior copy.
 subghz.h
 subghz_cli.c
 subghz_cli.h

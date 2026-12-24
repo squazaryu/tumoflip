@@ -210,6 +210,8 @@ bool mf_desfire_set_uid(MfDesfireData* data, const uint8_t* uid, size_t uid_len)
 
 Iso14443_4aData* mf_desfire_get_base_data(const MfDesfireData* data);
 
+MfDesfireType mf_desfire_get_type_from_version(const MfDesfireVersion* const version);
+
 // Getters and tests
 
 const MfDesfireApplication*

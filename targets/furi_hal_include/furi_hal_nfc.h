@@ -439,6 +439,27 @@ FuriHalNfcError furi_hal_nfc_iso14443a_listener_set_col_res_data(
     uint8_t sak);
 
 /**
+ * @brief Set ISO14443 (Type A) collision resolution parameters in listener mode, with the CL1 SAK.
+ *
+ * Same as furi_hal_nfc_iso14443a_listener_set_col_res_data(), but also sets the SAK sent at
+ * cascade level 1 of a 7-byte UID.
+ *
+ * @param[in] uid pointer to a byte array containing the UID.
+ * @param[in] uid_len UID length in bytes (must be supported by the protocol).
+ * @param[in] atqa ATQA byte value.
+ * @param[in] sak SAK byte value.
+ * @param[in] sak_cl1 cascade level 1 SAK with the cascade bit (0x04) set, sent as is,
+ *                    or 0 to pick a default.
+ * @returns FuriHalNfcErrorNone on success, any other error code on failure.
+ */
+FuriHalNfcError furi_hal_nfc_iso14443a_listener_set_col_res_data_ex(
+    uint8_t* uid,
+    uint8_t uid_len,
+    uint8_t* atqa,
+    uint8_t sak,
+    uint8_t sak_cl1);
+
+/**
  * @brief Get the cycle counter value latched by the last NFC IRQ.
  *
  * The IRQ line rises at the first chip interrupt of a batch and stays high until the batch is
@@ -469,6 +490,17 @@ void furi_hal_nfc_iso14443a_listener_set_raw_rx_parity(bool enable);
 bool furi_hal_nfc_iso14443a_listener_is_raw_rx_parity(void);
 
 /**
+ * @brief Check whether a WUPA woke the ISO14443-3A listener from HALT (ACTIVE* state).
+ *
+ * A card woken from HALT goes back to HALT on an error, but GOTO_SENSE
+ * (furi_hal_nfc_listener_idle()) takes the chip from ACTIVE* to IDLE: use
+ * furi_hal_nfc_listener_sleep() then.
+ *
+ * @returns true if the chip is in ACTIVE*.
+ */
+bool furi_hal_nfc_iso14443a_listener_is_woken_from_halt(void);
+
+/**
  * @brief Report the reader frames the chip receives and leaves unanswered in listener mode.
  *
  * Outside ACTIVE the chip runs the anticollision by itself and drops any other frame without
@@ -483,6 +515,9 @@ void furi_hal_nfc_iso14443a_listener_set_unanswered_rx(bool enable);
 
 /**
  * @brief Transmit ISO14443 (Type A) frame with custom parity bits in listener mode.
+ *
+ * Transparent mode latches no field-off IRQ, so the next furi_hal_nfc_listener_wait_event() checks
+ * the field and reports FuriHalNfcEventFieldOff if it is gone.
  *
  * @param[in] tx_data pointer to a byte array containing the data to be transmitted.
  * @param[in] tx_parity pointer to a (bit-packed) byte array containing the parity to be transmitted.

@@ -11,6 +11,7 @@
 #include <lib/subghz/types.h>
 #include "subghz.h"
 #include "views/receiver.h"
+#include "views/receiver_info.h"
 #include "views/transmitter.h"
 #include "views/subghz_frequency_analyzer.h"
 #include "views/subghz_read_raw.h"
@@ -25,6 +26,7 @@
 #include <gui/modules/popup.h>
 #include <gui/modules/text_input.h>
 #include <gui/modules/byte_input.h>
+#include <gui/modules/wheel_input.h>
 #include <gui/modules/widget.h>
 
 #include <subghz/scenes/subghz_scene.h>
@@ -77,6 +79,8 @@ struct SubGhz {
     SubGhzNotificationState state_notifications;
 
     SubGhzViewReceiver* subghz_receiver;
+    SubGhzViewReceiverInfo* subghz_receiver_info;
+    WheelInput* wheel_input;
     SubGhzViewTransmitter* subghz_transmitter;
     VariableItemList* variable_item_list;
     VariableItem* rx_profile_item;
