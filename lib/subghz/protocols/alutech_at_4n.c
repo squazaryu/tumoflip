@@ -279,7 +279,7 @@ static bool subghz_protocol_alutech_at_4n_gen_data(
                 }
             }
         } else {
-            //OFFEX mode
+            //OFFEX mode: the edited counter goes first
             if((instance->generic.cnt + 0x1) > 0xFFFF) {
                 instance->generic.cnt = 0;
             } else if(instance->generic.cnt >= 0x1 && instance->generic.cnt != 0xFFFE) {
