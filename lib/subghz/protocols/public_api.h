@@ -111,7 +111,7 @@ uint8_t subghz_protocol_marantec_crc8(uint8_t* data, size_t len);
 
 /**
  * Key generator for Add Manually.
- * @param context Pointer to a SubGhzProtocolEncoderAERF instance
+ * @param context Pointer to a SubGhzProtocolEncoderHCS362 instance
  * @param flipper_format Pointer to a FlipperFormat instance
  * @param serial Serial number, 28 bit
  * @param btn Button code, 4 bit
@@ -120,7 +120,7 @@ uint8_t subghz_protocol_marantec_crc8(uint8_t* data, size_t len);
  * @param preset Modulation to generate for, SubGhzRadioPreset
  * @return true On success
  */
-bool subghz_protocol_aerf_create_data(
+bool subghz_protocol_hcs362_create_data(
     void* context,
     FlipperFormat* flipper_format,
     uint32_t serial,

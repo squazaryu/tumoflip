@@ -3,6 +3,7 @@
 #include <lib/subghz/receiver.h>
 #include <lib/subghz/blocks/custom_btn.h>
 #include <lib/subghz/protocols/alutech_at_4n.h>
+#include <lib/subghz/protocols/hcs362.h>
 #include <lib/subghz/protocols/came_twee.h>
 #include <lib/subghz/protocols/keeloq.h>
 #include <lib/subghz/protocols/public_api.h>
@@ -295,7 +296,10 @@ static bool subghz_history_format_dynamic_item(
     }
 
     const char* proto = decoder_base->protocol->name;
-    if(from_fix && (id_len == 8) && !strcmp(proto, SUBGHZ_PROTOCOL_KEELOQ_NAME)) {
+    // KeeLoq and HCS362 Fix is 4-bit btn + 28-bit serial; strip the button nibble to show actual Sn
+    if(from_fix && (id_len == 8) &&
+       (!strcmp(proto, SUBGHZ_PROTOCOL_KEELOQ_NAME) ||
+        !strcmp(proto, SUBGHZ_PROTOCOL_HCS362_NAME))) {
         id++;
         id_len--;
     }
