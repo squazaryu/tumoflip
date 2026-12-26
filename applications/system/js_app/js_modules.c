@@ -279,6 +279,7 @@ static const char* extra_features[] = {
     "subghz",
     "usbdisk",
     "vgm",
+    "rtc",
 };
 
 /**
