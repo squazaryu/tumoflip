@@ -15,6 +15,7 @@ extern "C" {
 #define LFRFID_T5577_ST_TERMINATOR         0x00000008
 #define LFRFID_T5577_PWD                   0x00000010
 #define LFRFID_T5577_MAXBLOCK_SHIFT        5
+#define LFRFID_T5577_MAXBLOCK_MASK         0x7
 #define LFRFID_T5577_AOR                   0x00000200
 #define LFRFID_T5577_PSKCF_RF_2            0
 #define LFRFID_T5577_PSKCF_RF_4            0x00000400

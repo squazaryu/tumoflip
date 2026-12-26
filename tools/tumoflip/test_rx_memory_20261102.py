@@ -16,7 +16,8 @@ class RxMemoryNovemberTests(unittest.TestCase):
             ('applications_user/subghz_wardriving/scenes/subghz_wardriving_scene_receiver.c', False),
         ]:
             text = (ROOT / relative).read_text()
-            start = text.index('if(READ_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW))')
+            target = text.index('subghz_protocol_decoder_bin_raw_data_input_rssi(')
+            start = text.rindex('if(READ_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW))', 0, target)
             end = text.index('{', start) + 1
             depth = 1
             while depth:

@@ -909,7 +909,7 @@ void subghz_protocol_decoder_bin_raw_data_input_rssi(
         if(rssi > (instance->adaptive_threshold_rssi + BIN_RAW_DELTA_RSSI)) {
             if(!subghz_protocol_decoder_bin_raw_buffers(instance)) {
                 // Ask again at the next signal, not on every tick of this one
-                instance->decoder.parser_step = BinRAWDecoderStepNoParse;
+                instance->decoder.parser_step = BinRAWDecoderStepReset;
                 break;
             }
             instance->data_raw_ind = 0;

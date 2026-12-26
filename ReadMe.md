@@ -8,7 +8,7 @@
 
 [![Stable release](https://img.shields.io/github/v/release/squazaryu/tumoflip?label=stable&color=brightgreen)](https://github.com/squazaryu/tumoflip/releases/latest)
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/squazaryu/tumoflip/release.yml?branch=main&label=build)](https://github.com/squazaryu/tumoflip/actions/workflows/release.yml)
-![Firmware API](https://img.shields.io/badge/Firmware%20API-88.27-8b5cf6)
+![Firmware API](https://img.shields.io/badge/Firmware%20API-88.28-8b5cf6)
 ![Target](https://img.shields.io/badge/Target-Flipper%20Zero%20F7-f97316)
 [![License](https://img.shields.io/badge/License-GPLv3-2563eb)](LICENSE)
 
@@ -195,7 +195,7 @@ rollback rules, checksums, and catalog baseline policy.
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
 | **Stable** | `t-flppr-fw-013` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-013-001` | iButton blank/write-target port (Arctic Bear, RW057CM, RW057C+/RW23, TM01x erase, descriptor refactor, Search ROM fallback); Filter Scout 1.10; API `88.27` | [Dev notes](docs/releases/t-dev-013-001.md) |
+| **Dev** | `t-dev-013-002` | NFC/EMV and DESFire fixes; HID jiggler link; AERF (HCS362) protocol; LFRFID AVID; storage mtime; input header copy; API `88.28` | [Dev notes](docs/releases/t-dev-013-002.md) |
 
 Stable 013 promotes the working Dev 012-016 line: Main Menu settings with the
 local Tumoflip layout, Filter Scout 1.7, iButton RW1990 low-power write, Read
@@ -292,7 +292,7 @@ Download the update package from the
 the normal qFlipper or Flipper SD-card update flow. The selected build artifact is:
 
 ```text
-flipper-z-f7-update-t-dev-013-001.tgz
+flipper-z-f7-update-t-dev-013-002.tgz
 ```
 
 ## Compatibility notes

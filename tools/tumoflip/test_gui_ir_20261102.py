@@ -171,7 +171,7 @@ class GuiRedrawTests(NativeRegression):
         self.assertIn("dialog_file_browser_show(", loader)
         self.assertNotIn("FileBrowser* browser;", loader)
         self.assertEqual((ROOT / "targets/f7/api_symbols.csv").read_text().splitlines()[1],
-                         "Version,+,88.27,,")
+                         "Version,+,88.28,,")
 
 
 class InfraredDatabaseTests(NativeRegression):

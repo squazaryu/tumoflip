@@ -277,7 +277,7 @@ static MfDesfireError mf_desfire_poller_read_key_settings(MfDesfirePoller* p,
 static MfDesfireError mf_desfire_poller_read_key_versions(MfDesfirePoller* p,
  SimpleArray* data,uint8_t max){(void)p;(void)data;(void)max;return MfDesfireErrorRejected;}
 void simple_array_reset(SimpleArray* a){a->count=0;}
-static void iso14443_4a_poller_halt(void* p){(void)p;halt_count++;}
+__attribute__((unused)) static void iso14443_4a_poller_halt(void* p){(void)p;halt_count++;}
 ''' + source + r'''
 int main(void){
  SimpleArray versions={.count=1};MfDesfireData data={
@@ -318,7 +318,7 @@ typedef struct {MfDesfirePollerEvent mf_desfire_event;NfcGenericEvent general_ev
 static int callback_event_error=-1;
 #define FURI_LOG_D(...) ((void)0)
 #define furi_check(x) assert(x)
-static void iso14443_4a_poller_halt(void* p){(void)p;}
+__attribute__((unused)) static void iso14443_4a_poller_halt(void* p){(void)p;}
 static int callback(NfcGenericEvent event,void* context){(void)context;
  MfDesfirePollerEvent* e=event.event_data;callback_event_error=e->data->error;return NfcCommandContinue;}
 ''' + source + r'''
@@ -363,7 +363,8 @@ typedef enum {Iso14443_4aErrorNone,Iso14443_4aErrorNotPresent,Iso14443_4aErrorTi
       Iso14443_4aErrorProtocol} Iso14443_4aError;
 enum {NXP_NATIVE_COMMAND_STATUS_OPERATION_OK=0,NXP_NATIVE_COMMAND_STATUS_AUTHENTICATION_ERROR=0xae,
       NXP_NATIVE_COMMAND_STATUS_ILLEGAL_COMMAND_CODE=0x1c,
-      NXP_NATIVE_COMMAND_STATUS_LENGTH_ERROR=0x7e};
+      NXP_NATIVE_COMMAND_STATUS_LENGTH_ERROR=0x7e,
+      NXP_NATIVE_COMMAND_STATUS_COMMAND_ABORTED=0x04};
 typedef enum {NxpNativeCommandModePlain,NxpNativeCommandModeIsoWrapped,NxpNativeCommandModeMAX}
     NxpNativeCommandMode;
 typedef int MfDesfireVersion;
