@@ -11,7 +11,7 @@
       "implementationCommit": "113dca1600f0bb23cb7034b21485e336e581d160",
       "upstreamRepository": "https://github.com/xMasterX/all-the-plugins.git",
       "upstreamRef": "release-source",
-      "upstreamCommit": "8970b6ba0e48a9c63b4bfaf07ca121f5b08e5b34"
+      "upstreamCommit": "bd8ac0d371bf54d3174bc928adb0039571c5231e"
     },
     {
       "appId": "esp32_wifi_marauder",
@@ -59,7 +59,7 @@
       "implementationCommit": "5e2383bbf4d8ad8bae93560c69b38662c701991b",
       "upstreamRepository": "https://github.com/rdefeo/quac.git",
       "upstreamRef": "refs/heads/master",
-      "upstreamCommit": "54e897fe2d862963e5c19ef5d4feb3d025630610"
+      "upstreamCommit": "a46cffc15fcd437587e9b013ccc21c9439c7ab5e"
     },
     {
       "appId": "totp",
@@ -67,7 +67,7 @@
       "implementationCommit": "47821f082bb4e5d99ec3d8a8a1ecdcda2b12072d",
       "upstreamRepository": "https://github.com/akopachov/flipper-zero_authenticator.git",
       "upstreamRef": "refs/heads/master",
-      "upstreamCommit": "753e953baaaacad67e9054ef62177ef36a8f5f7e"
+      "upstreamCommit": "816fbd796f22492ebdc7505de6b37b26881ca709"
     },
     {
       "appId": "claude_buddy",
@@ -75,7 +75,7 @@
       "implementationCommit": "99f7d68ba985e81e726179e74404a4d927dcd03a",
       "upstreamRepository": "https://github.com/D4C1-Labs/Flipper-ARF.git",
       "upstreamRef": "refs/heads/main",
-      "upstreamCommit": "56701a815b54121a4b4d102e361add5468ffa92b"
+      "upstreamCommit": "7e3d1081d0c1e5227a3b148c472fa43ddedbcdc6"
     },
     {
       "appId": "arf_frequency_analyzer",
@@ -83,7 +83,7 @@
       "implementationCommit": "59427d618c58ad71d2c7a3259cbcccbd60fa0e0b",
       "upstreamRepository": "https://github.com/xMasterX/all-the-plugins.git",
       "upstreamRef": "release-source",
-      "upstreamCommit": "ce2650948899b50b8a8ec114784e025a117b0885"
+      "upstreamCommit": "bd8ac0d371bf54d3174bc928adb0039571c5231e"
     },
     {
       "appId": "wifi_mapper",
@@ -91,15 +91,15 @@
       "implementationCommit": "e4d1993029cd38908bb7c2b5c810f5712327394f",
       "upstreamRepository": "https://github.com/xMasterX/all-the-plugins.git",
       "upstreamRef": "release-source",
-      "upstreamCommit": "ce2650948899b50b8a8ec114784e025a117b0885"
+      "upstreamCommit": "bd8ac0d371bf54d3174bc928adb0039571c5231e"
     },
     {
       "appId": "flipper_xremote",
       "localSourcePath": "applications_user/flipper_xremote",
       "implementationCommit": "0c965c2c4dd34e7fac2cbac6676addb51c7e4099",
-      "upstreamRepository": "https://github.com/kala13x/flipper-xremote.git",
-      "upstreamRef": "refs/heads/main",
-      "upstreamCommit": "95e629eff960c71754d0a2768a54883df066a588"
+      "upstreamRepository": "https://github.com/xMasterX/all-the-plugins.git",
+      "upstreamRef": "release-source",
+      "upstreamCommit": "bd8ac0d371bf54d3174bc928adb0039571c5231e"
     },
     {
       "appId": "usb_cdrom",
