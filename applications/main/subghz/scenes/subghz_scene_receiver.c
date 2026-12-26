@@ -276,13 +276,31 @@ void subghz_scene_receiver_on_enter(void* context) {
     // subghz_txrx_rx_start() resets both diversity decoders before async RX starts.
     subghz_history_restart_duplicate_timeout(history);
 
-    subghz_txrx_rx_start(subghz->txrx);
-
-    subghz_view_receiver_set_idx_menu(subghz->subghz_receiver, subghz->idx_menu_chosen);
+    // Config leaves RX running, and its thread writes to the BinRAW buffer
+    subghz_txrx_stop(subghz->txrx);
+    // The status bar below puts it back to idle if the history is full
+    subghz->state_notifications = SubGhzNotificationStateRx;
 
     //to use a universal decoder, we are looking for a link to it
     furi_check(
         subghz_txrx_load_decoder_by_name_protocol(subghz->txrx, SUBGHZ_PROTOCOL_BIN_RAW_NAME));
+    SubGhzProtocolDecoderBinRAW* bin_raw =
+        (SubGhzProtocolDecoderBinRAW*)subghz_txrx_get_decoder(subghz->txrx);
+    if(READ_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW)) {
+        // Now, before new signals fill the heap
+        if(!subghz_protocol_decoder_bin_raw_take_capture(bin_raw)) {
+            // Without a note: RX turns Sound off when it finds the speaker busy
+            notification_message(subghz->notifications, &sequence_blink_red_100);
+            notification_message(subghz->notifications, &sequence_double_vibro);
+        }
+    } else if(!subghz->last_settings->delete_old_signals) {
+        // With that setting on the heap stays full, and the buffer could not be taken again
+        subghz_protocol_decoder_bin_raw_free_capture(bin_raw);
+    }
+
+    subghz_txrx_rx_start(subghz->txrx);
+
+    subghz_view_receiver_set_idx_menu(subghz->subghz_receiver, subghz->idx_menu_chosen);
 
     subghz_scene_receiver_update_statusbar(subghz);
 
@@ -407,6 +425,7 @@ bool subghz_scene_receiver_on_event(void* context, SceneManagerEvent event) {
             subghz->threshold_rssi, subghz_txrx_radio_device_get_rssi(subghz->txrx));
 
         subghz_receiver_rssi(subghz->subghz_receiver, ret_rssi.rssi);
+        // Fed with BinRAW off, it would take the capture buffers
         if(READ_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW)) {
             subghz_protocol_decoder_bin_raw_data_input_rssi(
                 (SubGhzProtocolDecoderBinRAW*)subghz_txrx_get_decoder(subghz->txrx), ret_rssi.rssi);

@@ -47,6 +47,7 @@ int main(void){
 #include <stdio.h>
 #include <stdarg.h>
 #define KEELOQ_TE_FAST 200u
+#define SUBGHZ_PROTOCOL_HCS362_NAME "HCS362"
 typedef struct{char text[64];}FuriString;
 typedef struct{unsigned bits,no_ic;const char*manufacturer;bool ic,has_no_ic,bad_rewind;}FlipperFormat;
 static const char*furi_string_get_cstr(FuriString*s){return s->text;}

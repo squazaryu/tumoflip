@@ -62,9 +62,9 @@ int main(int argc,char**argv){assert(argc==2);Canvas c={0};screen=&c;static uint
  text_page(&c,argv[1],"16-module-missing","Install Field Tools\nfrom FW Packages.\nOriginal files unchanged.",0);
  text_page(&c,argv[1],"17-private","Object package verified.\nCopy from SD / USB.\nCompanion Files can\nupload a copy back.\nMay contain private data.",0);
  text_page(&c,argv[1],"18-no-auto-pass","Select a result first.\nOpening a file does not\nmark the check as passed.",0);
- char input[96]="Reader responds";TextInputModel note={.header="Result note",.text_buffer=input,.text_buffer_size=sizeof(input),.minimum_length=0,.cursor_pos=15};
+ char input[96]="Reader responds";TextInputModel note={.header=furi_string_alloc_set("Result note"),.text_buffer=input,.text_buffer_size=sizeof(input),.minimum_length=0,.cursor_pos=15};
  text_input_view_draw_callback(&c,&note);save(&c,argv[1],"19-result-note");
- strcpy(input,"Office copy");note.header="New object name";note.text_buffer_size=25;note.minimum_length=1;note.cursor_pos=11;
+ strcpy(input,"Office copy");furi_string_set(note.header,"New object name");note.text_buffer_size=25;note.minimum_length=1;note.cursor_pos=11;
  text_input_view_draw_callback(&c,&note);save(&c,argv[1],"20-import-name");
  text_page(&c,argv[1],"21-old-library","Need Device Library 1.2\nand a readable object.\nUpdate FW Packages.\nRound result unchanged.",0);
  const char* links[]={"/ext/infrared/Lamp.ir","/ext/nfc/Missing.nfc","/ext/lfrfid/Empty.rfid",

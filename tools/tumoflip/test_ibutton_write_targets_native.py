@@ -45,7 +45,7 @@ class IButtonWriteTargetsNativeTests(unittest.TestCase):
 
     def test_new_i_buttons_export_symbols_are_listed(self) -> None:
         symbols = (REPO_ROOT / "targets/f7/api_symbols.csv").read_text(encoding="utf-8")
-        self.assertIn("Version,+,88.27,,", symbols)
+        self.assertIn("Version,+,88.28,,", symbols)
         self.assertIn("Function,+,bit_lib_reverse_32_fast,uint32_t,uint32_t", symbols)
         self.assertIn("Function,+,ibutton_protocols_is_writable,_Bool", symbols)
         self.assertIn("Function,+,ibutton_protocols_get_write_targets,iButtonWriteTargetMask", symbols)

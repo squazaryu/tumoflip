@@ -61,7 +61,7 @@ void canvas_draw_str(Canvas* c,int x,int y,const char* s){
 
 def text_source(include_draw=False):
     source = TEXT_INPUT.read_text()
-    model = re.search(r"typedef struct \{\s+const char\* header;.*?\} TextInputModel;",
+    model = re.search(r"typedef struct \{\s+(?:const char\*|FuriString\*) header;.*?\} TextInputModel;",
                       source, re.S).group()
     defines = "\n".join(re.findall(r"(?m)^#define TEXT_INPUT_DRAW_[^\n]+", source))
     helpers = ""

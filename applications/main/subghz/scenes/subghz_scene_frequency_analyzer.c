@@ -152,7 +152,8 @@ bool subghz_scene_frequency_analyzer_on_event(void* context, SceneManagerEvent e
 void subghz_scene_frequency_analyzer_on_exit(void* context) {
     SubGhz* subghz = context;
     if(!subghz->analyzer_plugin) return;
-    notification_message(subghz->notifications, &sequence_reset_rgb);
+    // Wait for earlier sequence_saved messages before this view/plugin goes away.
+    notification_message_block(subghz->notifications, &sequence_reset_rgb);
 
     subghz->last_settings->frequency_analyzer_feedback_level =
         subghz->analyzer_plugin->feedback_level(subghz->subghz_frequency_analyzer, 0, false);

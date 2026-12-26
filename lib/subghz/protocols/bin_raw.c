@@ -384,6 +384,20 @@ void subghz_protocol_decoder_bin_raw_reset(void* context) {
 #endif
 }
 
+void subghz_protocol_decoder_bin_raw_free_capture(SubGhzProtocolDecoderBinRAW* instance) {
+    furi_assert(instance);
+    instance->decoder.parser_step = BinRAWDecoderStepNoParse;
+    instance->data_raw_ind = 0;
+    free(instance->data_raw);
+    instance->data_raw = NULL;
+    instance->data = NULL;
+}
+
+bool subghz_protocol_decoder_bin_raw_take_capture(SubGhzProtocolDecoderBinRAW* instance) {
+    furi_assert(instance);
+    return subghz_protocol_decoder_bin_raw_buffers(instance);
+}
+
 void subghz_protocol_decoder_bin_raw_feed(void* context, bool level, uint32_t duration) {
     furi_assert(context);
     SubGhzProtocolDecoderBinRAW* instance = context;
@@ -893,7 +907,11 @@ void subghz_protocol_decoder_bin_raw_data_input_rssi(
 
         bin_raw_debug("%ld %ld :", (int32_t)rssi, (int32_t)instance->adaptive_threshold_rssi);
         if(rssi > (instance->adaptive_threshold_rssi + BIN_RAW_DELTA_RSSI)) {
-            if(!subghz_protocol_decoder_bin_raw_buffers(instance)) break;
+            if(!subghz_protocol_decoder_bin_raw_buffers(instance)) {
+                // Ask again at the next signal, not on every tick of this one
+                instance->decoder.parser_step = BinRAWDecoderStepReset;
+                break;
+            }
             instance->data_raw_ind = 0;
             // The payload arrays share one contiguous allocation.
             memset(

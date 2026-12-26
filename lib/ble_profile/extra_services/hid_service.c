@@ -265,7 +265,7 @@ bool ble_svc_hid_update_report_map(BleServiceHid* hid_svc, const uint8_t* data, 
         .data_ptr = data,
         .data_len = len,
     };
-    return ble_gatt_characteristic_update(
+    return !ble_gatt_characteristic_update(
         hid_svc->svc_handle, &hid_svc->chars[HidSvcGattCharacteristicReportMap], &report_data);
 }
 
@@ -283,7 +283,7 @@ bool ble_svc_hid_update_input_report(
         .data_len = len,
     };
 
-    return ble_gatt_characteristic_update(
+    return !ble_gatt_characteristic_update(
         hid_svc->svc_handle, &hid_svc->input_report_chars[input_report_num], &report_data);
 }
 
@@ -291,8 +291,8 @@ bool ble_svc_hid_update_info(BleServiceHid* hid_svc, uint8_t* data) {
     furi_assert(data);
     furi_assert(hid_svc);
 
-    return ble_gatt_characteristic_update(
-        hid_svc->svc_handle, &hid_svc->chars[HidSvcGattCharacteristicInfo], &data);
+    return !ble_gatt_characteristic_update(
+        hid_svc->svc_handle, &hid_svc->chars[HidSvcGattCharacteristicInfo], data);
 }
 
 void ble_svc_hid_stop(BleServiceHid* hid_svc) {

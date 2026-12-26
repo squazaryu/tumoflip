@@ -126,6 +126,12 @@ static PluginManagerLoadStatus plugin_manager_load_single_detailed_internal(
             break;
         }
 
+        if(!app_descriptor->entry_point) {
+            FURI_LOG_E(TAG, "Missing entry point %s", path);
+            status = PluginManagerLoadStatusLoadError;
+            break;
+        }
+
         FlipperApplicationList_push_back(manager->libs, lib);
     } while(false);
 
@@ -169,6 +175,7 @@ static PluginManagerError
     do {
         if(!storage_dir_open(directory, path)) {
             FURI_LOG_E(TAG, "Err: open dir %s", path);
+            result = PluginManagerErrorLoaderError;
             break;
         }
         while(storage_dir_read(directory, NULL, file_name_buffer, sizeof(file_name_buffer))) {

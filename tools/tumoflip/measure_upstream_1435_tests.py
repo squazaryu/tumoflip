@@ -59,7 +59,7 @@ def measure(modules, functions):
             src, exe = root / "fixture.c", root / "fixture"
             src.write_text(body)
             subprocess.run([
-                "clang", "-std=c11", "-Wall", "-Werror", "-g", "-O0",
+                "clang", "-std=c11", "-Wall", "-Werror", "-Wno-unused-function", "-g", "-O0",
                 "-fsanitize=address,undefined", "-fprofile-instr-generate", "-fcoverage-mapping",
                 str(src), "-o", str(exe),
             ], check=True, capture_output=True, text=True)

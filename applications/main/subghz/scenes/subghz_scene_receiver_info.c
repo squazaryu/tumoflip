@@ -99,6 +99,19 @@ static void subghz_scene_receiver_info_draw(SubGhz* subghz) {
     }
 }
 
+// Decode RAW keeps the radio off: live signals would join the list decoded from the file
+static void subghz_scene_receiver_info_resume_rx(SubGhz* subghz) {
+    subghz->state_notifications = SubGhzNotificationStateIDLE;
+
+    if(!scene_manager_has_previous_scene(subghz->scene_manager, SubGhzSceneDecodeRAW)) {
+        subghz_txrx_rx_start(subghz->txrx);
+        subghz_txrx_hopper_unpause(subghz->txrx);
+        if(!subghz_history_get_text_space_left(subghz->history, NULL)) {
+            subghz->state_notifications = SubGhzNotificationStateRx;
+        }
+    }
+}
+
 void subghz_scene_receiver_info_on_enter(void* context) {
     SubGhz* subghz = context;
 
@@ -130,10 +143,8 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
             if(!subghz_tx_start(
                    subghz,
                    subghz_history_get_raw_data(subghz->history, subghz->idx_menu_chosen))) {
-                subghz_txrx_rx_start(subghz->txrx);
-                subghz_txrx_hopper_unpause(subghz->txrx);
-                subghz->state_notifications = SubGhzNotificationStateRx;
                 subghz_block_generic_global.endless_tx = false;
+                subghz_scene_receiver_info_resume_rx(subghz);
             }
             return true;
         } else if(event.event == SubGhzCustomEventSceneReceiverInfoTxStop) {
@@ -263,6 +274,13 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
 
 void subghz_scene_receiver_info_on_exit(void* context) {
     SubGhz* subghz = context;
+
+    // Left while sending: no release or tick follows, and Decode RAW does not stop the radio
+    if((subghz->state_notifications == SubGhzNotificationStateTx) ||
+       (subghz->state_notifications == SubGhzNotificationStateTxWait)) {
+        subghz->state_notifications = SubGhzNotificationStateIDLE;
+        subghz_txrx_stop(subghz->txrx);
+    }
 
     subghz_view_receiver_info_reset(subghz->subghz_receiver_info);
     subghz_txrx_reset_dynamic_and_custom_btns(subghz->txrx);

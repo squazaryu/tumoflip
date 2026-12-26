@@ -7,9 +7,9 @@
     "target": 7
   },
   "dev": {
-    "release_tag": "t-dev-013-001",
-    "firmware_version": "t-dev-013-001",
-    "api": "88.27",
+    "release_tag": "t-dev-013-002",
+    "firmware_version": "t-dev-013-002",
+    "api": "88.28",
     "target": 7
   }
 }

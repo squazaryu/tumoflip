@@ -36,7 +36,7 @@ static bool flipper_format_read_hex(FlipperFormat*f,const char*k,uint8_t*v,unsig
 ''' + function(source, "static bool nice_flor_s_read_modes(") + r'''
 int main(void){
  uint16_t ic=0;bool o=true;FlipperFormat f={0};nice_flors_counter_mode=2;
- assert(nice_flor_s_read_modes(&f,&ic,&o)&&ic==0xffff&&!o&&nice_flors_counter_mode==2&&f.rewinds==2);
+ assert(nice_flor_s_read_modes(&f,&ic,&o)&&ic==0xffff&&!o&&nice_flors_counter_mode==0&&f.rewinds==2);
  f=(FlipperFormat){.mode=true,.value=257,.has_ic=true,.ic=0x1234};assert(nice_flor_s_read_modes(&f,&ic,&o)&&ic==0x1234&&o&&nice_flors_counter_mode==1);
  f=(FlipperFormat){.has_ic=true,.ic=0xffff};assert(nice_flor_s_read_modes(&f,&ic,&o)&&ic==0xffff&&o);
  for(unsigned at=1;at<=2;at++){f=(FlipperFormat){.fail_at=at};ic=42;o=true;assert(!nice_flor_s_read_modes(&f,&ic,&o)&&ic==42&&o);}

@@ -106,7 +106,7 @@ int main(int argc,char**argv){assert(argc==2);Canvas c={0};screen=&c;output_dir=
  library_show(&app,PageCard);render_menu(&c,argv[1],"38-long-actions",app.menu,1,0);render_menu(&c,argv[1],"39-last-action",app.menu,9,6);
  memset(app.card.labels,0,sizeof(app.card.labels));library_show(&app,PageCard);render_menu(&c,argv[1],"40-filename-fallback",app.menu,1,0);
  app.card.link_count=0;app.dirty=true;library_show(&app,PageCard);render_menu(&c,argv[1],"41-empty-object",app.menu,1,0);
- char label[32]="Entry pass";TextInputModel alias={.header="Action label (optional)",.text_buffer=label,.text_buffer_size=sizeof(label),.minimum_length=0,.cursor_pos=10};
+ char label[32]="Entry pass";TextInputModel alias={.header=furi_string_alloc_set("Action label (optional)"),.text_buffer=label,.text_buffer_size=sizeof(label),.minimum_length=0,.cursor_pos=10};
  canvas_set_font(&c,FontSecondary);text_input_view_draw_callback(&c,&alias);save(&c,argv[1],"42-action-name");
  strcpy(label,"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW");alias.cursor_pos=31;canvas_set_font(&c,FontSecondary);text_input_view_draw_callback(&c,&alias);save(&c,argv[1],"43-action-name-long");
  text_page(&c,argv[1],"44-driver-error","Update native apps.\nInstall matching\nfirmware resources.\nNo action started.",0);
