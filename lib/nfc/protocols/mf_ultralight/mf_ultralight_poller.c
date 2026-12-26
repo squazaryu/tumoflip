@@ -319,16 +319,15 @@ static NfcCommand mf_ultralight_poller_handler_read_signature(MfUltralightPoller
 
     if(instance->data->type == MfUltralightTypeUltralightAES) {
         // Best-effort before AES auth: a card without a signature must not fail the read.
-        bool present = false;
-        instance->error = mf_ultralight_poller_read_signature_aes(
-            instance, instance->data->aes_signature, &present);
-        instance->data->aes_signature_present = present;
-        if(instance->error != MfUltralightErrorNone) {
-            FURI_LOG_D(TAG, "UL-AES signature read error %d (ignored)", instance->error);
-            instance->error = MfUltralightErrorNone;
-        } else if(!present) {
-            FURI_LOG_D(TAG, "UL-AES card has no originality signature");
+        const MfUltralightError error =
+            mf_ultralight_poller_read_signature_aes(instance, instance->data->aes_signature);
+        instance->data->aes_signature_present = (error == MfUltralightErrorNone);
+        if(error != MfUltralightErrorNone) {
+            FURI_LOG_D(TAG, "UL-AES signature read error %d (ignored)", error);
+            // The card can be unselected now: select it again for the authentication
+            iso14443_3a_poller_halt(instance->iso14443_3a_poller);
         }
+        instance->error = MfUltralightErrorNone;
         instance->state = MfUltralightPollerStateAuthAes;
         return NfcCommandContinue;
     }
@@ -678,6 +677,29 @@ static bool mf_ultralight_is_secure_messaging_switch_error(MfUltralightError err
     return error == MfUltralightErrorProtocol || error == MfUltralightErrorTimeout;
 }
 
+// Random ID hides the signature until an authentication: the first read got zeros or an error.
+// Returns false if the session is lost: the UID in the next pages would be hidden again.
+static bool mf_ultralight_poller_read_hidden_signature(MfUltralightPoller* instance) {
+    if(instance->data->type != MfUltralightTypeUltralightAES ||
+       instance->data->iso14443_3a_data->uid_len != 4 || !instance->auth_context.auth_success) {
+        return true;
+    }
+
+    if(mf_ultralight_poller_read_signature_aes(instance, instance->data->aes_signature) ==
+       MfUltralightErrorNone) {
+        instance->data->aes_signature_present = true;
+        return true;
+    }
+
+    FURI_LOG_D(TAG, "UL-AES signature read after auth failed");
+    return iso14443_3a_poller_activate(instance->iso14443_3a_poller, NULL) ==
+               Iso14443_3aErrorNone &&
+           mf_ultralight_poller_authenticate_aes(
+               instance,
+               instance->auth_context.aes_key.data,
+               instance->auth_context.aes_key_type) == MfUltralightErrorNone;
+}
+
 static NfcCommand mf_ultralight_poller_handler_read_pages(MfUltralightPoller* instance) {
     MfUltralightPageReadCommandData data = {};
     uint16_t start_page = instance->pages_read;
@@ -706,6 +728,12 @@ static NfcCommand mf_ultralight_poller_handler_read_pages(MfUltralightPoller* in
             instance->data->page[start_page] = data.page[0];
             instance->pages_read++;
             instance->data->pages_read = instance->pages_read;
+        }
+
+        // After page 0, which settles plain or CMAC, and before a protected page ends the session
+        if(start_page == 0 && !mf_ultralight_poller_read_hidden_signature(instance)) {
+            instance->state = MfUltralightPollerStateReadCounters;
+            return command;
         }
 
         if(instance->pages_read == instance->pages_total) {
