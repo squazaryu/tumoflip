@@ -66,7 +66,7 @@ int main(int argc,char**argv){
  canvas_set_font(&c,FontSecondary);canvas_set_color(&c,ColorBlack);
  const char*profiles[]={"Save current as...","Load profile"};
  menu(&c,argv[1],"01-profiles","Work Profiles",profiles,2,0,0);
- char name[25]="Weather station";TextInputModel input={.header="New profile name",.text_buffer=name,.text_buffer_size=sizeof(name),.minimum_length=1,.cursor_pos=15};
+ char name[25]="Weather station";TextInputModel input={.header=furi_string_alloc_set("New profile name"),.text_buffer=name,.text_buffer_size=sizeof(name),.minimum_length=1,.cursor_pos=15};
  widget_reset(&c);text_input_view_draw_callback(&c,&input);save(&c,argv[1],"02-name");
  SubGhz app={.widget=&c};Workspace w={.app=&app,.profile={433920000,315000000,"AM650","FM238",0,0,1}};
  workspace_preview(&w);save(&c,argv[1],"03-profile-details");
