@@ -220,6 +220,7 @@ static void js_subghz_transmit_file(struct mjs* mjs) {
         mjs_return(mjs, MJS_UNDEFINED);
         return;
     }
+    if(!js_hardware_check(mjs, JsHardwareTim2 | JsHardwareDma2Ch1)) return;
 
     mjs_val_t file = mjs_arg(mjs, 0);
     if(!mjs_is_string(file)) {
@@ -479,7 +480,7 @@ static void js_subghz_setup(struct mjs* mjs) {
         js_subghz,
         js_subghz->is_external ? SubGhzRadioBrokerDeviceExternalCC1101 :
                                  SubGhzRadioBrokerDeviceInternal);
-
+    if(js_subghz->is_external) js_hardware_set(mjs, JsHardware5V, "subghz.end()");
     js_subghz->state = JsSubghzRadioStateIDLE;
     js_subghz->frequency = 433920000;
 
@@ -507,6 +508,7 @@ static void js_subghz_end(struct mjs* mjs) {
         js_subghz->radio_device, js_subghz->radio_broker, &js_subghz->radio_lease);
     js_subghz->radio_device = NULL;
 
+    if(js_subghz->is_external) js_hardware_set(mjs, JsHardware5V, NULL);
     js_subghz->is_external = false;
     js_subghz->state = -1;
     js_subghz->frequency = 0;
