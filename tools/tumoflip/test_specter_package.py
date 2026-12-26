@@ -32,7 +32,7 @@ class SpecterPackageTest(unittest.TestCase):
         entries = [item for item in imports["imports"] if item["appId"] == "specter"]
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["localSourcePath"], "applications_user/specter")
-        self.assertEqual(entries[0]["upstreamCommit"], "8970b6ba0e48a9c63b4bfaf07ca121f5b08e5b34")
+        self.assertEqual(entries[0]["upstreamCommit"], "bd8ac0d371bf54d3174bc928adb0039571c5231e")
 
     def test_capacity_failure_is_not_misreported_as_missing_sd(self):
         source = (APP / "helpers/specter_log.c").read_text()
