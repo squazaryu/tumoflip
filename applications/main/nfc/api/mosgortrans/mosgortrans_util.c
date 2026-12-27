@@ -1268,7 +1268,7 @@ bool mosgortrans_parse_transport_block(const MfClassicBlock* block, FuriString* 
         } else {
             parse_layout_F0B(&data_block, block);
         }
->>>>>>> 910333477 (NFC: Fix wrong data in 15 card parsers, and add their tests (#1389))        //number
+        //number
         furi_string_cat_printf(result, "Number: %010lu\n", data_block.number);
         //valid_from_date
         DateTime card_use_from_date_s = {0};

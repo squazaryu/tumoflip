@@ -1152,7 +1152,7 @@ static bool
 static uint32_t nfc_protocol_support_scene_emulate_stop_listener(NfcApp* instance) {
     // on_enter returns at the failure gate without allocating one, and nfc_listener_stop()
     // furi_checks its argument.
->>>>>>> 004aad73d (NFC: Show how many frames an emulation trace lost (#1421))    if(!instance->listener) {
+    if(!instance->listener) {
         return nfc_protocol_support_trace_stop(instance);
     }
 

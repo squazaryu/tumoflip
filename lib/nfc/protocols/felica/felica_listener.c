@@ -431,7 +431,7 @@ static FelicaError felica_listener_command_handler_request_service(
 
     if(n > FELICA_LISTENER_MAX_LIST_COUNT) n = FELICA_LISTENER_MAX_LIST_COUNT;
 
->>>>>>> 0e419f14b (NFC: Fix two reboots in FeliCa emulation (#1407))    const FelicaSystem* system = felica_listener_get_current_system(instance);
+    const FelicaSystem* system = felica_listener_get_current_system(instance);
 
     size_t resp_size = 11 + (size_t)n * 2;
     uint8_t* resp_buf = malloc(resp_size);

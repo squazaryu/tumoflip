@@ -87,7 +87,7 @@ static bool two_cities_read(Nfc* nfc, NfcDevice* device) {
                   (error == MfClassicErrorPartialRead &&
                    mf_classic_is_sector_read(data, PLANTAIN_PURSE_SECTOR) &&
                    mf_classic_is_sector_read(data, TWO_CITIES_TROIKA_SECTOR));
->>>>>>> 637d26f4c (NFC: Read and show both halves of Troika + Plantain cards (#1394))    } while(false);
+    } while(false);
 
     mf_classic_free(data);
 
