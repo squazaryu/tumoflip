@@ -1,6 +1,8 @@
 #include "secplus_pin_radio.h"
 #include "../subghz_app_radio.h"
 
+#include <lib/subghz/blocks/custom_btn.h>
+
 #define TAG "SecPlusPin"
 
 /* one frame is a few tens of ms; this is a stall guard, not a normal bound */
@@ -57,6 +59,7 @@ SecPlusPinTxStatus secplus_pin_radio_tx(
     do {
         if(!transmitter) break;
         if(!flipper_format_rewind(fff)) break;
+        subghz_custom_btns_reset();
         if(subghz_transmitter_deserialize(transmitter, fff) != SubGhzProtocolStatusOk) break;
 
         const SubGhzDevice* device = radio.device;
