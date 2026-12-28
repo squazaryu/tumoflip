@@ -17,7 +17,6 @@ typedef struct {
     FuriString* item_str;
     FlipperFormat* flipper_string;
     const SubGhzProtocol* protocol;
-    uint16_t tx_block;
     uint8_t type;
     SubGhzRadioPreset* preset;
     SubGhzRadioDeviceType source;
@@ -32,8 +31,6 @@ ARRAY_DEF(SubGhzHistoryItemArray, SubGhzHistoryItem, M_POD_OPLIST) //-V658
 typedef struct {
     SubGhzHistoryItemArray_t data;
 } SubGhzHistoryStruct;
-
-static void subghz_history_tx_block_refresh(SubGhzHistory* instance);
 
 struct SubGhzHistory {
     uint32_t last_update_air_time;
@@ -146,6 +143,17 @@ void subghz_history_restart_duplicate_timeout(SubGhzHistory* instance) {
     instance->code_last_hash_data_set = false;
 }
 
+// The held send block only has to cover the widest protocol still in the list
+static size_t subghz_history_tx_block_need(SubGhzHistory* instance) {
+    size_t need = SUBGHZ_TX_MIN_FREE_BLOCK_DEFAULT;
+    for(size_t i = 0; i < SubGhzHistoryItemArray_size(instance->history->data); i++) {
+        const size_t item_need = subghz_txrx_tx_block_need(
+            SubGhzHistoryItemArray_get(instance->history->data, i)->protocol->name);
+        if(item_need > need) need = item_need;
+    }
+    return need;
+}
+
 void subghz_history_delete_item(SubGhzHistory* instance, uint16_t idx) {
     furi_assert(instance);
 
@@ -160,7 +168,7 @@ void subghz_history_delete_item(SubGhzHistory* instance, uint16_t idx) {
         instance->last_index_write--;
         // Something real changed, so the next check measures the heap as it is now
         instance->full = false;
-        subghz_history_tx_block_refresh(instance);
+        subghz_txrx_tx_block_shrink(subghz_history_tx_block_need(instance));
     }
 }
 
@@ -216,46 +224,66 @@ FlipperFormat* subghz_history_get_raw_data(SubGhzHistory* instance, uint16_t idx
         return NULL;
     }
 }
-// The held send block only has to cover the widest protocol still in the list, so it is
-// resized whenever that changes. Growing can fail, which is what turns a signal away
-static void subghz_history_tx_block_refresh(SubGhzHistory* instance) {
-    size_t need = 0;
-    for(size_t i = 0; i < SubGhzHistoryItemArray_size(instance->history->data); i++) {
-        const uint16_t item_need =
-            SubGhzHistoryItemArray_get(instance->history->data, i)->tx_block;
-        if(item_need > need) need = item_need;
-    }
-    subghz_txrx_tx_block_reserve((need != 0) ? need : SUBGHZ_TX_MIN_FREE_BLOCK_DEFAULT);
-}
 
-// Is there heap left for one more signal of this type, with a send still possible. The
-// slack is what a history that already reads full has to get back before it reads otherwise
-static bool subghz_history_has_room_for(uint8_t type, size_t slack) {
-    const bool raw = (type == SubGhzProtocolTypeBinRAW);
-    const size_t reserve =
-        (raw ? SUBGHZ_HISTORY_RESERVE_RAW : SUBGHZ_HISTORY_RESERVE_ITEM) + slack;
-    size_t block = raw ? SUBGHZ_HISTORY_BLOCK_RAW : SUBGHZ_HISTORY_BLOCK_ITEM;
+
+// Is there a free block for the largest allocation one more signal of this type makes
+static bool subghz_history_has_block_for(SubGhzHistory* instance, uint8_t type, size_t slack) {
+    size_t block = (type == SubGhzProtocolTypeBinRAW) ? SUBGHZ_HISTORY_BLOCK_RAW :
+                                                        SUBGHZ_HISTORY_BLOCK_ITEM;
+    // A list without a free slot is copied to one of twice the size, and so is the list of the
+    // receiver menu, which is less than half as big. All of it can end up in the same block
+    const size_t slots = SubGhzHistoryItemArray_capacity(instance->history->data);
+    if(SubGhzHistoryItemArray_size(instance->history->data) == slots) {
+        block += 3 * slots * sizeof(SubGhzHistoryItem);
+    }
     // Only what the record itself asks for is measured here. Whether a send is still
     // possible is the send block's business and the popup's: a receiver that stops
     // receiving because a send might not fit is the wrong way round, and the block it
     // would be waiting for is one that dropping records cannot produce
-    block += slack + SUBGHZ_HISTORY_BLOCK_OVERHEAD;
-    return (memmgr_get_free_heap() >= reserve) && (memmgr_heap_get_max_free_block() >= block);
+    return subghz_txrx_tx_memory_available(block + slack);
+}
+
+static size_t subghz_history_reserve_for(uint8_t type) {
+    return (type == SubGhzProtocolTypeBinRAW) ? SUBGHZ_HISTORY_RESERVE_RAW :
+                                                SUBGHZ_HISTORY_RESERVE_ITEM;
+}
+
+// Is there heap left for one more signal of this type. The slack is what a history that
+// already reads full has to get back before it reads otherwise
+static bool subghz_history_has_room_for(SubGhzHistory* instance, uint8_t type, size_t slack) {
+    return (memmgr_get_free_heap() >= subghz_history_reserve_for(type) + slack) &&
+           subghz_history_has_block_for(instance, type, slack);
+}
+
+// Widen the send block, unless the list would then read full before this signal is stored, or
+// a signal of this type would no longer fit
+static void subghz_history_tx_block_widen(SubGhzHistory* instance, size_t need, uint8_t type) {
+    const size_t held = subghz_txrx_tx_block_size();
+    if((need > held) && subghz_txrx_tx_block_reserve(need) &&
+       ((memmgr_get_free_heap() < SUBGHZ_HISTORY_RESERVE_ITEM) ||
+        !subghz_history_has_block_for(instance, type, 0))) {
+        if(held != 0) {
+            subghz_txrx_tx_block_reserve(held);
+        } else {
+            // The next RX start tries again and does not check that a signal still fits next to
+            // it, so only for the default
+            subghz_txrx_tx_block_drop();
+            subghz_txrx_tx_block_shrink(SUBGHZ_TX_MIN_FREE_BLOCK_DEFAULT);
+        }
+    }
 }
 
 bool subghz_history_is_full(SubGhzHistory* instance, uint8_t type) {
     furi_assert(instance);
     if(instance->last_index_write >= SUBGHZ_HISTORY_CAPACITY) return true;
-    instance->full =
-        !subghz_history_has_room_for(type, instance->full ? SUBGHZ_HISTORY_FULL_CLEAR_SLACK : 0);
+    instance->full = !subghz_history_has_room_for(
+        instance, type, instance->full ? SUBGHZ_HISTORY_FULL_CLEAR_SLACK : 0);
     return instance->full;
 }
 
 bool subghz_history_needs_heap(SubGhzHistory* instance, uint8_t type) {
     furi_assert(instance);
-    const size_t reserve = (type == SubGhzProtocolTypeBinRAW) ? SUBGHZ_HISTORY_RESERVE_RAW :
-                                                                SUBGHZ_HISTORY_RESERVE_ITEM;
-    return memmgr_get_free_heap() < reserve;
+    return memmgr_get_free_heap() < subghz_history_reserve_for(type);
 }
 
 bool subghz_history_get_text_space_left(
@@ -418,16 +446,17 @@ SubGhzHistoryAddResult subghz_history_add_to_history_with_source(
 
     // Widen the held block so this signal stays sendable. Failing is allowed: the record
     // is kept either way and the send reports it if it comes to that.
-    const size_t tx_block = subghz_txrx_tx_block_need(decoder_base->protocol->name);
-    if(tx_block > subghz_txrx_tx_block_size()) {
-        subghz_txrx_tx_block_reserve(tx_block);
-    }
+    subghz_history_tx_block_widen(
+        instance, subghz_history_tx_block_need(instance), decoder_base->protocol->type);
+    subghz_history_tx_block_widen(
+        instance,
+        subghz_txrx_tx_block_need(decoder_base->protocol->name),
+        decoder_base->protocol->type);
     FuriString* text = furi_string_alloc();
     SubGhzHistoryItem* item = SubGhzHistoryItemArray_push_raw(instance->history->data);
     item->preset = malloc(sizeof(SubGhzRadioPreset));
     item->type = decoder_base->protocol->type;
     item->protocol = decoder_base->protocol;
-    item->tx_block = (uint16_t)tx_block;
     item->preset->frequency = preset->frequency;
     item->preset->name = furi_string_alloc();
     furi_string_set(item->preset->name, preset->name);
