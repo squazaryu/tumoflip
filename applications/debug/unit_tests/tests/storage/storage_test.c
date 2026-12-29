@@ -512,7 +512,7 @@ MU_TEST(storage_file_rename_replace) {
     furi_record_close(RECORD_STORAGE);
 }
 
->>>>>>> 9b48cc3e1 (Storage: Rename and move files without a copy (#1440))static const char* dir_rename_tests[][2] = {
+static const char* dir_rename_tests[][2] = {
     {UNIT_TESTS_PATH("dir.old"), UNIT_TESTS_PATH("dir.new")},
     {UNIT_TESTS_PATH("test_dir"), UNIT_TESTS_PATH("test_dir-new")},
     {UNIT_TESTS_PATH("test"), UNIT_TESTS_PATH("test-test")},
@@ -680,7 +680,7 @@ MU_TEST_SUITE(storage_rename) {
     MU_RUN_TEST(storage_file_rename_case_only);
     MU_RUN_TEST(storage_file_rename_same_entry);
     MU_RUN_TEST(storage_file_rename_replace);
->>>>>>> 9b48cc3e1 (Storage: Rename and move files without a copy (#1440))    MU_RUN_TEST(storage_dir_rename);
+    MU_RUN_TEST(storage_dir_rename);
     MU_RUN_TEST(storage_copy_to_itself);
     MU_RUN_TEST(storage_remove_recursive_open_file);
     MU_RUN_TEST(storage_dir_rename_refused);

@@ -784,30 +784,6 @@ bool storage_common_exists(Storage* storage, const char* path) {
     return storage_common_stat(storage, path, &file_info) == FSE_OK;
 }
 
-<<<<<<< HEAD
-static bool storage_internal_equivalent_path(
-    Storage* storage,
-    const char* path1,
-    const char* path2,
-    bool check_subdir) {
-    furi_check(storage);
-
-    SAData data = {
-        .cequivpath = {
-            .path1 = path1,
-            .path2 = path2,
-            .check_subdir = check_subdir,
-            .thread_id = furi_thread_get_current_id(),
-        }};
-
-    S_API_MESSAGE(StorageCommandCommonEquivalentPath);
-    S_API_EPILOGUE;
-
-    return S_RETURN_BOOL;
-}
-
-=======
->>>>>>> 9b48cc3e1 (Storage: Rename and move files without a copy (#1440))
 bool storage_common_equivalent_path(Storage* storage, const char* path1, const char* path2) {
     return storage_two_path_command(
                storage, path1, path2, false, StorageCommandCommonEquivalentPath)
