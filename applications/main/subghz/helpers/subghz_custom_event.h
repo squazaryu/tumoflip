@@ -27,6 +27,7 @@ typedef enum {
     SubGhzCustomEventSceneAnalyzerUnlock,
     SubGhzCustomEventSceneSettingLock,
     SubGhzCustomEventSceneSettingResetToDefault,
+    SubGhzCustomEventSceneSettingIgnoreList,
 
     SubGhzCustomEventSceneExit,
     SubGhzCustomEventSceneStay,
@@ -44,6 +45,7 @@ typedef enum {
     SubGhzCustomEventViewReceiverUnlock,
     SubGhzCustomEventViewReceiverDeleteItem,
     SubGhzCustomEventViewReceiverToggleDiversity,
+    SubGhzCustomEventViewReceiverIgnore,
 
     SubGhzCustomEventViewReadRAWBack,
     SubGhzCustomEventViewReadRAWIDLE,

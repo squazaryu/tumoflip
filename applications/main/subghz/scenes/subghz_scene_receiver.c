@@ -137,7 +137,8 @@ static void subghz_scene_add_to_history_callback(
         return;
     }
 
-    if((decoder_base->protocol->flag & subghz->ignore_filter) == 0) {
+    if(!subghz->last_settings->ignore_list_on ||
+       !subghz_ignore_list_get(subghz->ignore_list, decoder_base->protocol)) {
         SubGhzHistory* history = subghz->history;
         FuriString* item_name = furi_string_alloc();
         FuriString* item_time = furi_string_alloc();
@@ -199,6 +200,8 @@ static void subghz_scene_add_to_history_callback(
         furi_string_free(item_name);
         furi_string_free(item_time);
     } else {
+        subghz_protocol_decoder_bin_raw_reset(
+            subghz_receiver_search_decoder_base_by_name(receiver, SUBGHZ_PROTOCOL_BIN_RAW_NAME));
         FURI_LOG_D(TAG, "%s protocol ignored", decoder_base->protocol->name);
     }
 }
@@ -223,10 +226,10 @@ void subghz_scene_receiver_on_enter(void* context) {
 
         subghz->filter = subghz->last_settings->filter;
         subghz_txrx_receiver_set_filter(subghz->txrx, subghz->filter);
-        subghz->ignore_filter = subghz->last_settings->ignore_filter;
         subghz->tx_power = subghz->last_settings->tx_power;
 
         subghz_history_reset(history);
+        subghz->history_item_open = false;
         subghz_rx_key_state_set(subghz, SubGhzRxKeyStateStart);
         subghz->idx_menu_chosen = 0;
     } else {
@@ -338,8 +341,20 @@ bool subghz_scene_receiver_on_event(void* context, SceneManagerEvent event) {
             break;
         case SubGhzCustomEventViewReceiverOK:
             // Show file info, scene: receiver_info
+            subghz->history_item_open = subghz->idx_menu_chosen <
+                                        subghz_history_get_item(subghz->history);
             scene_manager_next_scene(subghz->scene_manager, SubGhzSceneReceiverInfo);
             dolphin_deed(DolphinDeedSubGhzReceiverInfo);
+            consumed = true;
+            break;
+        case SubGhzCustomEventViewReceiverIgnore:
+            subghz->state_notifications = SubGhzNotificationStateIDLE;
+            subghz_txrx_stop(subghz->txrx);
+            subghz_txrx_hopper_set_state(subghz->txrx, SubGhzHopperStateOFF);
+            subghz_txrx_set_rx_callback(subghz->txrx, NULL, subghz);
+            subghz->history_item_open = subghz->idx_menu_chosen <
+                                        subghz_history_get_item(subghz->history);
+            scene_manager_next_scene(subghz->scene_manager, SubGhzSceneIgnoreList);
             consumed = true;
             break;
         case SubGhzCustomEventViewReceiverDeleteItem:
@@ -391,6 +406,8 @@ bool subghz_scene_receiver_on_event(void* context, SceneManagerEvent event) {
         }
         case SubGhzCustomEventViewReceiverConfig:
             // Actually signals are received but SubGhzNotificationStateRx is not working inside Config Scene
+            subghz->history_item_open = subghz->idx_menu_chosen <
+                                        subghz_history_get_item(subghz->history);
             scene_manager_set_scene_state(
                 subghz->scene_manager, SubGhzViewIdReceiver, SubGhzCustomEventManagerSet);
             scene_manager_next_scene(subghz->scene_manager, SubGhzSceneReceiverConfig);

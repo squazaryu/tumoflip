@@ -18,6 +18,7 @@
 typedef struct {
     FuriString* item_str;
     FlipperFormat* flipper_string;
+    const SubGhzProtocol* protocol;
     uint8_t type;
     SubGhzRadioPreset* preset;
     SubGhzRadioDeviceType source;
@@ -164,6 +165,12 @@ uint8_t subghz_history_get_type_protocol(SubGhzHistory* instance, uint16_t idx) 
     furi_assert(instance);
     SubGhzHistoryItem* item = SubGhzHistoryItemArray_get(instance->history->data, idx);
     return item->type;
+}
+
+const SubGhzProtocol* subghz_history_get_protocol(SubGhzHistory* instance, uint16_t idx) {
+    furi_assert(instance);
+    SubGhzHistoryItem* item = SubGhzHistoryItemArray_get(instance->history->data, idx);
+    return item ? item->protocol : NULL;
 }
 
 const char* subghz_history_get_protocol_name(SubGhzHistory* instance, uint16_t idx) {
@@ -364,6 +371,7 @@ SubGhzHistoryAddResult subghz_history_add_to_history_with_source(
     SubGhzHistoryItem* item = SubGhzHistoryItemArray_push_raw(instance->history->data);
     item->preset = malloc(sizeof(SubGhzRadioPreset));
     item->type = decoder_base->protocol->type;
+    item->protocol = decoder_base->protocol;
     item->preset->frequency = preset->frequency;
     item->preset->name = furi_string_alloc();
     furi_string_set(item->preset->name, preset->name);
