@@ -436,6 +436,26 @@ MU_TEST(storage_file_rename) {
     furi_record_close(RECORD_STORAGE);
 }
 
+static bool storage_dir_has_exact_name(Storage* storage, const char* dir_path, const char* name) {
+    bool result = false;
+    File* file = storage_file_alloc(storage);
+
+    if(storage_dir_open(file, dir_path)) {
+        FileInfo fileinfo;
+        char entry[256];
+        while(storage_dir_read(file, &fileinfo, entry, sizeof(entry))) {
+            if(strcmp(entry, name) == 0) {
+                result = true;
+                break;
+            }
+        }
+        storage_dir_close(file);
+    }
+
+    storage_file_free(file);
+    return result;
+}
+
 MU_TEST(storage_file_rename_case_only) {
     Storage* storage = furi_record_open(RECORD_STORAGE);
 
