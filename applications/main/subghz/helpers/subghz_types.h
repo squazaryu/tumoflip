@@ -87,7 +87,7 @@ typedef enum {
     SubGhzViewIdNumberInput,
     SubGhzViewIdWheelInput,
     SubGhzViewIdReceiverInfo,
-
+    SubGhzViewIdIgnoreList,
 } SubGhzViewId;
 
 /** SubGhz load type file */

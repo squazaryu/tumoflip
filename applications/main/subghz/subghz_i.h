@@ -33,6 +33,7 @@
 #include <lib/subghz/subghz_worker.h>
 #include <lib/subghz/subghz_file_encoder_worker.h>
 #include <lib/subghz/subghz_setting.h>
+#include <lib/subghz/subghz_ignore_list.h>
 #include <lib/subghz/receiver.h>
 #include <lib/subghz/transmitter.h>
 
@@ -129,6 +130,9 @@ struct SubGhz {
     const SubGhzWorkspacePlugin* workspace_plugin;
     PluginManager* workspace_plugin_manager;
     void* workspace_context;
+    SubGhzIgnoreList* ignore_list;
+    bool ignore_list_unsaved;
+    bool history_item_open;
 };
 
 #ifdef __cplusplus

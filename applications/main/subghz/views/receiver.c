@@ -814,14 +814,18 @@ bool subghz_view_receiver_input(InputEvent* event, void* context) {
             },
             false);
         consumed = true;
-    } else if(event->key == InputKeyOk && event->type == InputTypeShort) {
+    } else if(
+        event->key == InputKeyOk &&
+        (event->type == InputTypeShort || event->type == InputTypeLong)) {
         with_view_model(
             subghz_receiver->view,
             SubGhzViewReceiverModel * model,
             {
                 if(model->history_item != 0) {
                     subghz_receiver->callback(
-                        SubGhzCustomEventViewReceiverOK, subghz_receiver->context);
+                        (event->type == InputTypeShort) ? SubGhzCustomEventViewReceiverOK :
+                                                          SubGhzCustomEventViewReceiverIgnore,
+                        subghz_receiver->context);
                 }
             },
             false);
