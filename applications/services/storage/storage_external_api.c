@@ -96,7 +96,6 @@ static SAReturn storage_two_path_command(
     StorageCommand command) {
     furi_check(storage);
 
-    S_API_PROLOGUE;
     SAData data = {
         .cequivpath = {
             .path1 = path1,

@@ -195,7 +195,7 @@ rollback rules, checksums, and catalog baseline policy.
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
 | **Stable** | `t-flppr-fw-013` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-013-002` | NFC/EMV and DESFire fixes; HID jiggler link; AERF (HCS362) protocol; LFRFID AVID; storage mtime; input header copy; API `88.28` | [Dev notes](docs/releases/t-dev-013-002.md) |
+| **Dev** | `t-dev-013-003` | NFC parser/emulation fixes (FeliCa, ISO15693, SLIX); storage CMD25/16 KB updates, safe rename/delete; JS modules; API `88.29` | [Dev notes](docs/releases/t-dev-013-003.md) |
 
 Stable 013 promotes the working Dev 012-016 line: Main Menu settings with the
 local Tumoflip layout, Filter Scout 1.7, iButton RW1990 low-power write, Read
@@ -292,7 +292,7 @@ Download the update package from the
 the normal qFlipper or Flipper SD-card update flow. The selected build artifact is:
 
 ```text
-flipper-z-f7-update-t-dev-013-002.tgz
+flipper-z-f7-update-t-dev-013-003.tgz
 ```
 
 ## Compatibility notes

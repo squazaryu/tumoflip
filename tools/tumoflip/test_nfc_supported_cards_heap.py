@@ -67,8 +67,10 @@ class NfcSupportedCardsHeapTest(unittest.TestCase):
             )
             self.assertIn("nfc_supported_cards_load_context_init(&load_context);", body)
             self.assertIn(
-                "nfc_supported_cards_get_next_plugin(&load_context, api_interface)", body
+                "nfc_supported_cards_get_next_plugin(", body
             )
+            self.assertIn("&load_context, api_interface, pass == 1", body)
+            self.assertIn("for(size_t pass = 0; pass < 2", body)
             self.assertIn("plugin->protocol != protocol", body)
             self.assertIn(callback, body)
             self.assertIn("nfc_supported_cards_load_context_deinit(&load_context);", body)
