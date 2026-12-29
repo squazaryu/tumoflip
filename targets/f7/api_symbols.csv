@@ -1,5 +1,5 @@
 entry,status,name,type,params
-Version,+,88.28,,
+Version,+,88.29,,
 Header,+,applications/drivers/subghz/cc1101_ext/cc1101_ext_interconnect.h,,
 Header,+,applications/services/applications.h,,
 Header,+,applications/services/bt/bt_service/bt.h,,
@@ -1689,6 +1689,7 @@ Function,+,furi_hal_nfc_iso14443a_tx_sdd_frame,FuriHalNfcError,"const uint8_t*, 
 Function,+,furi_hal_nfc_iso15693_detect_mode,FuriHalNfcError,
 Function,+,furi_hal_nfc_iso15693_force_1outof256,FuriHalNfcError,
 Function,+,furi_hal_nfc_iso15693_force_1outof4,FuriHalNfcError,
+Function,-,furi_hal_nfc_iso15693_listener_get_rx_time,void,"uint32_t*, uint32_t*"
 Function,+,furi_hal_nfc_iso15693_listener_tx_sof,FuriHalNfcError,
 Function,+,furi_hal_nfc_listener_enable_rx,FuriHalNfcError,
 Function,+,furi_hal_nfc_listener_idle,FuriHalNfcError,
@@ -1830,6 +1831,7 @@ Function,+,furi_hal_rtc_sync_shadow,void,
 Function,+,furi_hal_sd_get_card_state,FuriStatus,
 Function,+,furi_hal_sd_info,FuriStatus,FuriHalSdInfo*
 Function,+,furi_hal_sd_init,FuriStatus,_Bool
+Function,-,furi_hal_sd_is_multi_write_enabled,_Bool,
 Function,+,furi_hal_sd_is_present,_Bool,
 Function,+,furi_hal_sd_max_mount_retry_count,uint8_t,
 Function,+,furi_hal_sd_presence_init,void,

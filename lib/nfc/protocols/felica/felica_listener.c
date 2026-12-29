@@ -10,6 +10,10 @@
 #define FELICA_LISTENER_RESPONSE_CODE_READ  (0x07)
 #define FELICA_LISTENER_RESPONSE_CODE_WRITE (0x09)
 
+// A response with a list is 11 + 2n bytes
+#define FELICA_LISTENER_MAX_LIST_COUNT \
+    ((FELICA_LISTENER_MAX_BUFFER_SIZE - FELICA_CRC_SIZE - 11) / 2)
+
 #define FELICA_LISTENER_REQUEST_NONE        (0x00U)
 #define FELICA_LISTENER_REQUEST_SYSTEM_CODE (0x01U)
 #define FELICA_LISTENER_REQUEST_PERFORMANCE (0x02U)
@@ -424,6 +428,8 @@ static FelicaError felica_listener_command_handler_request_service(
     const uint8_t* raw = (const uint8_t*)generic_request;
     uint8_t n = raw[10];
     FURI_LOG_D(TAG, "Request Service cmd, n=%u", n);
+
+    if(n > FELICA_LISTENER_MAX_LIST_COUNT) n = FELICA_LISTENER_MAX_LIST_COUNT;
 
     const FelicaSystem* system = felica_listener_get_current_system(instance);
 

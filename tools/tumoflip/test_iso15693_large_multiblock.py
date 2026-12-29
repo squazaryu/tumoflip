@@ -43,22 +43,18 @@ class Iso15693LargeMultiBlockTest(unittest.TestCase):
         self.assertLess(alloc, free)
 
     def test_parser_checks_capacity_before_every_append_path(self) -> None:
-        for function_name in (
-            "iso15693_parser_parse_1_out_of_4",
-            "iso15693_parser_parse_1_out_of_256",
-        ):
-            with self.subTest(function=function_name):
-                function = extract_function(self.parser_source, function_name)
-                normalized = re.sub(r"\s+", " ", function)
-                capacity_guard = normalized.index(
-                    "bit_buffer_get_capacity_bytes(instance->parsed_frame)"
-                )
-                append = normalized.index("bit_buffer_append_byte(")
-                self.assertLess(capacity_guard, append)
-                self.assertIn(
-                    "return Iso15693ParserCommandFail;",
-                    normalized[capacity_guard:append],
-                )
+        start = self.parser_source.index("static bool iso15693_parser_append_next_byte(")
+        end = self.parser_source.find("\n}", start)
+        function = self.parser_source[start:end]
+        normalized = re.sub(r"\s+", " ", function)
+        capacity_guard = normalized.index(
+            "bit_buffer_get_capacity_bytes(instance->parsed_frame)"
+        )
+        append = normalized.index("bit_buffer_append_byte(")
+        self.assertLess(capacity_guard, append)
+        self.assertIn("return false;", normalized[capacity_guard:append])
+        # every byte goes through the guarded helper
+        self.assertEqual(self.parser_source.count("bit_buffer_append_byte("), 1)
 
 
 if __name__ == "__main__":
