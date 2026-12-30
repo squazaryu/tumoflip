@@ -104,8 +104,8 @@ static SubGhzProtocolStatus subghz_block_generic_deserialize_check_count_bit(Sub
 static bool flipper_format_rewind(FlipperFormat* f){return ++f->rewinds!=f->fail_at;}
 static bool flipper_format_read_uint32(FlipperFormat* f,const char* name,uint32_t* out,unsigned n){
  assert(n==1);*out=!strcmp(name,"TE")?f->te:f->repeat;return f->optional;}
-static bool subghz_block_generic_update_hex_u64(FlipperFormat* f,const char* name,uint64_t value){
- assert(!strcmp(name,"Key"));f->key=value;return true;}
+static bool flipper_format_update_hex(FlipperFormat* f,const char* name,const uint8_t* data,uint16_t size){
+ assert(!strcmp(name,"Key") && size==8);memcpy(&f->key,data,8);return true;}
 ''' +actual+r'''
 int main(void){(void)received;(void)expected;LevelDuration samples[50];
  SubGhzProtocolEncoderProteco e={.encoder={.upload=samples,.size_upload=50}};

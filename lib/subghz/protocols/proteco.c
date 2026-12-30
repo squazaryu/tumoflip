@@ -136,7 +136,8 @@ SubGhzProtocolStatus
     if(!subghz_protocol_encoder_proteco_get_upload(instance))
         return SubGhzProtocolStatusErrorEncoderGetUpload;
     // Edit Button saves flipper_format, so it needs the key that was sent
-    if(!subghz_block_generic_update_hex_u64(format, "Key", instance->generic.data))
+    uint64_t key_be = __builtin_bswap64(instance->generic.data);
+    if(!flipper_format_update_hex(format, "Key", (const uint8_t*)&key_be, sizeof(key_be)))
         return SubGhzProtocolStatusErrorParserKey;
     instance->encoder.is_running = true;
     return SubGhzProtocolStatusOk;

@@ -976,7 +976,9 @@ MU_TEST(subghz_encoder_proteco_edit_button_test) {
 
     FlipperFormat* flipper_format = flipper_format_string_alloc();
     flipper_format_write_uint32(flipper_format, "Bit", &bit_count, 1);
-    subghz_block_generic_insert_or_update_hex_u64(flipper_format, "Key", 0xDF2396);
+    const uint64_t initial_key_be = __builtin_bswap64(0xDF2396);
+    flipper_format_insert_or_update_hex(
+        flipper_format, "Key", (const uint8_t*)&initial_key_be, sizeof(initial_key_be));
 
     SubGhzTransmitter* transmitter =
         subghz_transmitter_alloc_init(environment_handler, SUBGHZ_PROTOCOL_PROTECO_NAME);
@@ -987,7 +989,10 @@ MU_TEST(subghz_encoder_proteco_edit_button_test) {
     subghz_block_generic_global_reset(NULL);
 
     flipper_format_rewind(flipper_format);
-    subghz_block_generic_read_hex_u64(flipper_format, "Key", &key);
+    uint64_t stored_key_be = 0;
+    if(flipper_format_read_hex(
+           flipper_format, "Key", (uint8_t*)&stored_key_be, sizeof(stored_key_be)))
+        key = __builtin_bswap64(stored_key_be);
     flipper_format_free(flipper_format);
 
     mu_assert(status == SubGhzProtocolStatusOk, "Proteco: edited signal not loaded\r\n");
