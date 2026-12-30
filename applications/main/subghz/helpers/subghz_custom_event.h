@@ -43,7 +43,6 @@ typedef enum {
     SubGhzCustomEventViewReceiverBack,
     SubGhzCustomEventViewReceiverOffDisplay,
     SubGhzCustomEventViewReceiverUnlock,
-    SubGhzCustomEventViewReceiverDeleteItem,
     SubGhzCustomEventViewReceiverToggleDiversity,
     SubGhzCustomEventViewReceiverIgnore,
 
