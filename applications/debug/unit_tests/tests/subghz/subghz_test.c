@@ -6,7 +6,11 @@
 #include <lib/subghz/subghz_keystore.h>
 #include <lib/subghz/subghz_keystore_i.h>
 #include <lib/subghz/subghz_file_encoder_worker.h>
+#include <lib/subghz/blocks/custom_btn.h>
+#include <lib/subghz/blocks/generic_i.h>
 #include <lib/subghz/protocols/protocol_items.h>
+#include <lib/subghz/protocols/bin_raw.h>
+#include <lib/subghz/protocols/proteco.h>
 #include <lib/subghz/protocols/faac_slh.h>
 #include <lib/subghz/protocols/keeloq_common.h>
 #include <lib/subghz/protocols/kia_v1.h>
@@ -208,6 +212,7 @@ static bool subghz_encoder_test(const char* path) {
         }
     }
     if(transmitter) {
+        subghz_custom_btns_reset();
         SubGhzProtocolStatus status = subghz_transmitter_deserialize(transmitter, fff_data_file);
         if(status != SubGhzProtocolStatusOk) {
             // Leaves is_running false, so the transmitter yields nothing and the round trip
@@ -825,6 +830,12 @@ MU_TEST(subghz_decoder_dooya_test) {
         "Test decoder " SUBGHZ_PROTOCOL_DOOYA_NAME " error\r\n");
 }
 
+MU_TEST(subghz_decoder_aok_test) {
+    mu_assert(
+        subghz_decoder_test(EXT_PATH("unit_tests/subghz/aok_raw.sub"), SUBGHZ_PROTOCOL_AOK_NAME),
+        "Test decoder " SUBGHZ_PROTOCOL_AOK_NAME " error\r\n");
+}
+
 MU_TEST(subghz_decoder_alutech_at_4n_test) {
     mu_assert(
         subghz_decoder_test(
@@ -951,6 +962,41 @@ MU_TEST(subghz_encoder_came_test) {
     mu_assert(
         subghz_encoder_test(EXT_PATH("unit_tests/subghz/came.sub")),
         "Test encoder " SUBGHZ_PROTOCOL_CAME_NAME " error\r\n");
+}
+
+MU_TEST(subghz_encoder_proteco_test) {
+    mu_assert(
+        subghz_encoder_test(EXT_PATH("unit_tests/subghz/proteco.sub")),
+        "Test encoder " SUBGHZ_PROTOCOL_PROTECO_NAME " error\r\n");
+}
+
+MU_TEST(subghz_encoder_proteco_edit_button_test) {
+    const uint32_t bit_count = 24;
+    uint64_t key = 0;
+
+    FlipperFormat* flipper_format = flipper_format_string_alloc();
+    flipper_format_write_uint32(flipper_format, "Bit", &bit_count, 1);
+    const uint64_t initial_key_be = __builtin_bswap64(0xDF2396);
+    flipper_format_insert_or_update_hex(
+        flipper_format, "Key", (const uint8_t*)&initial_key_be, sizeof(initial_key_be));
+
+    SubGhzTransmitter* transmitter =
+        subghz_transmitter_alloc_init(environment_handler, SUBGHZ_PROTOCOL_PROTECO_NAME);
+    subghz_block_generic_global.btn_length_bit = 3;
+    subghz_block_generic_global_button_override_set(2);
+    SubGhzProtocolStatus status = subghz_transmitter_deserialize(transmitter, flipper_format);
+    subghz_transmitter_free(transmitter);
+    subghz_block_generic_global_reset(NULL);
+
+    flipper_format_rewind(flipper_format);
+    uint64_t stored_key_be = 0;
+    if(flipper_format_read_hex(
+           flipper_format, "Key", (uint8_t*)&stored_key_be, sizeof(stored_key_be)))
+        key = __builtin_bswap64(stored_key_be);
+    flipper_format_free(flipper_format);
+
+    mu_assert(status == SubGhzProtocolStatusOk, "Proteco: edited signal not loaded\r\n");
+    mu_assert(key == 0xDF2394, "Proteco: edited button not in the key\r\n");
 }
 
 MU_TEST(subghz_encoder_came_twee_test) {
@@ -1089,6 +1135,12 @@ MU_TEST(subghz_encoder_dooya_test) {
     mu_assert(
         subghz_encoder_test(EXT_PATH("unit_tests/subghz/dooya.sub")),
         "Test encoder " SUBGHZ_PROTOCOL_DOOYA_NAME " error\r\n");
+}
+
+MU_TEST(subghz_encoder_aok_test) {
+    mu_assert(
+        subghz_encoder_test(EXT_PATH("unit_tests/subghz/aok.sub")),
+        "Test encoder " SUBGHZ_PROTOCOL_AOK_NAME " error\r\n");
 }
 
 MU_TEST(subghz_encoder_mastercode_test) {
@@ -1295,6 +1347,57 @@ MU_TEST(subghz_random_test) {
     mu_assert(subghz_decode_random_test(TEST_RANDOM_DIR_NAME), "Random test error\r\n");
 }
 
+static void subghz_bin_raw_test_callback(SubGhzProtocolDecoderBase* decoder, void* context) {
+    UNUSED(decoder);
+    (*(uint32_t*)context)++;
+}
+
+static SubGhzProtocolDecoderBase* subghz_bin_raw_test_alloc(uint32_t* found) {
+    SubGhzProtocolDecoderBase* decoder =
+        subghz_protocol_registry_get_by_name(
+            &subghz_protocol_registry, SUBGHZ_PROTOCOL_BIN_RAW_NAME)
+            ->decoder->alloc(environment_handler);
+    decoder->callback = subghz_bin_raw_test_callback;
+    decoder->context = found;
+    return decoder;
+}
+
+static void subghz_bin_raw_test_rssi(SubGhzProtocolDecoderBase* decoder, float rssi) {
+    subghz_protocol_decoder_bin_raw_data_input_rssi((SubGhzProtocolDecoderBinRAW*)decoder, rssi);
+}
+
+MU_TEST(subghz_bin_raw_uneven_gaps_test) {
+    uint32_t found = 0;
+    SubGhzProtocolDecoderBase* decoder = subghz_bin_raw_test_alloc(&found);
+
+    // Only the first gap is close to their running average, so nothing is before the last one
+    subghz_bin_raw_test_rssi(decoder, -100);
+    subghz_bin_raw_test_rssi(decoder, -40);
+    for(uint32_t i = 0; i < 200; i++) {
+        const bool level = i % 2 == 0;
+        uint32_t duration = level ? 400 : 1200;
+        if(i == 0) duration = 10000;
+        if(i == 40 || i == 80) duration = 12400;
+        decoder->protocol->decoder->feed(decoder, level, duration);
+    }
+    subghz_bin_raw_test_rssi(decoder, -100);
+    const uint32_t nothing_before_gap = found;
+
+    // 20% of these gaps does not fit in 16 bits
+    subghz_bin_raw_test_rssi(decoder, -40);
+    for(uint32_t i = 0; i < 200; i++) {
+        const bool level = i % 2 == 0;
+        uint32_t duration = level ? 400 : 1200;
+        if(i % 32 == 31) duration = i == 31 ? 330000 : 360000;
+        decoder->protocol->decoder->feed(decoder, level, duration);
+    }
+    subghz_bin_raw_test_rssi(decoder, -100);
+    decoder->protocol->decoder->free(decoder);
+
+    mu_assert_int_eq(0, nothing_before_gap);
+    mu_assert_int_eq(1, found);
+}
+
 MU_TEST_SUITE(subghz) {
     subghz_test_init();
     MU_RUN_TEST(subghz_keystore_test);
@@ -1338,6 +1441,7 @@ MU_TEST_SUITE(subghz) {
     MU_RUN_TEST(subghz_decoder_smc5326_test);
     MU_RUN_TEST(subghz_decoder_holtek_ht12x_test);
     MU_RUN_TEST(subghz_decoder_dooya_test);
+    MU_RUN_TEST(subghz_decoder_aok_test);
     MU_RUN_TEST(subghz_decoder_alutech_at_4n_test);
     MU_RUN_TEST(subghz_decoder_nice_one_test);
     MU_RUN_TEST(subghz_decoder_kinggates_stylo4k_test);
@@ -1356,6 +1460,8 @@ MU_TEST_SUITE(subghz) {
 
     MU_RUN_TEST(subghz_encoder_princeton_test);
     MU_RUN_TEST(subghz_encoder_came_test);
+    MU_RUN_TEST(subghz_encoder_proteco_test);
+    MU_RUN_TEST(subghz_encoder_proteco_edit_button_test);
     MU_RUN_TEST(subghz_encoder_came_twee_test);
     MU_RUN_TEST(subghz_encoder_gate_tx_test);
     MU_RUN_TEST(subghz_encoder_nice_flo_test);
@@ -1379,6 +1485,7 @@ MU_TEST_SUITE(subghz) {
     MU_RUN_TEST(subghz_encoder_smc5326_test);
     MU_RUN_TEST(subghz_encoder_holtek_ht12x_test);
     MU_RUN_TEST(subghz_encoder_dooya_test);
+    MU_RUN_TEST(subghz_encoder_aok_test);
     MU_RUN_TEST(subghz_encoder_mastercode_test);
     MU_RUN_TEST(subghz_encoder_dickert_test);
     MU_RUN_TEST(subghz_encoder_feron_test);
@@ -1395,6 +1502,7 @@ MU_TEST_SUITE(subghz) {
 
     MU_RUN_TEST(subghz_keeloq_manufacture_name_lifetime_test);
     MU_RUN_TEST(subghz_random_test);
+    MU_RUN_TEST(subghz_bin_raw_uneven_gaps_test);
     subghz_test_deinit();
 }
 
