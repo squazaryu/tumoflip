@@ -195,7 +195,7 @@ rollback rules, checksums, and catalog baseline policy.
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
 | **Stable** | `t-flppr-fw-013` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-013-005` | Tumoflip-branded update progress screen; Dev013-004 base (Sub-GHz Ignore List API, WarDriving 0.2); API `88.30` | [Dev notes](docs/releases/t-dev-013-005.md) |
+| **Dev** | `t-dev-013-006` | Sub-GHz safety/data-loss fixes from Unleashed (#1456, #1460, #1458), #1451, #1450 A-OK, #1454; Dev013-005 base; API `88.30` | [Dev notes](docs/releases/t-dev-013-006.md) |
 
 Stable 013 promotes the working Dev 012-016 line: Main Menu settings with the
 local Tumoflip layout, Filter Scout 1.7, iButton RW1990 low-power write, Read
@@ -292,7 +292,7 @@ Download the update package from the
 the normal qFlipper or Flipper SD-card update flow. The selected build artifact is:
 
 ```text
-flipper-z-f7-update-t-dev-013-005.tgz
+flipper-z-f7-update-t-dev-013-006.tgz
 ```
 
 ## Compatibility notes
