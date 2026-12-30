@@ -10,6 +10,7 @@
 #include <lib/subghz/blocks/generic_i.h>
 #include <lib/subghz/protocols/protocol_items.h>
 #include <lib/subghz/protocols/bin_raw.h>
+#include <lib/subghz/protocols/proteco.h>
 #include <lib/subghz/protocols/faac_slh.h>
 #include <lib/subghz/protocols/keeloq_common.h>
 #include <lib/subghz/protocols/kia_v1.h>
