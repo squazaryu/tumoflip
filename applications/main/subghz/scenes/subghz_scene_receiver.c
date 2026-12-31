@@ -386,6 +386,30 @@ void subghz_scene_receiver_on_enter(void* context) {
     view_dispatcher_switch_to_view(subghz->view_dispatcher, SubGhzViewIdReceiver);
 }
 
+static void subghz_scene_receiver_delete_held(SubGhz* subghz) {
+    uint16_t idx;
+    furi_mutex_acquire(subghz->history_mutex, FuriWaitForever);
+    if(subghz_view_receiver_take_held(subghz->subghz_receiver, &idx)) {
+        // Only lift the idle a full history left behind: a signal that landed since the last
+        // tick is still in RxDone, waiting for its beep
+        if(subghz->state_notifications == SubGhzNotificationStateIDLE) {
+            subghz->state_notifications = SubGhzNotificationStateRx;
+        }
+        subghz_view_receiver_disable_draw_callback(subghz->subghz_receiver);
+
+        subghz_history_delete_item(subghz->history, idx);
+        subghz_view_receiver_delete_item(subghz->subghz_receiver, idx);
+        subghz_view_receiver_enable_draw_callback(subghz->subghz_receiver);
+
+        subghz_scene_receiver_update_statusbar(subghz);
+        subghz->idx_menu_chosen = subghz_view_receiver_get_idx_menu(subghz->subghz_receiver);
+        if(subghz_history_get_last_index(subghz->history) == 0) {
+            subghz_rx_key_state_set(subghz, SubGhzRxKeyStateStart);
+        }
+    }
+    furi_mutex_release(subghz->history_mutex);
+}
+
 bool subghz_scene_receiver_on_event(void* context, SceneManagerEvent event) {
     SubGhz* subghz = context;
     bool consumed = false;
@@ -429,24 +453,6 @@ bool subghz_scene_receiver_on_event(void* context, SceneManagerEvent event) {
             subghz->history_item_open = subghz->idx_menu_chosen <
                                         subghz_history_get_item(subghz->history);
             scene_manager_next_scene(subghz->scene_manager, SubGhzSceneIgnoreList);
-            consumed = true;
-            break;
-        case SubGhzCustomEventViewReceiverDeleteItem:
-            subghz->state_notifications = SubGhzNotificationStateRx;
-
-            subghz_view_receiver_disable_draw_callback(subghz->subghz_receiver);
-
-            subghz_history_delete_item(subghz->history, subghz->idx_menu_chosen);
-            subghz_view_receiver_delete_item(
-                subghz->subghz_receiver,
-                subghz_view_receiver_get_idx_menu(subghz->subghz_receiver));
-            subghz_view_receiver_enable_draw_callback(subghz->subghz_receiver);
-
-            subghz_scene_receiver_update_statusbar(subghz);
-            subghz->idx_menu_chosen = subghz_view_receiver_get_idx_menu(subghz->subghz_receiver);
-            if(subghz_history_get_last_index(subghz->history) == 0) {
-                subghz_rx_key_state_set(subghz, SubGhzRxKeyStateStart);
-            }
             consumed = true;
             break;
         case SubGhzCustomEventViewReceiverToggleDiversity: {
@@ -516,6 +522,7 @@ bool subghz_scene_receiver_on_event(void* context, SceneManagerEvent event) {
             subghz->threshold_rssi, subghz_txrx_radio_device_get_rssi(subghz->txrx));
 
         subghz_receiver_rssi(subghz->subghz_receiver, ret_rssi.rssi);
+        subghz_scene_receiver_delete_held(subghz);
         // Fed with BinRAW off, it would take the capture buffers
         if(READ_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW)) {
             subghz_protocol_decoder_bin_raw_data_input_rssi(
