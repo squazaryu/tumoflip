@@ -95,7 +95,7 @@ typedef struct {
 } SubGhz;
 enum {SubGhzSceneStart,SubGhzSceneMoreRAW,SubGhzSceneReadRAW,SubGhzSceneDeleteRAW,
       SubGhzSceneSaveName,SubGhzSceneDecodeRAW,SubGhzViewIdMenu,
-      SubGhzCustomEventManagerNoSet,SceneManagerEventTypeCustom,
+      SubGhzCustomEventManagerNoSet,SubGhzCustomEventManagerSet,SceneManagerEventTypeCustom,
       SubGhzRxKeyStateRAWLoad,SubGhzRxKeyStateRAWMore,
       FlipperApplicationPreloadStatusSuccess,FlipperApplicationPreloadStatusApiTooNew};
 

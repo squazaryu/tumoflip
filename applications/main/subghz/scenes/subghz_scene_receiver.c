@@ -205,7 +205,13 @@ static void subghz_scene_add_to_history_callback(
             uint16_t deleted =
                 subghz_scene_receiver_delete_old_signals(subghz, decoder_base->protocol->type);
             if(deleted != 0) {
-                subghz->state_notifications = SubGhzNotificationStateRx;
+                // Only lift the idle a full history left behind. The beep plays from the scene
+                // tick, so a signal that landed less than a tick ago is still waiting on
+                // RxDone - and every repeat of its burst comes through here and deletes again,
+                // which is what used to eat it
+                if(subghz->state_notifications == SubGhzNotificationStateIDLE) {
+                    subghz->state_notifications = SubGhzNotificationStateRx;
+                }
                 idx -= deleted;
             }
         }
