@@ -12,11 +12,11 @@ class Upstream013001Tests(unittest.TestCase):
         options = (REPO_ROOT / "fbt_options.py").read_text(encoding="utf-8")
         symbols = (REPO_ROOT / "targets/f7/api_symbols.csv").read_text(encoding="utf-8")
         readme = (REPO_ROOT / "ReadMe.md").read_text(encoding="utf-8")
-        self.assertIn('DIST_SUFFIX = "t-dev-013-006"', options)
+        self.assertIn('DIST_SUFFIX = "t-dev-013-007"', options)
         self.assertIn("Version,+,88.30,,", symbols)
         self.assertIn("Firmware%20API-88.30", readme)
-        self.assertIn("t-dev-013-006", readme)
-        self.assertTrue((REPO_ROOT / "docs/releases/t-dev-013-006.md").is_file())
+        self.assertIn("t-dev-013-007", readme)
+        self.assertTrue((REPO_ROOT / "docs/releases/t-dev-013-007.md").is_file())
 
     def test_ibutton_upstream_1316_1333_ported(self) -> None:
         for path in (

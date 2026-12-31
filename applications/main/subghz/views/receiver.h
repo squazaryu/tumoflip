@@ -42,7 +42,8 @@ void subghz_view_receiver_add_data_statusbar(
     const char* preset_str,
     const char* history_stat_str,
     bool hopping_enabled,
-    bool bin_raw_enabled);
+    bool bin_raw_enabled,
+    bool delete_old_enabled);
 
 void subghz_view_receiver_set_radio_device_type(
     SubGhzViewReceiver* subghz_receiver,
@@ -81,4 +82,5 @@ void subghz_view_receiver_enable_draw_callback(SubGhzViewReceiver* subghz_receiv
 
 void subghz_view_receiver_disable_draw_callback(SubGhzViewReceiver* subghz_receiver);
 
-void subghz_view_receiver_exit(void* context);
+/** Empty the menu and the status bar */
+void subghz_view_receiver_reset(SubGhzViewReceiver* subghz_receiver);

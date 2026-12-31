@@ -43,8 +43,24 @@ void subghz_blink_stop(SubGhz* subghz) {
     notification_message(subghz->notifications, &sequence_blink_stop);
 }
 
+// Deleting old signals makes room for a send as well as for a reception: the list is what
+// is holding the heap, so the oldest record goes and the send tries again. Only records
+// older than the one being sent are dropped, so it is never the one that goes, and the
+// chosen index moves down with them so it still points at the same signal
+static bool subghz_tx_make_room(SubGhz* subghz) {
+    if(!subghz->last_settings->delete_old_signals || (subghz->idx_menu_chosen == 0)) return false;
+
+    subghz_history_delete_item(subghz->history, 0);
+    subghz->idx_menu_chosen--;
+    return true;
+}
+
 bool subghz_tx_start(SubGhz* subghz, FlipperFormat* flipper_format) {
-    switch(subghz_txrx_tx_start(subghz->txrx, flipper_format)) {
+    SubGhzTxRxStartTxState state;
+    do {
+        state = subghz_txrx_tx_start(subghz->txrx, flipper_format);
+    } while((state == SubGhzTxRxStartTxStateErrorNoMemory) && subghz_tx_make_room(subghz));
+    switch(state) {
     case SubGhzTxRxStartTxStateErrorParserOthers:
         dialog_message_show_storage_error(
             subghz->dialogs, "Error in protocol\nparameters\ndescription");
@@ -57,6 +73,10 @@ bool subghz_tx_start(SubGhz* subghz, FlipperFormat* flipper_format) {
             subghz->dialogs,
             subghz_capability_error_text(subghz_txrx_get_last_validation(subghz->txrx)));
         break;
+    case SubGhzTxRxStartTxStateErrorNoMemory:
+        notification_message(subghz->notifications, &sequence_error);
+        subghz_dialog_message_no_memory(subghz);
+        break;
 
     case SubGhzTxRxStartTxStateOk:
         return true;
@@ -65,6 +85,21 @@ bool subghz_tx_start(SubGhz* subghz, FlipperFormat* flipper_format) {
         break;
     }
     return false;
+}
+
+void subghz_dialog_message_no_memory(SubGhz* subghz) {
+    DialogMessage* message = dialog_message_alloc();
+    dialog_message_set_header(message, "Not enough memory", 63, 3, AlignCenter, AlignTop);
+    dialog_message_set_text(
+        message,
+        "Signal can only\nbe saved.\nDelete signals\nto send it.",
+        0,
+        17,
+        AlignLeft,
+        AlignTop);
+    dialog_message_set_icon(message, &I_WarningDolphinFlip_45x42, 83, 22);
+    dialog_message_show(subghz->dialogs, message);
+    dialog_message_free(message);
 }
 
 void subghz_dialog_message_freq_error(SubGhz* subghz, bool only_rx) {
@@ -461,7 +496,8 @@ void subghz_file_name_clear(SubGhz* subghz) {
 }
 
 bool subghz_path_is_file(FuriString* path) {
-    return furi_string_end_with(path, SUBGHZ_APP_FILENAME_EXTENSION);
+    // The file browser also lists .SUB
+    return furi_string_end_withi(path, SUBGHZ_APP_FILENAME_EXTENSION);
 }
 
 void subghz_lock(SubGhz* subghz) {
