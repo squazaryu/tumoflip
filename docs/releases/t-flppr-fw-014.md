@@ -54,5 +54,22 @@ existing user files are not deleted by the updater.
 
 ## Verification
 
-- Firmware build and validation are recorded after release publication.
+- Build identity: `2a175e5734d630c769a522f21f9adaf84dd85c51` (tag `v1.0.14`, clean tree).
+- Release workflow **53290574333** passed and published the six firmware assets
+  (GitHub release id `507543116`).
+- Public assets verified: DFU `90fea41d...`, SDK `d2300956...`, update
+  `1ac66bcf...`, manifest `0e57fc4ad43144ec89d65150acd2040b3801b0511e6a15b57144ac5c5127c4f0`,
+  ZIP `0e35d137eb9455441df291f750b3464485f1fd34ca229ffbb7d1b3e13128ad8d`.
+- Host suite: **1567 tests OK** (1 skipped); clean validation: C2 gap 4096,
+  section gap 4240, DFU gap 3931, updater 116473, API `88.31`.
+- Matching catalog: **FW Packages Stable011** release id `507547805`, manifest
+  release id `ab2112a1bddbd4d9dddff2146c66ca8e5e40f32f0ffe60deb2a13529e024f574`,
+  control-plane activation commit `7834e4c703545cfe1ca107d2aa6bc2f969454063`;
+  147 files (145 native plus two preserved dictionaries), 34 cleanup rules.
+- Device installation: verified on Flipper — `t-flppr-fw-014` (`2a175e57`,
+  dirty=false, API 88.31), `fw-packages-stable-011`, 147/147 MD5 OK,
+  cleanup legacy 0, `loader diag code=none`, `tumocrash none`.
 - Hardware-dependent checks remain the responsibility of the device operator.
+  Unprotect confirmation and BLE transfer start (TumoCompanion), RW1990.1/blank
+  writing, NFC card/emulation cases, hold-Right delete and Remote Analyzer save
+  are not marked passed by CI.
