@@ -174,7 +174,7 @@ static bool bt_keys_storage_validate_file(
     } else if(version > BT_KEYS_STORAGE_VERSION) {
         FURI_LOG_E(
             TAG,
-            "File version %d > supported %d",
+            "Version %d > %d",
             version,
             BT_KEYS_STORAGE_VERSION);
         return false;

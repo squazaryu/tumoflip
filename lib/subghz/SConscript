@@ -39,6 +39,18 @@ libenv.ApplyLibFlags()
 
 sources = libenv.GlobRecursive("*.c*")
 
+# Sub-GHz protocol decoders carry hundreds of release-mode error-log strings.
+# Compile only those units with error logs elided so the resident image keeps
+# the 4096-byte C2 reserve; external protocol packs still use FAP log paths.
+protocol_env = libenv.Clone()
+protocol_env.Append(CPPDEFINES=["TUMOFLIP_QUIET_ERROR_LOGS"])
+sources = [
+    protocol_env.Object(source)
+    if "/protocols/" in str(source).replace("\\", "/")
+    else source
+    for source in sources
+]
+
 lib = libenv.StaticLibrary("${FW_LIB_NAME}", sources)
 libenv.Install("${LIB_DIST_DIR}", lib)
 Return("lib")

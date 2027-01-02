@@ -652,7 +652,7 @@ static const LFRFIDHitagSPlugin* lfrfid_worker_load_hitags_plugin(
 
     const LFRFIDHitagSPlugin* plugin = plugin_manager_get_ep(manager, 0);
     if(!plugin || !plugin->read_uid || !plugin->write) {
-        FURI_LOG_E(TAG, "Hitag S plugin has an invalid descriptor");
+        FURI_LOG_E(TAG, "Bad Hitag S plugin");
         plugin_manager_free(manager);
         return NULL;
     }

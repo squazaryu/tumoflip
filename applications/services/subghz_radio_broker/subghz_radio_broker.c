@@ -129,7 +129,7 @@ bool subghz_radio_broker_external_power_on(
     subghz_radio_broker_set_state_locked(
         broker, powered ? SubGhzRadioBrokerStateExternalPowerOn : SubGhzRadioBrokerStateError);
     furi_mutex_release(broker->state_mutex);
-    if(!powered) FURI_LOG_E(TAG, "External radio power is unavailable");
+    if(!powered) FURI_LOG_E(TAG, "External radio power off");
     return powered;
 }
 

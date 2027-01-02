@@ -8,7 +8,7 @@
 
 [![Stable release](https://img.shields.io/github/v/release/squazaryu/tumoflip?label=stable&color=brightgreen)](https://github.com/squazaryu/tumoflip/releases/latest)
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/squazaryu/tumoflip/release.yml?branch=main&label=build)](https://github.com/squazaryu/tumoflip/actions/workflows/release.yml)
-![Firmware API](https://img.shields.io/badge/Firmware%20API-88.31-8b5cf6)
+![Firmware API](https://img.shields.io/badge/Firmware%20API-88.32-8b5cf6)
 ![Target](https://img.shields.io/badge/Target-Flipper%20Zero%20F7-f97316)
 [![License](https://img.shields.io/badge/License-GPLv3-2563eb)](LICENSE)
 
@@ -195,7 +195,7 @@ rollback rules, checksums, and catalog baseline policy.
 | Channel | Identity | Intended use | Where to get it |
 | --- | --- | --- | --- |
 | **Stable** | `t-flppr-fw-013` | Daily use and repeatable installations | [Latest release](https://github.com/squazaryu/tumoflip/releases/latest) |
-| **Dev** | `t-dev-013-009` | Unleashed 0.9.9 remainder: Desktop TV fallback + 3 animations, Remote Analyzer with `.sub` save, public decoder type API; API `88.31` | [Dev notes](docs/releases/t-dev-013-009.md) |
+| **Dev** | `t-dev-013-010` | Upstream T5577 library/API from Unleashed 0.9.9 line: read/detect, block bitstream, dump file format and password restore helpers; API `88.32` | [Dev notes](docs/releases/t-dev-013-010.md) |
 
 Stable 013 promotes the working Dev 012-016 line: Main Menu settings with the
 local Tumoflip layout, Filter Scout 1.7, iButton RW1990 low-power write, Read
@@ -292,7 +292,7 @@ Download the update package from the
 the normal qFlipper or Flipper SD-card update flow. The selected build artifact is:
 
 ```text
-flipper-z-f7-update-t-dev-013-009.tgz
+flipper-z-f7-update-t-dev-013-010.tgz
 ```
 
 ## Compatibility notes
