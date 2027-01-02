@@ -200,6 +200,17 @@ bool furi_log_level_from_string(const char* str, FuriLogLevel* level);
 #define FURI_LOG_RAW_T(format, ...)
 #endif
 
+#if defined(LOGS_RELEASE_BUILD) && !defined(LOGS_DEBUG_BUILD) && !defined(FAP_VERSION) && \
+    defined(TUMOFLIP_QUIET_ERROR_LOGS)
+// Sub-GHz protocol decoders: compile out error-log format strings and call
+// sites from the resident image to retain the C2 flash reserve. External FAPs
+// (FAP_VERSION) and the other services keep their error logs.
+#undef FURI_LOG_E
+#undef FURI_LOG_RAW_E
+#define FURI_LOG_E(tag, format, ...) do { if(0) furi_log_print_error(tag, format, ##__VA_ARGS__); } while(0)
+#define FURI_LOG_RAW_E(format, ...) do { if(0) furi_log_print_raw_format(FuriLogLevelError, format, ##__VA_ARGS__); } while(0)
+#endif
+
 #ifdef __cplusplus
 }
 #endif

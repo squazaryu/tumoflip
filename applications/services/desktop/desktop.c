@@ -566,7 +566,7 @@ int32_t desktop_srv(void* p) {
     if(!furi_hal_crypto_enclave_verify(&keys_total, &keys_valid)) {
         FURI_LOG_E(
             TAG,
-            "Enclave fail: total %hhu valid %hhu",
+            "Enclave %hhu/%hhu",
             keys_total,
             keys_valid);
 

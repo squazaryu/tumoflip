@@ -959,7 +959,7 @@ static bool animation_manager_switch_to_one_shot_view(AnimationManager* animatio
     const Icon* icon = &animation_storage_get_bubble_animation(levelup)->icon_animation;
     if((icon->frame_count < 2) || !icon->frame_rate || !icon->width ||
        (icon->width > GUI_DISPLAY_WIDTH) || !icon->height || (icon->height > GUI_DISPLAY_HEIGHT)) {
-        FURI_LOG_E(TAG, "Invalid '%s' animation, skipping it", name);
+        FURI_LOG_E(TAG, "Bad animation '%s'", name);
         animation_storage_free_storage_animation(&levelup);
         return false;
     }
