@@ -73,6 +73,13 @@ SubGhzProtocolStatus subghz_protocol_decoder_base_deserialize(
  */
 uint8_t subghz_protocol_decoder_base_get_hash_data(SubGhzProtocolDecoderBase* decoder_base);
 
+/**
+ * Getting the type of the last decoded signal.
+ * @param decoder_base Pointer to a SubGhzProtocolDecoderBase instance
+ * @return SubGhzProtocolType
+ */
+SubGhzProtocolType subghz_protocol_decoder_base_get_type(SubGhzProtocolDecoderBase* decoder_base);
+
 // Encoder Base
 typedef struct SubGhzProtocolEncoderBase SubGhzProtocolEncoderBase;
 

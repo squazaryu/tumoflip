@@ -120,6 +120,7 @@ def prepare_package_tree(root: Path) -> tuple[Path, Path, Path]:
         "apps/Bluetooth/claude_buddy.fap",
         "apps/Bluetooth/flipper_companion.fap",
         "apps/Sub-GHz/subghz_wardriving.fap",
+        "apps/Sub-GHz/remote_analyzer.fap",
         "apps/Tools/ai_dashboard.fap",
         "apps/Tools/clock.fap",
         "apps/Tools/flipper_relay.fap",

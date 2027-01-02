@@ -1016,6 +1016,7 @@ def package_entries(resources: Path) -> dict[str, list[dict[str, object]]]:
             resources / "apps/Bluetooth/claude_buddy.fap",
             resources / "apps/Bluetooth/flipper_companion.fap",
             resources / "apps/Sub-GHz/subghz_wardriving.fap",
+            resources / "apps/Sub-GHz/remote_analyzer.fap",
             resources / "apps/Tools/ai_dashboard.fap",
             resources / "apps/Tools/clock.fap",
             resources / "apps/Tools/flipper_relay.fap",
