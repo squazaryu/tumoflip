@@ -36,7 +36,7 @@ class Upstream013009Tests(unittest.TestCase):
             ROOT / "applications/system/remote_analyzer/remote_analyzer_i.h"
         ).read_text())
         symbols = (ROOT / "targets/f7/api_symbols.csv").read_text()
-        self.assertIn("Version,+,88.31,,", symbols)
+        self.assertIn("Version,+,88.32,,", symbols)
         self.assertIn("Function,+,subghz_protocol_decoder_base_get_type,", symbols)
         self.assertIn("SubGhzGetType get_type", (ROOT / "lib/subghz/types.h").read_text())
         self.assertIn(
