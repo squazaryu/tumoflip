@@ -31,6 +31,7 @@ def storage_native(program, metadata=False, manager=False):
         body += function(source, 'void animation_storage_cache_animation(')
         body += function(source, 'const BubbleAnimation*\n    animation_storage_get_bubble_animation(')
         manager_source = (ROOT / 'applications/services/desktop/animations/animation_manager.c').read_text()
+        body += 'static void animation_manager_prune_builtin_tv(AnimationManager*m,StorageAnimationList_t*l,const DolphinStats*s,bool p){(void)m;(void)l;(void)s;(void)p;}\n'
         body += function(manager_source, 'static StorageAnimation*\n    animation_manager_select_idle_animation(AnimationManager* animation_manager) {')
     body += '\n#undef malloc\n#undef calloc\n#undef free\n' + program
     native(body, storage=True)

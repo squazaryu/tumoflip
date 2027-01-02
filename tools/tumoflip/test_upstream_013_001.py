@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contracts for Dev 013-006: Unleashed 1326-1377 port, API 88.30."""
+"""Contracts for Dev 013-006: Unleashed 1326-1377 port, API 88.31."""
 
 import unittest
 from pathlib import Path
@@ -12,11 +12,11 @@ class Upstream013001Tests(unittest.TestCase):
         options = (REPO_ROOT / "fbt_options.py").read_text(encoding="utf-8")
         symbols = (REPO_ROOT / "targets/f7/api_symbols.csv").read_text(encoding="utf-8")
         readme = (REPO_ROOT / "ReadMe.md").read_text(encoding="utf-8")
-        self.assertIn('DIST_SUFFIX = "t-dev-013-008"', options)
-        self.assertIn("Version,+,88.30,,", symbols)
-        self.assertIn("Firmware%20API-88.30", readme)
-        self.assertIn("t-dev-013-008", readme)
-        self.assertTrue((REPO_ROOT / "docs/releases/t-dev-013-008.md").is_file())
+        self.assertIn('DIST_SUFFIX = "t-dev-013-009"', options)
+        self.assertIn("Version,+,88.31,,", symbols)
+        self.assertIn("Firmware%20API-88.31", readme)
+        self.assertIn("t-dev-013-009", readme)
+        self.assertTrue((REPO_ROOT / "docs/releases/t-dev-013-009.md").is_file())
 
     def test_ibutton_upstream_1316_1333_ported(self) -> None:
         for path in (
