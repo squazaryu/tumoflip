@@ -12,6 +12,7 @@ void subghz_scene_start_submenu_callback(void* context, uint32_t index) {
 void subghz_scene_start_on_enter(void* context) {
     SubGhz* subghz = context;
     subghz_add_manually_plugin_unload(subghz);
+    subghz->history_item_open = false;
     subghz_txrx_radio_device_poll_reacquire(subghz->txrx);
     if(subghz->state_notifications == SubGhzNotificationStateStarting) {
         subghz->state_notifications = SubGhzNotificationStateIDLE;
@@ -43,6 +44,12 @@ void subghz_scene_start_on_enter(void* context) {
         subghz->submenu,
         "Frequency Analyzer",
         SubmenuIndexFrequencyAnalyzer,
+        subghz_scene_start_submenu_callback,
+        subghz);
+    submenu_add_item(
+        subghz->submenu,
+        "Ignore List",
+        SubmenuIndexIgnoreList,
         subghz_scene_start_submenu_callback,
         subghz);
     submenu_add_item(
@@ -108,6 +115,11 @@ bool subghz_scene_start_on_event(void* context, SceneManagerEvent event) {
                 subghz->scene_manager, SubGhzSceneStart, SubmenuIndexFrequencyAnalyzer);
             scene_manager_next_scene(subghz->scene_manager, SubGhzSceneFrequencyAnalyzer);
             dolphin_deed(DolphinDeedSubGhzFrequencyAnalyzer);
+            return true;
+        } else if(event.event == SubmenuIndexIgnoreList) {
+            scene_manager_set_scene_state(
+                subghz->scene_manager, SubGhzSceneStart, SubmenuIndexIgnoreList);
+            scene_manager_next_scene(subghz->scene_manager, SubGhzSceneIgnoreList);
             return true;
         } else if(event.event == SubmenuIndexExtSettings) {
             scene_manager_set_scene_state(

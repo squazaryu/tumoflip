@@ -12,10 +12,12 @@ class ReceiveLabelsTests(unittest.TestCase):
         for relative in ("applications/main/subghz/scenes/subghz_scene_receiver.c",
                          "applications_user/arf_subghz_full/scenes/subghz_scene_receiver.c"):
             source = (ROOT / relative).read_text()
-            start = source.index("if(subghz_history_get_last_index(subghz->history) >= 54) {")
-            end = source.index("subghz_view_receiver_disable_draw_callback", start)
-            branch = source[start:end] + "}\n"
-            native(r'''
+            old_branch = "if(subghz_history_get_last_index(subghz->history) >= 54) {"
+            if old_branch in source:
+                start = source.index(old_branch)
+                end = source.index("subghz_view_receiver_disable_draw_callback", start)
+                branch = source[start:end] + "}\n"
+                native(r'''
 #include <assert.h>
 enum{SubGhzNotificationStateIDLE,SubGhzNotificationStateRx,SubGhzNotificationStateRxDone,SubGhzNotificationStateTxWait};
 typedef struct{void*history;unsigned state_notifications;}SubGhz;
@@ -33,6 +35,32 @@ int main(void){
  return 0;
 }
 ''')
+            else:
+                anchor = source.index("const bool ring =")
+                start = source.index("if(deleted != 0) {", anchor)
+                end = source.index("idx -= deleted;", start) + len("idx -= deleted;")
+                branch = source[start:end] + "\n            }\n"
+                native(r'''
+#include <assert.h>
+#include <stdint.h>
+enum{SubGhzNotificationStateIDLE,SubGhzNotificationStateRx,SubGhzNotificationStateRxDone,SubGhzNotificationStateTxWait};
+typedef struct{void*history;unsigned state_notifications;}SubGhz;
+static unsigned deleted=1;
+static void prune(SubGhz*subghz){
+ uint16_t idx=5;
+''' + branch + r'''
+ assert(idx == 5 - deleted);
+}
+int main(void){
+ for(unsigned state=0;state<4;state++){
+  deleted=1;SubGhz g={.state_notifications=state};prune(&g);
+  assert(g.state_notifications==(state==SubGhzNotificationStateIDLE?SubGhzNotificationStateRx:state));
+ }
+ deleted=0;SubGhz g={.state_notifications=SubGhzNotificationStateRxDone};prune(&g);
+ assert(g.state_notifications==SubGhzNotificationStateRxDone);
+ return 0;
+}
+''')
 
     def test_labels_follow_valid_saved_variants_without_changing_protocol_identity(self):
         path = ROOT / "lib/subghz/protocols/history_name.h"
@@ -47,6 +75,7 @@ int main(void){
 #include <stdio.h>
 #include <stdarg.h>
 #define KEELOQ_TE_FAST 200u
+#define SUBGHZ_PROTOCOL_HCS362_NAME "HCS362"
 typedef struct{char text[64];}FuriString;
 typedef struct{unsigned bits,no_ic;const char*manufacturer;bool ic,has_no_ic,bad_rewind;}FlipperFormat;
 static const char*furi_string_get_cstr(FuriString*s){return s->text;}

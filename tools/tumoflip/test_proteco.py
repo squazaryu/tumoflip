@@ -96,13 +96,16 @@ int main(void){
             'subghz_protocol_encoder_proteco_deserialize'))
         native(context(source)+r'''
 typedef enum {SubGhzProtocolStatusError=-1,SubGhzProtocolStatusOk,
- SubGhzProtocolStatusErrorEncoderGetUpload,SubGhzProtocolStatusErrorParserOthers} SubGhzProtocolStatus;
+ SubGhzProtocolStatusErrorEncoderGetUpload,SubGhzProtocolStatusErrorParserOthers,
+ SubGhzProtocolStatusErrorParserKey=-8} SubGhzProtocolStatus;
 typedef struct {unsigned bits,rewinds,fail_at;uint64_t key;uint32_t te,repeat;bool optional;} FlipperFormat;
 static SubGhzProtocolStatus subghz_block_generic_deserialize_check_count_bit(SubGhzBlockGeneric* g,FlipperFormat* f,unsigned bits){
  assert(bits==24);g->data=f->key;g->data_count_bit=f->bits;return SubGhzProtocolStatusOk;}
 static bool flipper_format_rewind(FlipperFormat* f){return ++f->rewinds!=f->fail_at;}
 static bool flipper_format_read_uint32(FlipperFormat* f,const char* name,uint32_t* out,unsigned n){
  assert(n==1);*out=!strcmp(name,"TE")?f->te:f->repeat;return f->optional;}
+static bool flipper_format_update_hex(FlipperFormat* f,const char* name,const uint8_t* data,uint16_t size){
+ assert(!strcmp(name,"Key") && size==8);memcpy(&f->key,data,8);return true;}
 ''' +actual+r'''
 int main(void){(void)received;(void)expected;LevelDuration samples[50];
  SubGhzProtocolEncoderProteco e={.encoder={.upload=samples,.size_upload=50}};

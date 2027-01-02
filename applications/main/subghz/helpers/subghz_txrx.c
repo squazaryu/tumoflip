@@ -6,10 +6,15 @@
 #include <applications/drivers/subghz/cc1101_ext/cc1101_ext_interconnect.h>
 #include <lib/subghz/devices/cc1101_int/cc1101_int_interconnect.h>
 #include <lib/subghz/blocks/custom_btn.h>
+#include <lib/subghz/blocks/generic.h>
 #include <lib/subghz/subghz_hopper_plan.h>
 #include <lib/subghz/subghz_preset_modulation.h>
 #include <lib/subghz/subghz_rx_profiles.h>
 #include <lib/subghz/subghz_worker_i.h>
+#include <lib/subghz/protocols/bin_raw.h>
+#include <lib/subghz/protocols/keeloq.h>
+#include <lib/subghz/protocols/hormann.h>
+#include <lib/subghz/protocols/came_twee.h>
 
 #define TAG "SubGhzTxRx"
 
@@ -29,6 +34,94 @@ static void subghz_txrx_add_air_time(SubGhzTxRx* instance, uint32_t duration) {
     furi_check(furi_mutex_acquire(instance->air_time_mutex, FuriWaitForever) == FuriStatusOk);
     instance->air_time_us += duration;
     furi_mutex_release(instance->air_time_mutex);
+}
+
+// Free block a send needs once the encoder is allocated: the driver's buffer, the same size for
+// the external module, and a name the encoder may keep. All else it reads is freed by then
+#define SUBGHZ_TX_RADIO_BLOCK (FURI_HAL_SUBGHZ_ASYNC_TX_BUFFER_FULL * sizeof(uint32_t) + 64)
+
+// An upload buffer has to come out of one block, and the five below are the only ones that
+// need more than the default. RAW only gets the default: it takes its buffers later, when it
+// reads the signal
+static const struct {
+    const char* name;
+    uint16_t block;
+} subghz_txrx_tx_block_table[] = {
+    {SUBGHZ_PROTOCOL_NICE_FLOR_S_NAME, 15360}, // 3648 timings, an O-Code cert press
+    {SUBGHZ_PROTOCOL_BIN_RAW_NAME, SUBGHZ_PROTOCOL_BIN_RAW_TX_BLOCK}, // 2560 timings and data
+    {SUBGHZ_PROTOCOL_KEELOQ_NAME, 8192}, // 1872 timings, a counter mode resync pack
+    {SUBGHZ_PROTOCOL_HORMANN_HSM_NAME, 8192}, // 1850 timings
+    {SUBGHZ_PROTOCOL_CAME_TWEE_NAME, 6656}, // 1536 timings
+};
+
+size_t subghz_txrx_tx_block_need(const char* protocol) {
+    if(protocol != NULL) {
+        for(size_t i = 0; i < COUNT_OF(subghz_txrx_tx_block_table); i++) {
+            if(strcmp(protocol, subghz_txrx_tx_block_table[i].name) == 0) {
+                return subghz_txrx_tx_block_table[i].block;
+            }
+        }
+    }
+    return SUBGHZ_TX_MIN_FREE_BLOCK_DEFAULT;
+}
+
+// An encoder wants its upload buffer in one piece, and a heap the history has cut into
+// small pieces has none to give. So one block is held, sized to the widest protocol the
+// history actually holds - a KeeLoq only session does not pay for Nice FloR-S - and handed
+// back at send time, the only moment it is needed
+static void* subghz_txrx_tx_block = NULL;
+static size_t subghz_txrx_tx_block_held = 0;
+static size_t subghz_txrx_tx_block_wanted = 0;
+
+void subghz_txrx_tx_block_drop(void) {
+    free(subghz_txrx_tx_block);
+    subghz_txrx_tx_block = NULL;
+    subghz_txrx_tx_block_held = 0;
+}
+
+// The largest free block is reported with the allocator header counted in, and a request
+// spends that header too, so the slack has to be what the header actually costs and
+// no more: asking for more than that fails to take back the very block just freed
+bool subghz_txrx_tx_memory_available(size_t need) {
+    return memmgr_heap_get_max_free_block() >= need + 8;
+}
+
+static bool subghz_txrx_tx_block_take(size_t need) {
+    if((need == 0) || (subghz_txrx_tx_block != NULL)) return true;
+    if(!subghz_txrx_tx_memory_available(need)) return false;
+    subghz_txrx_tx_block = malloc(need);
+    subghz_txrx_tx_block_held = need;
+    return true;
+}
+
+void subghz_txrx_tx_block_take_back(void) {
+    if(memmgr_get_free_heap() < subghz_txrx_tx_block_wanted + SUBGHZ_TX_BLOCK_LEAVE) return;
+    subghz_txrx_tx_block_take(subghz_txrx_tx_block_wanted);
+}
+
+size_t subghz_txrx_tx_block_size(void) {
+    return subghz_txrx_tx_block_held;
+}
+
+void subghz_txrx_tx_block_shrink(size_t need) {
+    subghz_txrx_tx_block_wanted = MIN(subghz_txrx_tx_block_wanted, need);
+    if(need < subghz_txrx_tx_block_held) subghz_txrx_tx_block_reserve(need);
+}
+
+bool subghz_txrx_tx_block_reserve(size_t need) {
+    if(subghz_txrx_tx_block_held == need) {
+        subghz_txrx_tx_block_wanted = need;
+        return true;
+    }
+    const size_t previous = subghz_txrx_tx_block_held;
+    subghz_txrx_tx_block_drop();
+    if(subghz_txrx_tx_block_take(need)) {
+        subghz_txrx_tx_block_wanted = need;
+        return true;
+    }
+    // Growing failed, so put back what was there rather than leave the history unguarded
+    subghz_txrx_tx_block_take(previous);
+    return false;
 }
 
 static void subghz_txrx_worker_pair_callback(void* context, bool level, uint32_t duration) {
@@ -155,6 +248,7 @@ SubGhzTxRx* subghz_txrx_alloc(SubGhzProtocolPackGroup protocol_pack_group) {
     instance->radio_broker = furi_record_open(RECORD_SUBGHZ_RADIO_BROKER);
     furi_check(subghz_radio_broker_acquire(
         instance->radio_broker, "system_subghz", FuriWaitForever, &instance->radio_lease));
+    subghz_txrx_tx_block_reserve(SUBGHZ_TX_MIN_FREE_BLOCK_DEFAULT);
     instance->setting = subghz_setting_alloc();
     subghz_setting_load(instance->setting, EXT_PATH("subghz/assets/setting_user"));
     instance->rx_profile_preset_owned = subghz_rx_profiles_init(instance->setting);
@@ -270,6 +364,8 @@ void subghz_txrx_free(SubGhzTxRx* instance) {
 
     subghz_txrx_stop(instance);
     subghz_txrx_radio_state(instance, SubGhzRadioBrokerStateCleaningUp);
+    subghz_txrx_tx_block_wanted = 0;
+    subghz_txrx_tx_block_drop();
     if(instance->radio_device_type != SubGhzRadioDeviceTypeInternal) {
         subghz_txrx_radio_device_power_off(instance);
         subghz_devices_end(instance->radio_device);
@@ -581,13 +677,34 @@ SubGhzTxRxStartTxState subghz_txrx_tx_start(SubGhzTxRx* instance, FlipperFormat*
             FURI_LOG_E(TAG, "Missing Protocol");
             break;
         }
+        SubGhzRadioPreset* preset = instance->preset;
+        // Asked first: nobody may delete signals or move a rolling counter for a send that is
+        // refused anyway. The driver of the external module does not block any frequency
+        if((instance->radio_device_type == SubGhzRadioDeviceTypeInternal) && preset->frequency &&
+           !furi_hal_subghz_is_tx_allowed(preset->frequency)) {
+            FURI_LOG_E(TAG, "Only Rx");
+            ret = SubGhzTxRxStartTxStateErrorOnlyRx;
+            break;
+        }
+        // Hand the held block back so the encoder can take it, and measure after that: together
+        // with free heap next to it, it can serve a wider protocol than it was held for
+        subghz_txrx_tx_block_drop();
         ret = SubGhzTxRxStartTxStateOk;
 
-        SubGhzRadioPreset* preset = instance->preset;
-        instance->transmitter =
-            subghz_transmitter_alloc_init(instance->environment, furi_string_get_cstr(temp_str));
+        bool fits = subghz_txrx_tx_memory_available(
+            subghz_txrx_tx_block_need(furi_string_get_cstr(temp_str)));
+        if(fits) {
+            instance->transmitter = subghz_transmitter_alloc_init(
+                instance->environment, furi_string_get_cstr(temp_str));
+            // The radio is asked for before the encoder reads the signal, as that can move a
+            // rolling counter. KeeLoq and Alutech packs grow their buffer only after this
+            fits = subghz_txrx_tx_memory_available(SUBGHZ_TX_RADIO_BLOCK);
+        }
 
-        if(instance->transmitter) {
+        if(!fits) {
+            FURI_LOG_E(TAG, "Not enough free heap");
+            ret = SubGhzTxRxStartTxStateErrorNoMemory;
+        } else if(instance->transmitter) {
             const SubGhzProtocolEncoderBase* encoder =
                 subghz_transmitter_get_protocol_instance(instance->transmitter);
             instance->last_validation = subghz_radio_broker_validate_protocol(
@@ -604,9 +721,12 @@ SubGhzTxRxStartTxState subghz_txrx_tx_start(SubGhzTxRx* instance, FlipperFormat*
             } else if(
                 subghz_transmitter_deserialize(instance->transmitter, flipper_format) ==
                 SubGhzProtocolStatusOk) {
-                uint8_t* preset_data = subghz_setting_get_preset_data_by_name(
-                    instance->setting, furi_string_get_cstr(preset->name));
-                if(preset_data) {
+                uint8_t* preset_data = NULL;
+                if(strcmp(furi_string_get_cstr(preset->name), "") != 0) {
+                    preset_data = subghz_setting_get_preset_data_by_name(
+                        instance->setting, furi_string_get_cstr(preset->name));
+                }
+                if(preset_data != NULL) {
                     subghz_txrx_begin(instance, preset_data);
                     if(preset->frequency) {
                         if(!subghz_txrx_tx(instance, preset->frequency)) {
@@ -637,11 +757,14 @@ SubGhzTxRxStartTxState subghz_txrx_tx_start(SubGhzTxRx* instance, FlipperFormat*
             ret = SubGhzTxRxStartTxStateErrorParserOthers;
         }
         if(ret != SubGhzTxRxStartTxStateOk) {
-            subghz_transmitter_free(instance->transmitter);
-            instance->transmitter = NULL;
+            if(instance->transmitter) {
+                subghz_transmitter_free(instance->transmitter);
+                instance->transmitter = NULL;
+            }
             if(instance->txrx_state != SubGhzTxRxStateIDLE) {
                 subghz_txrx_idle(instance);
             }
+            subghz_txrx_tx_block_take_back();
         }
 
     } while(false);
@@ -702,6 +825,9 @@ void subghz_txrx_rx_start(SubGhzTxRx* instance) {
     subghz_txrx_stop(instance);
     // Start a fresh asynchronous session only after every decoder is reset.
     subghz_txrx_receiver_reset(instance);
+    // A send that ended on a tight heap can leave the block untaken. Everything it used is
+    // back by now, so this is the moment to try again rather than go without it all session
+    subghz_txrx_tx_block_take_back();
     uint8_t* preset_data = subghz_setting_get_preset_data_by_name(
         subghz_txrx_get_setting(instance), furi_string_get_cstr(instance->preset->name));
     if(!preset_data) {
@@ -730,6 +856,7 @@ static void subghz_txrx_tx_stop(SubGhzTxRx* instance) {
     subghz_transmitter_stop(instance->transmitter);
     subghz_transmitter_free(instance->transmitter);
     instance->transmitter = NULL;
+    subghz_txrx_tx_block_take_back();
 
     // Persist a dynamic counter only when TX used the format bound to file_path.
     if(instance->tx_from_internal_fff &&
@@ -915,8 +1042,6 @@ void subghz_txrx_speaker_on(SubGhzTxRx* instance) {
             if(!instance->debug_pin_state) {
                 subghz_devices_set_async_mirror_pin(instance->radio_device, &gpio_speaker);
             }
-        } else {
-            instance->speaker_state = SubGhzSpeakerStateDisable;
         }
     }
 }
@@ -1312,6 +1437,9 @@ void subghz_txrx_reset_dynamic_and_custom_btns(SubGhzTxRx* instance) {
     faac_slh_reset_prog_mode();
 
     subghz_custom_btns_reset();
+
+    // A scene left with the button held gets no release, and the flag outlives the app
+    subghz_block_generic_global.endless_tx = false;
 }
 
 void subghz_txrx_receiver_reset(SubGhzTxRx* instance) {

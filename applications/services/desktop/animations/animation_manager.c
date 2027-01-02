@@ -10,7 +10,7 @@
 #include "views/bubble_animation_view.h"
 #include "views/one_shot_animation_view.h"
 #include "desktop_profile.h"
-#include "animation_storage.h"
+#include "animation_storage_i.h"
 #include "animation_manager.h"
 
 #define TAG "AnimMgr"
@@ -621,6 +621,43 @@ static StorageAnimation* animation_manager_select_weighted(
     return NULL;
 }
 
+/* Keep the built-in TV out of the draw while any SD animation fits this mood
+ * and level: it is only a fallback, not a member of the custom playlist. */
+static void animation_manager_prune_builtin_tv(
+    AnimationManager* animation_manager,
+    StorageAnimationList_t* animation_list,
+    const DolphinStats* stats,
+    bool use_profile) {
+    bool has_external = false;
+    for
+        M_EACH(item, *animation_list, StorageAnimationList_t) {
+            StorageAnimation* storage_animation = *item;
+            if(!storage_animation->external) continue;
+            const StorageAnimationManifestInfo* manifest_info =
+                animation_storage_get_meta(storage_animation);
+            const bool valid =
+                use_profile ?
+                    animation_manager_is_idle_candidate(animation_manager, manifest_info, stats) :
+                    animation_manager_is_valid_idle_animation(manifest_info, stats);
+            if(valid) {
+                has_external = true;
+                break;
+            }
+        }
+    if(!has_external) return;
+
+    StorageAnimationList_it_t it;
+    for(StorageAnimationList_it(it, *animation_list); !StorageAnimationList_end_p(it);) {
+        StorageAnimation* storage_animation = *StorageAnimationList_ref(it);
+        if(!storage_animation->external &&
+           !strcmp(animation_storage_get_meta(storage_animation)->name, HARDCODED_ANIMATION_NAME)) {
+            StorageAnimationList_remove(*animation_list, it);
+        } else {
+            StorageAnimationList_next(it);
+        }
+    }
+}
+
 static StorageAnimation*
     animation_manager_select_idle_animation(AnimationManager* animation_manager) {
     StorageAnimationList_t animation_list;
@@ -631,6 +668,8 @@ static StorageAnimation*
     DolphinStats stats = dolphin_stats(dolphin);
     furi_record_close(RECORD_DOLPHIN);
     const bool profile_active = desktop_profile_is_active(animation_manager->desktop_profile);
+    animation_manager_prune_builtin_tv(
+        animation_manager, &animation_list, &stats, profile_active);
     uint32_t whole_weight = animation_manager_filter_animation_list(
         animation_manager, &animation_list, &stats, profile_active);
 
@@ -639,6 +678,8 @@ static StorageAnimation*
         FURI_LOG_W(TAG, "No anim; use manifest");
         animation_manager_release_list(&animation_list);
         animation_storage_fill_animation_list(&animation_list);
+        animation_manager_prune_builtin_tv(
+            animation_manager, &animation_list, &stats, false);
         whole_weight = animation_manager_filter_animation_list(
             animation_manager, &animation_list, &stats, false);
         using_profile = false;

@@ -11,7 +11,6 @@ void ibutton_scene_write_success_on_enter(void* context) {
     Popup* popup = ibutton->popup;
 
     popup_set_icon(popup, 0, 9, &I_iButtonDolphinVerySuccess_92x55);
-    popup_set_text_width(popup, 72);
 
     // Which blank actually took it, so a user with several types on the bench knows what they
     // just made.

@@ -1,5 +1,5 @@
 entry,status,name,type,params
-Version,+,88.26,,
+Version,+,88.31,,
 Header,+,applications/drivers/subghz/cc1101_ext/cc1101_ext_interconnect.h,,
 Header,+,applications/services/applications.h,,
 Header,+,applications/services/bt/bt_service/bt.h,,
@@ -244,6 +244,7 @@ Header,+,lib/subghz/protocols/raw.h,,
 Header,+,lib/subghz/receiver.h,,
 Header,+,lib/subghz/registry.h,,
 Header,+,lib/subghz/subghz_file_encoder_worker.h,,
+Header,+,lib/subghz/subghz_ignore_list.h,,
 Header,+,lib/subghz/subghz_protocol_registry.h,,
 Header,+,lib/subghz/subghz_setting.h,,
 Header,+,lib/subghz/subghz_tx_rx_worker.h,,
@@ -793,6 +794,7 @@ Function,+,bit_lib_print_regions,void,"const BitLibRegion*, size_t, const uint8_
 Function,+,bit_lib_push_bit,void,"uint8_t*, size_t, _Bool"
 Function,+,bit_lib_remove_bit_every_nth,size_t,"uint8_t*, size_t, uint8_t, uint8_t"
 Function,+,bit_lib_reverse_16_fast,uint16_t,uint16_t
+Function,+,bit_lib_reverse_32_fast,uint32_t,uint32_t
 Function,+,bit_lib_reverse_8_fast,uint8_t,uint8_t
 Function,+,bit_lib_reverse_bits,void,"uint8_t*, size_t, uint8_t"
 Function,+,bit_lib_set_bit,void,"uint8_t*, size_t, _Bool"
@@ -1688,6 +1690,7 @@ Function,+,furi_hal_nfc_iso14443a_tx_sdd_frame,FuriHalNfcError,"const uint8_t*, 
 Function,+,furi_hal_nfc_iso15693_detect_mode,FuriHalNfcError,
 Function,+,furi_hal_nfc_iso15693_force_1outof256,FuriHalNfcError,
 Function,+,furi_hal_nfc_iso15693_force_1outof4,FuriHalNfcError,
+Function,-,furi_hal_nfc_iso15693_listener_get_rx_time,void,"uint32_t*, uint32_t*"
 Function,+,furi_hal_nfc_iso15693_listener_tx_sof,FuriHalNfcError,
 Function,+,furi_hal_nfc_listener_enable_rx,FuriHalNfcError,
 Function,+,furi_hal_nfc_listener_idle,FuriHalNfcError,
@@ -1829,6 +1832,7 @@ Function,+,furi_hal_rtc_sync_shadow,void,
 Function,+,furi_hal_sd_get_card_state,FuriStatus,
 Function,+,furi_hal_sd_info,FuriStatus,FuriHalSdInfo*
 Function,+,furi_hal_sd_init,FuriStatus,_Bool
+Function,-,furi_hal_sd_is_multi_write_enabled,_Bool,
 Function,+,furi_hal_sd_is_present,_Bool,
 Function,+,furi_hal_sd_max_mount_retry_count,uint8_t,
 Function,+,furi_hal_sd_presence_init,void,
@@ -2224,8 +2228,9 @@ Function,+,ibutton_protocols_get_manufacturer,const char*,"iButtonProtocols*, iB
 Function,+,ibutton_protocols_get_max_data_size,size_t,iButtonProtocols*
 Function,+,ibutton_protocols_get_name,const char*,"iButtonProtocols*, iButtonProtocolId"
 Function,+,ibutton_protocols_get_protocol_count,uint32_t,
-Function,-,ibutton_protocols_get_write_targets,iButtonWriteTargetMask,"iButtonProtocols*, iButtonKey*"
+Function,+,ibutton_protocols_get_write_targets,iButtonWriteTargetMask,"iButtonProtocols*, iButtonKey*"
 Function,+,ibutton_protocols_is_valid,_Bool,"iButtonProtocols*, const iButtonKey*"
+Function,+,ibutton_protocols_is_writable,_Bool,"iButtonProtocols*, const iButtonKey*"
 Function,+,ibutton_protocols_load,_Bool,"iButtonProtocols*, iButtonKey*, const char*"
 Function,+,ibutton_protocols_read,_Bool,"iButtonProtocols*, iButtonKey*"
 Function,+,ibutton_protocols_render_brief_data,void,"iButtonProtocols*, const iButtonKey*, FuriString*"
@@ -2253,7 +2258,6 @@ Function,+,ibutton_worker_write_copy_start,void,"iButtonWorker*, iButtonKey*"
 Function,+,ibutton_worker_write_id_start,void,"iButtonWorker*, iButtonKey*"
 Function,+,ibutton_worker_write_set_callback,void,"iButtonWorker*, iButtonWorkerWriteCallback, void*"
 Function,+,ibutton_write_target_name,const char*,iButtonWriteTarget
-Function,-,ibutton_write_target_write,_Bool,"OneWireHost*, iButtonWriteTarget, const uint8_t*, size_t, const iButtonWriteTargetContext*"
 Function,-,ibutton_write_targets_default,iButtonWriteTargetMask,
 Function,+,icon_animation_alloc,IconAnimation*,const Icon*
 Function,+,icon_animation_free,void,IconAnimation*
@@ -3769,6 +3773,11 @@ Function,+,subghz_file_encoder_worker_get_text_progress,void,"SubGhzFileEncoderW
 Function,+,subghz_file_encoder_worker_is_running,_Bool,SubGhzFileEncoderWorker*
 Function,+,subghz_file_encoder_worker_start,_Bool,"SubGhzFileEncoderWorker*, const char*, const char*"
 Function,+,subghz_file_encoder_worker_stop,void,SubGhzFileEncoderWorker*
+Function,+,subghz_ignore_list_alloc,SubGhzIgnoreList*,
+Function,+,subghz_ignore_list_free,void,SubGhzIgnoreList*
+Function,+,subghz_ignore_list_get,_Bool,"const SubGhzIgnoreList*, const SubGhzProtocol*"
+Function,+,subghz_ignore_list_is_empty,_Bool,const SubGhzIgnoreList*
+Function,+,subghz_ignore_list_set,void,"SubGhzIgnoreList*, const SubGhzProtocol*, _Bool"
 Function,+,subghz_keystore_alloc,SubGhzKeystore*,
 Function,+,subghz_keystore_free,void,SubGhzKeystore*
 Function,+,subghz_keystore_get_data,SubGhzKeyArray_t*,SubGhzKeystore*
@@ -3804,6 +3813,7 @@ Function,+,subghz_protocol_came_atomo_create_data,_Bool,"void*, FlipperFormat*, 
 Function,+,subghz_protocol_decoder_base_deserialize,SubGhzProtocolStatus,"SubGhzProtocolDecoderBase*, FlipperFormat*"
 Function,+,subghz_protocol_decoder_base_get_hash_data,uint8_t,SubGhzProtocolDecoderBase*
 Function,+,subghz_protocol_decoder_base_get_string,_Bool,"SubGhzProtocolDecoderBase*, FuriString*"
+Function,+,subghz_protocol_decoder_base_get_type,SubGhzProtocolType,SubGhzProtocolDecoderBase*
 Function,+,subghz_protocol_decoder_base_serialize,SubGhzProtocolStatus,"SubGhzProtocolDecoderBase*, FlipperFormat*, SubGhzRadioPreset*"
 Function,-,subghz_protocol_decoder_base_set_decoder_callback,void,"SubGhzProtocolDecoderBase*, SubGhzProtocolDecoderBaseRxCallback, void*"
 Function,+,subghz_protocol_decoder_bin_raw_data_input_rssi,void,"SubGhzProtocolDecoderBinRAW*, float"
@@ -3824,6 +3834,7 @@ Function,+,subghz_protocol_encoder_raw_free,void,void*
 Function,+,subghz_protocol_encoder_raw_stop,void,void*
 Function,+,subghz_protocol_encoder_raw_yield,LevelDuration,void*
 Function,+,subghz_protocol_faac_slh_create_data,_Bool,"void*, FlipperFormat*, uint32_t, uint8_t, uint32_t, uint32_t, const char*, SubGhzRadioPreset*"
+Function,+,subghz_protocol_hcs362_create_data,_Bool,"void*, FlipperFormat*, uint32_t, uint8_t, uint16_t, uint8_t, SubGhzRadioPreset*"
 Function,+,subghz_protocol_jarolift_create_data,_Bool,"void*, FlipperFormat*, uint32_t, uint8_t, uint16_t, SubGhzRadioPreset*"
 Function,+,subghz_protocol_keeloq_common_decrypt,uint32_t,"const uint32_t, const uint64_t"
 Function,+,subghz_protocol_keeloq_create_data,_Bool,"void*, FlipperFormat*, uint32_t, uint8_t, uint16_t, const char*, SubGhzRadioPreset*"

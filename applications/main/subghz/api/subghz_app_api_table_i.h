@@ -38,4 +38,5 @@ static constexpr auto subghz_app_api_table = sort(create_array_t<sym_entry>(
     API_VARIABLE(subghz_protocol_princeton, const SubGhzProtocol),
     API_VARIABLE(subghz_protocol_telcoma_edge, const SubGhzProtocol),
     API_VARIABLE(subghz_protocol_linear, const SubGhzProtocol),
-    API_VARIABLE(subghz_protocol_hollarm, const SubGhzProtocol)));
+    API_VARIABLE(subghz_protocol_hollarm, const SubGhzProtocol),
+    API_METHOD(subghz_history_get_protocol, const SubGhzProtocol*, (SubGhzHistory*, uint16_t))));

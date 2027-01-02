@@ -16,7 +16,8 @@ class RxMemoryNovemberTests(unittest.TestCase):
             ('applications_user/subghz_wardriving/scenes/subghz_wardriving_scene_receiver.c', False),
         ]:
             text = (ROOT / relative).read_text()
-            start = text.index('if(READ_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW))')
+            target = text.index('subghz_protocol_decoder_bin_raw_data_input_rssi(')
+            start = text.rindex('if(READ_BIT(subghz->filter, SubGhzProtocolFlag_BinRAW))', 0, target)
             end = text.index('{', start) + 1
             depth = 1
             while depth:
@@ -108,8 +109,8 @@ static void* subghz_protocol_decoder_common_alloc(size_t n,const void* p) {
     (void)p; return tracked(n);
 }
 static void tracked_free(void* p) {if(p){assert(live);live--;} free(p);}
-static bool subghz_protocol_bin_raw_check_remote_controller(SubGhzProtocolDecoderBinRAW* x) {
-    (void)x; analyses++; return false;
+static bool subghz_protocol_bin_raw_check_remote_controller(SubGhzProtocolDecoderBinRAW* x, size_t data_raw_ind) {
+    (void)x; (void)data_raw_ind; analyses++; return false;
 }
 static uint8_t subghz_protocol_blocks_add_bytes(const uint8_t* p,size_t n) {
     hashes++; assert(n==1); return p[0];
@@ -165,8 +166,12 @@ int main(void) {
     def test_wardriving_checks_fragmentation_and_raw_peak_not_only_total_heap(self):
         text=(ROOT/'applications_user/subghz_wardriving/subghz_wardriving_history.c').read_text()
         helper=''
-        signature='static bool subghz_wardriving_history_has_room_for('
-        if signature in text:helper=function(text,signature)
+        for signature in (
+            'static bool subghz_wardriving_history_has_block_for(',
+            'static size_t subghz_wardriving_history_reserve_for(',
+            'static bool subghz_wardriving_history_has_room_for(',
+        ):
+            if signature in text: helper+=function(text,signature)+'\n'
         constants='\n'.join(re.findall(r'^#define SUBGHZ_HISTORY_.*$',text,re.M))
         native(r'''
 #include <assert.h>
@@ -176,7 +181,7 @@ int main(void) {
 enum{SubGhzProtocolTypeStatic,SubGhzProtocolTypeBinRAW};
 static size_t heap,largest;
 static size_t memmgr_get_free_heap(void){return heap;}
-static size_t __attribute__((unused)) memmgr_heap_get_max_free_block(void){return largest;}
+static bool subghz_wardriving_txrx_tx_memory_available(size_t need){return largest >= need + 8;}
 static bool subghz_wardriving_history_has_room_for(uint8_t type, size_t slack);
 ''' + constants + '\n' + helper + r'''
 int main(void){heap=50000;largest=20000;assert(subghz_wardriving_history_has_room_for(SubGhzProtocolTypeStatic,0));assert(subghz_wardriving_history_has_room_for(SubGhzProtocolTypeBinRAW,0));

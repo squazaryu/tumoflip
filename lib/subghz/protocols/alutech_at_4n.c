@@ -259,7 +259,11 @@ static bool subghz_protocol_alutech_at_4n_gen_data(
     }
 
     // if we change counter/button in SignalSettings menu then we must bypass counter_modes, just gen and save signal file.
-    if(subghz_block_generic_global.cnt_need_override) bypass = true;
+    // Multiplier 0 keeps the counter, the app restores the original button that way. Not in mode 2:
+    // it keeps the counter by itself, and a bypass would drop its pack.
+    if(subghz_block_generic_global.cnt_need_override ||
+       (alutech_at4n_counter_mode == 1 && furi_hal_subghz_get_rolling_counter_mult() == 0))
+        bypass = true;
 
     if((alutech_at4n_counter_mode == 0) || bypass) {
         // Check for OFEX (overflow experimental) mode
@@ -275,7 +279,7 @@ static bool subghz_protocol_alutech_at_4n_gen_data(
                 }
             }
         } else {
-            //OFFEX mode
+            //OFFEX mode: the edited counter goes first
             if((instance->generic.cnt + 0x1) > 0xFFFF) {
                 instance->generic.cnt = 0;
             } else if(instance->generic.cnt >= 0x1 && instance->generic.cnt != 0xFFFE) {

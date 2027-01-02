@@ -10,4 +10,5 @@ enum SubmenuIndex {
     SubmenuIndexExtSettings,
     SubmenuIndexRadioSetting,
     SubmenuIndexWorkspaces,
+    SubmenuIndexIgnoreList,
 };

@@ -152,7 +152,7 @@ int main(void){
 
     def test_failed_delete_keeps_favorite_and_browser_row(self):
         source = (ARCHIVE / 'archive_files.c').read_text()
-        actual = function(source, 'void archive_delete_file(')
+        actual = function(source, 'bool archive_delete_file(')
         native(r'''
 #include <assert.h>
 #include <stdbool.h>

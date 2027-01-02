@@ -30,7 +30,7 @@ __attribute__((unused)) static void test_furi_check(bool condition) {assert(cond
 #define CLAMP(x,hi,lo) ((x)>(hi)?(hi):((x)<(lo)?(lo):(x)))
 #define UNUSED(x) (void)(x)
 static int model_lock;
-#define with_view_model(view,decl,body,update) do { decl=(view); model_lock++; body; model_lock--; } while(0)
+#define with_view_model(view,decl,body,update) do { decl=(view); (void)(update); model_lock++; body; model_lock--; } while(0)
 """
 
 
@@ -97,8 +97,10 @@ static void furi_timer_free(FuriTimer* t) {assert(!t->active);}
 static void view_free(void* v) {(void)v;}
 static void mock_free(void* p) {(void)p;}
 #define free mock_free
-static void hid_hal_mouse_move(Hid* h,int8_t x,int8_t y) {
-    (void)h;(void)x;(void)y;assert(!model_lock);reports++;
+static bool mock_connected;
+static bool hid_hal_is_connected(Hid* h) {(void)h;return mock_connected;}
+static bool hid_hal_mouse_move(Hid* h,int8_t x,int8_t y) {
+    (void)h;(void)x;(void)y;assert(!model_lock);reports++;return true;
 }
 """ + policy + "\n" + types
                     for suffix in ("timer_callback", "exit_callback", "input_callback"):
@@ -111,10 +113,10 @@ static void hid_hal_mouse_move(Hid* h,int8_t x,int8_t y) {
     assert({name}_input_callback(&ok,&app));
     assert(m.running && timer.active);
     {name}_timer_callback(&app);
-    assert(reports=={0 if ble else 1});
-    m.connected=true;
+    assert(reports==0);
+    mock_connected=true;
     {name}_timer_callback(&app);
-    assert(reports=={1 if ble else 2});
+    assert(reports==1);
     assert({name}_input_callback(&ok,&app));
     assert(!m.running && !timer.active && flushes==1);
     int before=reports;
@@ -235,7 +237,7 @@ int main(void) {
         text = path.read_text()
         header = source("lib/ibutton/ibutton_write_targets.h")
         self.assertIn("IBUTTON_WRITE_TARGET_MASK_ALL", header)
-        self.assertIn("ibutton_write_target_write", text)
+        self.assertIn("ibutton_write_targets_write", text)
 
     def test_number_input_confirm_agrees_with_range_and_empty_state(self):
         text = source("applications/services/gui/modules/number_input.c")

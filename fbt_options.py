@@ -20,7 +20,7 @@ DEBUG = 0
 
 # Suffix to add to files when building distribution
 # If OS environment has DIST_SUFFIX set, it will be used instead
-DIST_SUFFIX = "t-flppr-fw-013"
+DIST_SUFFIX = "t-flppr-fw-014"
 
 # Post-update slideshow shown by the updater package
 UPDATE_SPLASH = "tumoflip_update"
@@ -115,9 +115,13 @@ EXCLUDED_EXT_APPS = (
     "js_gui__vi_list",
     "js_gui__widget",
     "js_i2c",
+    "js_ibutton",
     "js_infrared",
     "js_math",
+    "js_nfc",
     "js_notification",
+    "js_rfid",
+    "js_rtc",
     "js_serial",
     "js_spi",
     "js_storage",

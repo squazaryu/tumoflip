@@ -99,6 +99,23 @@ static void subghz_scene_receiver_info_draw(SubGhz* subghz) {
     }
 }
 
+// Decode RAW keeps the radio off: live signals would join the list decoded from the file
+static void subghz_scene_receiver_info_resume_rx(SubGhz* subghz) {
+    subghz->state_notifications = SubGhzNotificationStateIDLE;
+
+    if(!scene_manager_has_previous_scene(subghz->scene_manager, SubGhzSceneDecodeRAW)) {
+        subghz_txrx_rx_start(subghz->txrx);
+        subghz_txrx_hopper_unpause(subghz->txrx);
+        if(!subghz_history_get_text_space_left(
+               subghz->history,
+               NULL,
+               SubGhzProtocolTypeStatic,
+               subghz->last_settings->delete_old_signals)) {
+            subghz->state_notifications = SubGhzNotificationStateRx;
+        }
+    }
+}
+
 void subghz_scene_receiver_info_on_enter(void* context) {
     SubGhz* subghz = context;
 
@@ -110,7 +127,7 @@ void subghz_scene_receiver_info_on_enter(void* context) {
     view_dispatcher_switch_to_view(subghz->view_dispatcher, SubGhzViewIdReceiverInfo);
 
     // A full history is not receiving, so nothing should blink here until it has room
-    if(!subghz_history_get_text_space_left(subghz->history, NULL) &&
+    if(!subghz->history_full &&
        !scene_manager_has_previous_scene(subghz->scene_manager, SubGhzSceneDecodeRAW)) {
         subghz->state_notifications = SubGhzNotificationStateRx;
     }
@@ -130,14 +147,13 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
             if(!subghz_tx_start(
                    subghz,
                    subghz_history_get_raw_data(subghz->history, subghz->idx_menu_chosen))) {
-                subghz_txrx_rx_start(subghz->txrx);
-                subghz_txrx_hopper_unpause(subghz->txrx);
-                subghz->state_notifications = SubGhzNotificationStateRx;
                 subghz_block_generic_global.endless_tx = false;
+                subghz_scene_receiver_info_resume_rx(subghz);
             }
             return true;
         } else if(event.event == SubGhzCustomEventSceneReceiverInfoTxStop) {
             // A send that never started leaves no hardware to wait for.
+            // send upload "repeat=xx" times, and after will be stoped by the tick event down in this code
             if(subghz->state_notifications == SubGhzNotificationStateTx) {
                 subghz->state_notifications = SubGhzNotificationStateTxWait;
             }
@@ -248,7 +264,7 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
                 if(!scene_manager_has_previous_scene(subghz->scene_manager, SubGhzSceneDecodeRAW)) {
                     subghz_txrx_rx_start(subghz->txrx);
                     subghz_txrx_hopper_unpause(subghz->txrx);
-                    if(!subghz_history_get_text_space_left(subghz->history, NULL)) {
+                    if(!subghz->history_full) {
                         subghz->state_notifications = SubGhzNotificationStateRx;
                     }
                 }
@@ -263,6 +279,13 @@ bool subghz_scene_receiver_info_on_event(void* context, SceneManagerEvent event)
 
 void subghz_scene_receiver_info_on_exit(void* context) {
     SubGhz* subghz = context;
+
+    // Left while sending: no release or tick follows, and Decode RAW does not stop the radio
+    if((subghz->state_notifications == SubGhzNotificationStateTx) ||
+       (subghz->state_notifications == SubGhzNotificationStateTxWait)) {
+        subghz->state_notifications = SubGhzNotificationStateIDLE;
+        subghz_txrx_stop(subghz->txrx);
+    }
 
     subghz_view_receiver_info_reset(subghz->subghz_receiver_info);
     subghz_txrx_reset_dynamic_and_custom_btns(subghz->txrx);

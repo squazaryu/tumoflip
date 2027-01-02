@@ -22,8 +22,8 @@ class SubGhzSensorProtocolsTests(unittest.TestCase):
         registry_h = read("lib/subghz/protocols/protocol_items.h")
         receiver_config = read("applications/main/subghz/scenes/subghz_scene_receiver_config.c")
 
-        self.assertIn('"Ignore Sensors"', receiver_config)
-        self.assertIn("SubGhzProtocolFlag_Sensors", receiver_config)
+        self.assertIn('"Ignore List"', receiver_config)
+        self.assertIn("subghz_ignore_list_get", read("applications/main/subghz/scenes/subghz_scene_receiver.c"))
 
         for filename, (symbol, display_name) in protocols.items():
             with self.subTest(protocol=filename):

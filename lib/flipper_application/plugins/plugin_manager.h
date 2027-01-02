@@ -61,7 +61,7 @@ void plugin_manager_free(PluginManager* manager);
  * @brief Loads single plugin by full path
  * @param manager PluginManager instance
  * @param path Path to plugin
- * @return Error code
+ * @return Error code, PluginManagerErrorLoaderError also for a plugin without an entry point
  */
 PluginManagerError plugin_manager_load_single(PluginManager* manager, const char* path);
 
@@ -70,6 +70,7 @@ PluginManagerError plugin_manager_load_single(PluginManager* manager, const char
  * @param manager PluginManager instance
  * @param path Path to directory
  * @return Error code
+ * PluginManagerErrorLoaderError is also returned for a plugin without an entry point.
  */
 PluginManagerError plugin_manager_load_all(PluginManager* manager, const char* path);
 
@@ -102,7 +103,7 @@ const FlipperAppPluginDescriptor* plugin_manager_get(PluginManager* manager, uin
  * @brief Returns plugin entry point by index
  * @param manager PluginManager instance
  * @param index Plugin index
- * @return Plugin entry point
+ * @return Plugin entry point, never NULL
  */
 const void* plugin_manager_get_ep(PluginManager* manager, uint32_t index);
 

@@ -110,6 +110,26 @@ uint32_t subghz_protocol_keeloq_common_decrypt(const uint32_t data, const uint64
 uint8_t subghz_protocol_marantec_crc8(uint8_t* data, size_t len);
 
 /**
+ * Key generator for Add Manually.
+ * @param context Pointer to a SubGhzProtocolEncoderHCS362 instance
+ * @param flipper_format Pointer to a FlipperFormat instance
+ * @param serial Serial number, 28 bit
+ * @param btn Button code, 4 bit
+ * @param cnt Press counter, 16 bit
+ * @param installer_byte Brand/installer byte (0x00..0xFF)
+ * @param preset Modulation to generate for, SubGhzRadioPreset
+ * @return true On success
+ */
+bool subghz_protocol_hcs362_create_data(
+    void* context,
+    FlipperFormat* flipper_format,
+    uint32_t serial,
+    uint8_t btn,
+    uint16_t cnt,
+    uint8_t installer_byte,
+    SubGhzRadioPreset* preset);
+
+/**
  * Key generation from simple data.
  * @param context Pointer to a SubGhzProtocolEncoderAlutech_at_4n instance
  * @param flipper_format Pointer to a FlipperFormat instance

@@ -1217,6 +1217,8 @@ static void execute(PipeSide* pipe, FuriString* args, void* context) {
     cmd = furi_string_alloc();
     SubGhzRadioBroker* radio_broker = NULL;
     SubGhzRadioBrokerLease radio_lease = {0};
+    // Commands leave the button of their signal behind
+    subghz_custom_btns_reset();
 
     do {
         if(!args_read_string_and_trim(args, cmd)) {

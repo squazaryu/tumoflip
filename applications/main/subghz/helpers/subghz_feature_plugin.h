@@ -47,7 +47,8 @@ const void* subghz_feature_plugin_load(
     const char* path,
     const char* missing_message);
 
-/** Unmap a feature plugin. A no-op if nothing is mapped. */
+/** Unmap a feature plugin and take the send block back if there is room. A no-op if nothing is
+ * mapped. */
 void subghz_feature_plugin_unload(SubGhz* subghz, PluginManager** manager);
 
 /** Turn a failed load into the error screen. True if it consumed the event. */

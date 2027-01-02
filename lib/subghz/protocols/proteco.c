@@ -135,6 +135,10 @@ SubGhzProtocolStatus
     if(flipper_format_read_uint32(format, "Repeat", &repeat, 1)) instance->encoder.repeat = repeat;
     if(!subghz_protocol_encoder_proteco_get_upload(instance))
         return SubGhzProtocolStatusErrorEncoderGetUpload;
+    // Edit Button saves flipper_format, so it needs the key that was sent
+    uint64_t key_be = __builtin_bswap64(instance->generic.data);
+    if(!flipper_format_update_hex(format, "Key", (const uint8_t*)&key_be, sizeof(key_be)))
+        return SubGhzProtocolStatusErrorParserKey;
     instance->encoder.is_running = true;
     return SubGhzProtocolStatusOk;
 }

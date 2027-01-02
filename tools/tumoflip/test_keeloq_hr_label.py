@@ -21,6 +21,7 @@ class KeeLoqDisplayTests(unittest.TestCase):
 #include <stdarg.h>
 #include <string.h>
 #define KEELOQ_TE_FAST 200u
+#define SUBGHZ_PROTOCOL_HCS362_NAME "HCS362"
 typedef struct { char text[80]; } FuriString;
 typedef struct { uint32_t te; bool has_te,bad_rewind; const char* manufacturer; } FlipperFormat;
 static const char* furi_string_get_cstr(FuriString* s){return s->text;}

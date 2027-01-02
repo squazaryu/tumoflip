@@ -3,6 +3,7 @@
 #include <flipper_format/flipper_format.h>
 #include <string.h>
 #include "keeloq.h"
+#include "hcs362.h"
 
 // Source-private display adaptation. Stored Protocol/Key and decoder IDs do not
 // change, and no additional resident SDK exports are required by ARF's history.
@@ -19,6 +20,21 @@ static inline void
            flipper_format_read_string(format, "Manufacture", scratch) &&
            !furi_string_empty(scratch)) {
             furi_string_printf(name, "KL HR %s", furi_string_get_cstr(scratch));
+        }
+        return;
+    }
+    if(strcmp(protocol, SUBGHZ_PROTOCOL_HCS362_NAME) == 0) {
+        if(flipper_format_rewind(format) && flipper_format_read_string(format, "Manufacture", scratch) &&
+           (strcmp(furi_string_get_cstr(scratch), "Unknown") != 0)) {
+            uint8_t seed = 0;
+            if(!strcmp(furi_string_get_cstr(scratch), "AERF") && flipper_format_rewind(format) &&
+               flipper_format_read_hex(format, "Seed", &seed, 1)) {
+                furi_string_printf(name, "AERF [%02X]", seed);
+            } else {
+                furi_string_set(name, scratch);
+            }
+        } else {
+            furi_string_set_str(name, "HCS362 Unknown");
         }
         return;
     }

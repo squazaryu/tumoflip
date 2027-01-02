@@ -33,6 +33,7 @@
 #include <lib/subghz/subghz_worker.h>
 #include <lib/subghz/subghz_file_encoder_worker.h>
 #include <lib/subghz/subghz_setting.h>
+#include <lib/subghz/subghz_ignore_list.h>
 #include <lib/subghz/receiver.h>
 #include <lib/subghz/transmitter.h>
 
@@ -122,6 +123,7 @@ struct SubGhz {
     SubGhzRxKeyState rx_key_state;
     SubGhzHistory* history;
 
+    bool history_full;
     uint16_t idx_menu_chosen;
     SubGhzLoadTypeFile load_type_file;
     uint8_t tx_power;
@@ -129,6 +131,25 @@ struct SubGhz {
     const SubGhzWorkspacePlugin* workspace_plugin;
     PluginManager* workspace_plugin_manager;
     void* workspace_context;
+    SubGhzIgnoreList* ignore_list;
+
+    // The feature plugins are loaded from the SD card and read this struct. A field added here or
+    // in a hole moves nothing, any other change needs a new SUBGHZ_FEATURE_PLUGIN_API_VERSION
+
+    // The read list is written from two threads: by the radio worker, in the receive
+    // callback, and by the GUI. This serialises them, and idx_menu_chosen with the list it
+    // indexes. Never hold it across anything that stops RX: stopping joins the worker
+    // thread, and that thread may be waiting for this very mutex. Nor while the receiver view is
+    // being left, its exit callback takes it
+    FuriMutex* history_mutex;
+    // Set when Read opens Info, Config or the ignore list at the signal idx_menu_chosen, until
+    // Read shows its signals again or the start menu drops them. Send, Save and the question
+    // about ignoring act on that one, so while this is set it is never dropped to make room, and
+    // idx_menu_chosen follows it instead of following the list's cursor
+    bool history_item_open;
+    // The last save by the ignore list plugin failed: do not add the file to the list in memory,
+    // and save again
+    bool ignore_list_unsaved;
 };
 
 #ifdef __cplusplus
@@ -143,6 +164,8 @@ bool subghz_launch_saved_analyzer(SubGhz* subghz, const char* target);
 
 bool subghz_tx_start(SubGhz* subghz, FlipperFormat* flipper_format);
 void subghz_dialog_message_freq_error(SubGhz* subghz, bool only_rx);
+
+void subghz_dialog_message_no_memory(SubGhz* subghz);
 
 bool subghz_key_load(SubGhz* subghz, const char* file_path, bool show_dialog);
 bool subghz_get_next_name_file(SubGhz* subghz, uint8_t max_len);
@@ -162,6 +185,11 @@ SubGhzLoadTypeFile subghz_get_load_type_file(SubGhz* subghz);
 void subghz_lock(SubGhz* subghz);
 void subghz_unlock(SubGhz* subghz);
 bool subghz_is_locked(SubGhz* subghz);
+
+/** Sets file_path to the RAW file that is loaded
+ *
+ * @return false when none is */
+bool subghz_scene_read_raw_update_filename(SubGhz* subghz);
 
 /** Stops and frees Decode RAW's file worker, if there is one */
 void subghz_decode_raw_worker_free(SubGhz* subghz);

@@ -84,7 +84,8 @@ static void subghz_rpc_command_callback(const RpcAppSystemEvent* event, void* co
         view_dispatcher_send_custom_event(subghz->view_dispatcher, SubGhzCustomEventSceneExit);
     } else if(event->type == RpcAppEventTypeLoadFile) {
         furi_assert(event->data.type == RpcAppSystemEventDataTypeString);
-        furi_string_set(subghz->file_path, event->data.string);
+        // The scene may refuse the load, and file_path is where a send saves its new counter
+        furi_string_set(subghz->file_path_tmp, event->data.string);
         view_dispatcher_send_custom_event(subghz->view_dispatcher, SubGhzCustomEventSceneRpcLoad);
     } else if(event->type == RpcAppEventTypeButtonPress) {
         view_dispatcher_send_custom_event(
@@ -143,6 +144,9 @@ void subghz_ensure_receiver_view(SubGhz* subghz) {
 
     if(!subghz->history) {
         subghz->history = subghz_history_alloc();
+    }
+    if(!subghz->history_mutex) {
+        subghz->history_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     }
 }
 
@@ -330,6 +334,7 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
             subghz->last_settings->preset_index,
             subghz->tx_power);
         subghz->history = subghz_history_alloc();
+        subghz->history_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     }
 
     subghz_rx_key_state_set(subghz, SubGhzRxKeyStateIDLE);
@@ -337,12 +342,11 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
     subghz->gen_info = malloc(sizeof(GenInfo));
 
     if(!alloc_for_tx_only) {
-        subghz->ignore_filter = subghz->last_settings->ignore_filter;
+        subghz->ignore_list = subghz_ignore_list_alloc();
         subghz->filter = subghz->last_settings->filter;
         subghz->tx_power = subghz->last_settings->tx_power;
     } else {
         subghz->filter = SubGhzProtocolFlag_Decodable;
-        subghz->ignore_filter = 0x0;
         subghz->tx_power = 0;
     }
 
@@ -453,7 +457,12 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
     subghz_threshold_rssi_free(subghz->threshold_rssi);
 
     if(!alloc_for_tx_only) {
+        subghz_ignore_list_free(subghz->ignore_list);
         subghz_history_free(subghz->history);
+    }
+    if(subghz->history_mutex) {
+        furi_mutex_free(subghz->history_mutex);
+        subghz->history_mutex = NULL;
     }
 
     free(subghz->gen_info);

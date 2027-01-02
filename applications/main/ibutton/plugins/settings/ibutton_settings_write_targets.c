@@ -5,13 +5,27 @@
 
 static struct {
     iButtonWriteTargetMask mask;
-    bool dirty;
 } page;
+
+// Listed in this order, not the enum's, which saved masks pin: Arctic Bear sits with the RW1990s.
+// It is not the order of the attempts either: RW057CM is above TM01x, yet tried after it.
+static const iButtonWriteTarget ibutton_settings_write_targets_rows[] = {
+    iButtonWriteTargetRW1990_1,
+    iButtonWriteTargetRW1990_2,
+    iButtonWriteTargetArcticBear,
+    iButtonWriteTargetTM2004,
+    iButtonWriteTargetRW057CM,
+    iButtonWriteTargetTM01x,
+};
+
+// Sized by its rows, so a target appended without a row here fails the build.
+_Static_assert(
+    COUNT_OF(ibutton_settings_write_targets_rows) == iButtonWriteTargetMax,
+    "List every write target on the settings page");
 
 static void ibutton_settings_write_targets_changed(VariableItem* item) {
     iButtonWriteTarget target = (iButtonWriteTarget)(uintptr_t)variable_item_get_context(item);
     bool enabled = variable_item_get_current_value_index(item) != 0;
-    page.dirty = true;
 
     variable_item_set_current_value_text(item, enabled ? "ON" : "OFF");
 
@@ -34,9 +48,9 @@ static void ibutton_settings_write_targets_entered(void* context, uint32_t index
 
 static void ibutton_settings_write_targets_on_enter(VariableItemList* list) {
     page.mask = ibutton_settings_get_write_targets();
-    page.dirty = false;
 
-    for(iButtonWriteTarget target = 0; target < iButtonWriteTargetMax; target++) {
+    for(size_t i = 0; i < COUNT_OF(ibutton_settings_write_targets_rows); i++) {
+        const iButtonWriteTarget target = ibutton_settings_write_targets_rows[i];
         bool enabled = (page.mask & IBUTTON_WRITE_TARGET_BIT(target)) != 0;
 
         VariableItem* item = variable_item_list_add(
@@ -54,9 +68,10 @@ static void ibutton_settings_write_targets_on_enter(VariableItemList* list) {
 }
 
 static bool ibutton_settings_write_targets_on_save(void) {
-    // Opening a page must not overwrite an unreadable/newer-version settings file.
-    // An explicit edit opts into replacing it; a failed save remains visible to the caller.
-    return !page.dirty || ibutton_settings_set_write_targets(page.mask);
+    // Once on the way out rather than on every keypress. Written even when nothing changed:
+    // an unreadable file reads back as the defaults this page is already showing, so skipping
+    // the save would leave it unreadable forever.
+    return ibutton_settings_set_write_targets(page.mask);
 }
 
 static const iButtonSettingsPluginPage ibutton_settings_write_targets_page = {

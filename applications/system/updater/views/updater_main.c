@@ -75,6 +75,25 @@ bool updater_main_input(InputEvent* event, void* context) {
     return true;
 }
 
+// Branded header in the style of the Tumoflip post-update slideshow.
+static void updater_main_draw_brand_header(Canvas* canvas) {
+    canvas_draw_frame(canvas, 1, 1, 126, 62);
+    canvas_draw_line(canvas, 4, 15, 123, 15);
+    canvas_draw_line(canvas, 4, 15, 4, 12);
+    canvas_draw_line(canvas, 123, 15, 123, 12);
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str_aligned(canvas, 64, 4, AlignCenter, AlignTop, "TUMOFLIP UPDATE");
+}
+
+static void updater_main_draw_tf_logo(Canvas* canvas, uint8_t x, uint8_t y) {
+    // Chunky T-F monogram from the Tumoflip splash art.
+    canvas_draw_box(canvas, x, y, 12, 2);
+    canvas_draw_box(canvas, x + 4, y + 2, 4, 20);
+    canvas_draw_box(canvas, x + 16, y, 13, 2);
+    canvas_draw_box(canvas, x + 16, y + 2, 4, 20);
+    canvas_draw_box(canvas, x + 20, y + 9, 7, 2);
+}
+
 static void updater_main_draw_callback(Canvas* canvas, void* _model) {
     UpdaterProgressModel* model = _model;
 
@@ -93,12 +112,12 @@ static void updater_main_draw_callback(Canvas* canvas, void* _model) {
         canvas_draw_icon(canvas, 7, 54, &I_Ok_btn_9x9);
         canvas_draw_icon(canvas, 75, 55, &I_Pin_back_arrow_10x8);
     } else {
-        canvas_draw_str_aligned(canvas, 55, 14, AlignLeft, AlignTop, "UPDATING");
+        updater_main_draw_brand_header(canvas);
+        updater_main_draw_tf_logo(canvas, 7, 24);
         canvas_set_font(canvas, FontSecondary);
         canvas_draw_str_aligned(
-            canvas, 64, 51, AlignCenter, AlignTop, furi_string_get_cstr(model->status));
-        canvas_draw_icon(canvas, 4, 5, &I_Updating_32x40);
-        elements_progress_bar(canvas, 42, 29, 80, (float)model->progress / 100);
+            canvas, 64, 49, AlignCenter, AlignTop, furi_string_get_cstr(model->status));
+        elements_progress_bar(canvas, 42, 28, 80, (float)model->progress / 100);
     }
 }
 

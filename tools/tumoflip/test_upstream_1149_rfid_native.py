@@ -78,6 +78,12 @@ int main(void) {
 #define furi_crash(...) abort()
 #define COUNT_OF(a) (sizeof(a)/sizeof((a)[0]))
 typedef struct {char text[1024];} FuriString;
+typedef int ProtocolId;
+enum {LFRFIDProtocolHidExGeneric=1, LFRFIDProtocolHidGeneric=2};
+static size_t furi_string_size(FuriString* s) {return strlen(s->text);}
+static void furi_string_set_char(FuriString* s, size_t i, char c) {
+    if(i < strlen(s->text)) s->text[i] = c;
+}
 static void furi_string_cat_printf(FuriString* s,const char* format,...) {
     va_list ap;va_start(ap,format);size_t n=strlen(s->text);
     vsnprintf(s->text+n,sizeof(s->text)-n,format,ap);va_end(ap);
@@ -94,11 +100,12 @@ int main(void) {
         uint64_t cmax=lfrfid_hid_format_get_card_number_max(format);
         uint64_t fcs[]={0,fmax/2,fmax}, cards[]={0,1,cmax/2,cmax};
         for(size_t f=0;f<COUNT_OF(fcs);f++)for(size_t c=0;c<COUNT_OF(cards);c++) {
-            uint8_t data[6];uint64_t fc=99,cn=99;
+            uint8_t data[16];uint64_t fc=99,cn=99;
             lfrfid_hid_format_encode(format,fcs[f],cards[c],data);
             assert(lfrfid_hid_format_decode(format,data,&fc,&cn));
             assert(fc==fcs[f] && cn==cards[c]);
-            size_t parity_position=HID_FIELD_BIT_SIZE-format->bit_size;
+            const size_t field_size = format->bit_size > 37 ? 92 : 44;
+            size_t parity_position=field_size-format->bit_size;
             bit_lib_set_bit(data,parity_position,!bit_lib_get_bit(data,parity_position));
             assert(!lfrfid_hid_format_decode(format,data,&fc,&cn));
         }

@@ -119,7 +119,8 @@ static const NfcSupportedCardsPlugin* nfc_supported_cards_get_plugin(
 
 static const NfcSupportedCardsPlugin* nfc_supported_cards_get_next_plugin(
     NfcSupportedCardsLoadContext* instance,
-    const ElfApiInterface* api_interface) {
+    const ElfApiInterface* api_interface,
+    bool generic) {
     const NfcSupportedCardsPlugin* plugin = NULL;
 
     do {
@@ -130,19 +131,21 @@ static const NfcSupportedCardsPlugin* nfc_supported_cards_get_next_plugin(
 
         const size_t suffix_len = strlen(NFC_SUPPORTED_CARDS_PLUGIN_SUFFIX);
         const size_t file_name_len = strlen(instance->file_name);
-        if(file_name_len <= suffix_len) break;
+        // Skip what is not a parser, such as a .DS_Store: stopping would lose the ones after it
+        if(file_name_len <= suffix_len) continue;
 
         size_t suffix_start_pos = file_name_len - suffix_len;
         if(memcmp(
                &instance->file_name[suffix_start_pos],
                NFC_SUPPORTED_CARDS_PLUGIN_SUFFIX,
                suffix_len) != 0) //-V1051
-            break;
+            continue;
 
         // Trim suffix from file_name to save memory. The suffix will be concatenated on plugin load.
         instance->file_name[suffix_start_pos] = '\0';
 
         plugin = nfc_supported_cards_get_plugin(instance, instance->file_name, api_interface);
+        if(plugin != NULL && (plugin->is_generic != generic)) plugin = NULL;
     } while(plugin == NULL); //-V654
 
     return plugin;
@@ -178,27 +181,29 @@ bool nfc_supported_cards_read(NfcSupportedCards* instance, NfcDevice* device, Nf
     do {
         if(instance->load_state != NfcSupportedCardsLoadStateSuccess) break;
 
-        NfcSupportedCardsLoadContext load_context;
-        nfc_supported_cards_load_context_init(&load_context);
-        while(true) {
-            const ElfApiInterface* api_interface =
-                composite_api_resolver_get(instance->api_resolver);
-            const NfcSupportedCardsPlugin* plugin =
-                nfc_supported_cards_get_next_plugin(&load_context, api_interface);
-            if(plugin == NULL) break;
-            if((plugin->protocol != protocol) || (plugin->read == NULL)) continue;
+        for(size_t pass = 0; pass < 2 && !card_read; pass++) {
+            NfcSupportedCardsLoadContext load_context;
+            nfc_supported_cards_load_context_init(&load_context);
+            while(true) {
+                const ElfApiInterface* api_interface =
+                    composite_api_resolver_get(instance->api_resolver);
+                const NfcSupportedCardsPlugin* plugin = nfc_supported_cards_get_next_plugin(
+                    &load_context, api_interface, pass == 1);
+                if(plugin == NULL) break;
+                if((plugin->protocol != protocol) || (plugin->read == NULL)) continue;
 
-            if(plugin->verify) {
-                if(!plugin->verify(nfc)) continue;
+                if(plugin->verify) {
+                    if(!plugin->verify(nfc)) continue;
+                }
+
+                if(plugin->read(nfc, device)) {
+                    card_read = true;
+                    break;
+                }
             }
 
-            if(plugin->read(nfc, device)) {
-                card_read = true;
-                break;
-            }
+            nfc_supported_cards_load_context_deinit(&load_context);
         }
-
-        nfc_supported_cards_load_context_deinit(&load_context);
     } while(false);
 
     return card_read;
@@ -218,26 +223,28 @@ bool nfc_supported_cards_parse(
     do {
         if(instance->load_state != NfcSupportedCardsLoadStateSuccess) break;
 
-        NfcSupportedCardsLoadContext load_context;
-        nfc_supported_cards_load_context_init(&load_context);
-        while(true) {
-            const ElfApiInterface* api_interface =
-                composite_api_resolver_get(instance->api_resolver);
-            const NfcSupportedCardsPlugin* plugin =
-                nfc_supported_cards_get_next_plugin(&load_context, api_interface);
-            if(plugin == NULL) break;
-            if((plugin->protocol != protocol) || (plugin->parse == NULL)) continue;
+        for(size_t pass = 0; pass < 2 && !card_parsed; pass++) {
+            NfcSupportedCardsLoadContext load_context;
+            nfc_supported_cards_load_context_init(&load_context);
+            while(true) {
+                const ElfApiInterface* api_interface =
+                    composite_api_resolver_get(instance->api_resolver);
+                const NfcSupportedCardsPlugin* plugin = nfc_supported_cards_get_next_plugin(
+                    &load_context, api_interface, pass == 1);
+                if(plugin == NULL) break;
+                if((plugin->protocol != protocol) || (plugin->parse == NULL)) continue;
 
-            // A candidate may append output before identifying a different card.
-            // Keep failed-plugin text from leaking into the next candidate.
-            furi_string_reset(parsed_data);
-            if(plugin->parse(device, parsed_data)) {
-                card_parsed = true;
-                break;
+                // A candidate may append output before identifying a different card.
+                // Keep failed-plugin text from leaking into the next candidate.
+                furi_string_reset(parsed_data);
+                if(plugin->parse(device, parsed_data)) {
+                    card_parsed = true;
+                    break;
+                }
             }
-        }
 
-        nfc_supported_cards_load_context_deinit(&load_context);
+            nfc_supported_cards_load_context_deinit(&load_context);
+        }
     } while(false);
 
     return card_parsed;

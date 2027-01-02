@@ -98,6 +98,17 @@ static bool metakom_parity_check(uint8_t data) {
     return result;
 }
 
+/** @returns index of the first byte with odd parity, or -1 if every byte has even parity. */
+static int protocol_metakom_odd_parity_byte(const iButtonProtocolData* data) {
+    const ProtocolMetakom* proto = data;
+
+    for(size_t i = 0; i < METAKOM_DATA_SIZE; ++i) {
+        if(!metakom_parity_check(((const uint8_t*)&proto->data)[i])) return (int)i;
+    }
+
+    return -1;
+}
+
 static bool metakom_process_bit(
     ProtocolMetakomDecoder* metakom,
     bool polarity,
@@ -312,23 +323,42 @@ static void protocol_metakom_render_brief_data(ProtocolMetakom* proto, FuriStrin
     protocol_metakom_render_uid(proto, result);
 }
 
-const ProtocolBase ibutton_protocol_misc_metakom = {
-    .name = "Metakom",
-    .manufacturer = "Metakom",
-    .data_size = METAKOM_DATA_SIZE,
-    .alloc = (ProtocolAlloc)protocol_metakom_alloc,
-    .free = (ProtocolFree)protocol_metakom_free,
-    .get_data = (ProtocolGetData)protocol_metakom_get_data,
-    .decoder =
+static bool protocol_metakom_is_valid(const iButtonProtocolData* data) {
+    return protocol_metakom_odd_parity_byte(data) < 0;
+}
+
+static void protocol_metakom_render_error(FuriString* result, const iButtonProtocolData* data) {
+    const int odd_parity_byte = protocol_metakom_odd_parity_byte(data);
+
+    if(odd_parity_byte >= 0) {
+        furi_string_cat_printf(
+            result, "Invalid Metakom key:\nodd parity in byte %zu", (size_t)odd_parity_byte);
+    }
+}
+
+const iButtonProtocolMiscBase ibutton_protocol_misc_metakom = {
+    .base =
         {
-            .start = (ProtocolDecoderStart)protocol_metakom_decoder_start,
-            .feed = (ProtocolDecoderFeed)protocol_metakom_decoder_feed,
+            .name = "Metakom",
+            .manufacturer = "Metakom",
+            .data_size = METAKOM_DATA_SIZE,
+            .alloc = (ProtocolAlloc)protocol_metakom_alloc,
+            .free = (ProtocolFree)protocol_metakom_free,
+            .get_data = (ProtocolGetData)protocol_metakom_get_data,
+            .decoder =
+                {
+                    .start = (ProtocolDecoderStart)protocol_metakom_decoder_start,
+                    .feed = (ProtocolDecoderFeed)protocol_metakom_decoder_feed,
+                },
+            .encoder =
+                {
+                    .start = (ProtocolEncoderStart)protocol_metakom_encoder_start,
+                    .yield = (ProtocolEncoderYield)protocol_metakom_encoder_yield,
+                },
+            .render_uid = (ProtocolRenderData)protocol_metakom_render_uid,
+            .render_brief_data = (ProtocolRenderData)protocol_metakom_render_brief_data,
         },
-    .encoder =
-        {
-            .start = (ProtocolEncoderStart)protocol_metakom_encoder_start,
-            .yield = (ProtocolEncoderYield)protocol_metakom_encoder_yield,
-        },
-    .render_uid = (ProtocolRenderData)protocol_metakom_render_uid,
-    .render_brief_data = (ProtocolRenderData)protocol_metakom_render_brief_data,
+    .blank_key_type = iButtonBlankKeyTypeMetakom,
+    .is_valid = protocol_metakom_is_valid,
+    .render_error = protocol_metakom_render_error,
 };

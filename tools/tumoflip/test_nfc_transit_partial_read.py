@@ -20,6 +20,18 @@ class NfcTransitPartialReadTest(unittest.TestCase):
         for filename, sector in expected_sectors.items():
             with self.subTest(filename=filename):
                 source = (SUPPORTED_CARDS / filename).read_text(encoding="utf-8")
+                if filename == "two_cities.c":
+                    # Two Cities needs both halves: Plantain purse and Troika sector
+                    self.assertRegex(
+                        source,
+                        re.compile(r"mf_classic_is_sector_read\(\s*data,\s*PLANTAIN_PURSE_SECTOR\s*\)"),
+                    )
+                    self.assertRegex(
+                        source,
+                        re.compile(r"mf_classic_is_sector_read\(\s*data,\s*TWO_CITIES_TROIKA_SECTOR\s*\)"),
+                    )
+                    self.assertNotIn("mf_classic_is_read_success_for_sector(error, data, 4)", source)
+                    continue
                 call = re.compile(
                     rf"mf_classic_is_read_success_for_sector\(\s*error,\s*data,\s*{re.escape(sector)}\s*\)"
                 )

@@ -257,7 +257,7 @@ int main(int argc,char** argv) {
     elements_button_center(&c,"");save(&c,argv[1],"20-about");
     canvas_clear(&c);canvas_set_color(&c,ColorBlack);canvas_set_font(&c,FontSecondary);
     char hex[9]="1234";
-    TextInputModel hex_input={.header="Sensor ID HEX (0-9 A-F)",.text_buffer=hex,.text_buffer_size=sizeof(hex),.minimum_length=1,.cursor_pos=4};
+    TextInputModel hex_input={.header=furi_string_alloc_set("Sensor ID HEX (0-9 A-F)"),.text_buffer=hex,.text_buffer_size=sizeof(hex),.minimum_length=1,.cursor_pos=4};
     text_input_view_draw_callback(&c,&hex_input);save(&c,argv[1],"21-hex-input");
     details.display_fahrenheit=true;data.temp=-99.9f;data.id=UINT32_MAX;data.channel=12;
     data.btn=254;data.data=UINT64_MAX;data.humidity=100;data.battery_low=1;
